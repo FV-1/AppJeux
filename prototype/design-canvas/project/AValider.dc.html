@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>AppJeux — À valider</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&amp;family=Manrope:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0D12}
+a{color:#B4A5FF}a:hover{color:#D3C9FF}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0B0D12; color: #F1F3F8; font-family: 'Manrope', sans-serif; display: flex; flex-direction: column;">
+  <dc-import name="TitleBar" hint-size="100%,44px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap; flex-grow: 1;">
+    <dc-import name="Sidebar" active="val" hint-size="248px,900px"></dc-import>
+
+    <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 32px 36px 56px; display: flex; flex-direction: column; gap: 24px; max-width: 1180px;">
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px;">
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <h1 style="margin: 0; font-family: 'Sora', sans-serif; font-size: 32px; font-weight: 700; letter-spacing: -1px;">À valider</h1>
+          <span style="font-size: 14px; color: #9AA3B5;">{{subtitle}}</span>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+          <button onClick="{{acceptSure}}" style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border: 1px solid #262B38; border-radius: 11px; background: #151922; color: #F1F3F8; font-family: 'Manrope', sans-serif; font-size: 14px; font-weight: 700; cursor: pointer;">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"></path></svg>
+            Valider tous les « Sûr »
+          </button>
+          <button onClick="{{reset}}" style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border: 1px solid #262B38; border-radius: 11px; background: #151922; color: #F1F3F8; font-family: 'Manrope', sans-serif; font-size: 14px; font-weight: 700; cursor: pointer;">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"></path></svg>
+            Rescanner
+          </button>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 14px;">
+        <sc-for list="{{cands}}" as="c" hint-placeholder-count="4">
+          <article style="display: flex; flex-wrap: wrap; align-items: center; gap: 22px; padding: 18px; background: #12151D; border: 1px solid #222734; border-radius: 18px;">
+            <sc-if value="{{c.hasImg}}" hint-placeholder-val="{{yes}}">
+              <img src="{{c.img}}" alt="" style="width: 96px; height: 128px; border-radius: 11px; object-fit: cover; flex: none;">
+            </sc-if>
+            <sc-if value="{{c.noImg}}" hint-placeholder-val="{{no}}">
+              <div aria-hidden="true" style="width: 96px; height: 128px; border-radius: 11px; flex: none; background: #1A1E29; border: 1px dashed #333A4D; display: grid; place-items: center; font-family: 'Sora', sans-serif; font-size: 30px; font-weight: 700; color: #4F5668;">?</div>
+            </sc-if>
+            <div style="flex: 999 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 10px;">
+              <span style="display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: #8B93A7;">
+                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+                {{c.folder}} · {{c.size}}
+              </span>
+              <span style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
+                <span style="font-size: 17px; font-weight: 800;">{{c.name}}</span>
+                <span style="font-size: 14px; color: #8B93A7;">{{c.year}}</span>
+                <span style="{{c.confStyle}}">{{c.conf}}</span>
+              </span>
+              <sc-if value="{{c.hasAlts}}" hint-placeholder-val="{{no}}">
+                <span style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: #9AA3B5;">Autres résultats :
+                  <button style="height: 30px; padding: 0 10px; border: 0; border-radius: 7px; background: #1D2230; color: #E1E5EE; font-family: 'Manrope', sans-serif; font-size: 12.5px; font-weight: 700; cursor: pointer;">Hollow Knight</button>
+                  <button style="height: 30px; padding: 0 10px; border: 0; border-radius: 7px; background: #1D2230; color: #E1E5EE; font-family: 'Manrope', sans-serif; font-size: 12.5px; font-weight: 700; cursor: pointer;">Hollow Knight : Voidheart Edition</button>
+                </span>
+              </sc-if>
+              <label style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; color: #9AA3B5;">Exécutable principal
+                <select style="flex: 1 1 260px; max-width: 420px; height: 40px; padding: 0 10px; border-radius: 9px; border: 1px solid #262B38; background: #0F1218; color: #F1F3F8; font-family: 'JetBrains Mono', monospace; font-size: 12.5px;">
+                  <option>{{c.exe}}</option>
+                  <option>unins000.exe</option>
+                </select>
+              </label>
+            </div>
+            <div style="flex: 1 1 190px; display: flex; flex-direction: column; gap: 8px; max-width: 220px;">
+              <button onClick="{{c.accept}}" style="height: 44px; border: 0; border-radius: 11px; background: #6B4EFF; color: #FFFFFF; font-family: 'Manrope', sans-serif; font-size: 14px; font-weight: 800; cursor: pointer;">{{c.acceptLabel}}</button>
+              <button style="height: 40px; border: 0; border-radius: 11px; background: #1D2230; color: #F1F3F8; font-family: 'Manrope', sans-serif; font-size: 13.5px; font-weight: 700; cursor: pointer;">Autre correspondance</button>
+              <button onClick="{{c.ignore}}" style="height: 40px; border: 0; border-radius: 11px; background: transparent; color: #FF8FA3; font-family: 'Manrope', sans-serif; font-size: 13.5px; font-weight: 700; cursor: pointer;">Ignorer</button>
+            </div>
+          </article>
+        </sc-for>
+        <sc-if value="{{empty}}" hint-placeholder-val="{{no}}">
+          <div style="padding: 56px 24px; border: 1px dashed #2A3042; border-radius: 18px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;">
+            <span style="font-family: 'Sora', sans-serif; font-size: 20px; font-weight: 700;">Tout est à jour</span>
+            <span style="font-size: 14px; color: #9AA3B5;">Aucun Jeu candidat en attente. Les candidats ignorés restent réactivables dans Paramètres.</span>
+          </div>
+        </sc-if>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.state || {};
+    const done = s.done || {};
+    const pill = 'padding: 4px 9px; border-radius: 7px; font-size: 12px; font-weight: 800; white-space: nowrap;';
+    const all = [
+      { id: 1, folder: 'Ghost.of.Tsushima.DIRECTORS.CUT-RUNE', size: '75,3 Go', name: "Ghost of Tsushima DIRECTOR'S CUT", year: '2024', conf: 'Sûr · 96 %', sure: true, exe: 'GhostOfTsushima.exe', img: '/_blob/164607857918beea30cc4412013c7d1e' },
+      { id: 2, folder: 'Lies_of_P_v1.7.0.0', size: '48,1 Go', name: 'Lies of P', year: '2023', conf: 'Sûr · 91 %', sure: true, exe: 'LOP.exe', img: '/_blob/5b1ff69a1677539c6944b6a5ee65c6c1' },
+      { id: 3, folder: 'HK Silksong', size: '7,8 Go', name: 'Hollow Knight : Silksong', year: '2025', conf: 'À confirmer · 72 %', exe: 'Hollow Knight Silksong.exe', img: '/_blob/cd7fdae3bbe1f9424e7733ed42b3e52b', alts: true },
+      { id: 4, folder: '_Redist', size: '410 Mo', name: 'Aucune correspondance', year: '', conf: 'Probablement pas un jeu', exe: 'vcredist_x64.exe', none: true }
+    ];
+    const cands = all.filter((c) => !done[c.id]).map((c) => ({
+      ...c,
+      hasImg: !c.none,
+      noImg: !!c.none,
+      hasAlts: !!c.alts,
+      acceptLabel: c.none ? 'Ajouter quand même' : 'Valider',
+      confStyle: pill + (c.sure ? ' background: #10291F; color: #5BE0A4;' : c.none ? ' background: #2A1520; color: #FF8FA3;' : ' background: #2C220F; color: #F7C467;'),
+      accept: () => this.setState({ done: { ...done, [c.id]: 'ok' } }),
+      ignore: () => this.setState({ done: { ...done, [c.id]: 'ignored' } })
+    }));
+    return {
+      cands,
+      empty: cands.length === 0,
+      yes: true,
+      no: false,
+      subtitle: cands.length + ' Jeux candidats trouvés lors du dernier Scan de D:\\Jeux',
+      acceptSure: () => this.setState({ done: { ...done, 1: 'ok', 2: 'ok' } }),
+      reset: () => this.setState({ done: {} })
+    };
+  }
+}
+</script>
+</body>
+</html>

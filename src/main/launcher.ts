@@ -1,0 +1,101 @@
+import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join } from 'node:path'
+import type { Game } from '@shared/types'
+import { listProcesses, powershell } from './windows'
+
+/** Découpe une ligne d'arguments en respectant les guillemets. */
+export function splitArgs(line: string): string[] {
+  const out: string[] = []
+  const re = /"([^"]*)"|(\S+)/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(line))) out.push(m[1] ?? m[2])
+  return out
+}
+
+const resolveExe = (game: Game, exe: string) => (isAbsolute(exe) ? exe : join(game.folder, exe))
+const psQuote = (s: string) => `'${s.replace(/'/g, "''")}'`
+
+export async function launchExe(game: Game, exe: string, args: string, cwd?: string): Promise<void> {
+  const path = resolveExe(game, exe)
+  if (!existsSync(path)) throw new Error(`Exécutable introuvable : ${path}`)
+  const workDir = cwd?.trim() ? resolveExe(game, cwd.trim()) : dirname(path)
+  if (game.runAsAdmin) {
+    const list = splitArgs(args)
+    const argPart = list.length ? ` -ArgumentList ${list.map(psQuote).join(',')}` : ''
+    await powershell(`Start-Process -FilePath ${psQuote(path)} -WorkingDirectory ${psQuote(workDir)}${argPart} -Verb RunAs`, 60000)
+    return
+  }
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn(path, splitArgs(args), { cwd: workDir, detached: true, stdio: 'ignore', windowsHide: false })
+    child.once('error', reject)
+    child.once('spawn', () => {
+      child.unref()
+      resolve()
+    })
+  })
+}
+
+/**
+ * Suit une Session de jeu : elle dure tant qu'au moins un programme issu du Dossier
+ * d'installation tourne (ou le processus de secours indiqué dans les réglages du Jeu).
+ */
+export class SessionTracker {
+  private timer: NodeJS.Timeout | null = null
+  private misses = 0
+  private seen = false
+  private busy = false
+
+  constructor(
+    private game: Game,
+    private startedAt: number,
+    /** `seen` : faux si aucun programme du jeu n'a été vu (jeu qui n'a pas démarré). */
+    private onEnd: (endedAt: number, seen: boolean) => void,
+    private graceMs = 30000,
+    private intervalMs = 5000
+  ) {}
+
+  start(): void {
+    this.timer = setInterval(() => void this.tick(), this.intervalMs)
+  }
+
+  stop(): void {
+    if (this.timer) clearInterval(this.timer)
+    this.timer = null
+  }
+
+  matches(p: { Name: string; ExecutablePath: string | null }): boolean {
+    const folder = this.game.folder.toLowerCase().replace(/[\\/]+$/, '') + '\\'
+    if (p.ExecutablePath && p.ExecutablePath.toLowerCase().startsWith(folder)) return true
+    const name = p.Name.toLowerCase()
+    const watch = this.game.watchProcess.trim().toLowerCase()
+    if (watch && (name === watch || name === watch + '.exe')) return true
+    // Processus élevés : le chemin est illisible sans droits admin, on se rabat sur le nom de l'exécutable.
+    return !p.ExecutablePath && name === basename(this.game.exe).toLowerCase()
+  }
+
+  private async tick(): Promise<void> {
+    // Liste des programmes plus lente que l'intervalle : un seul tour à la fois, sinon la fin serait signalée deux fois.
+    if (this.busy) return
+    this.busy = true
+    let running: boolean
+    try {
+      running = (await listProcesses()).some((p) => this.matches(p))
+    } catch {
+      return // PowerShell indisponible un instant : on réessaie au prochain tour
+    } finally {
+      this.busy = false
+    }
+    if (!this.timer) return // arrêté pendant la lecture
+    if (running) {
+      this.seen = true
+      this.misses = 0
+      return
+    }
+    if (!this.seen && Date.now() - this.startedAt < this.graceMs) return
+    if (++this.misses >= 2) {
+      this.stop()
+      this.onEnd(Date.now() - (this.seen ? this.intervalMs : 0), this.seen)
+    }
+  }
+}

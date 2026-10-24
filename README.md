@@ -1,0 +1,108 @@
+# AppJeux
+
+Launcher de bureau personnel qui centralise les jeux installés sur le PC, en particulier ceux installés hors de toute plateforme. Vocabulaire : voir [GLOSSARY.md](GLOSSARY.md).
+
+## Installer
+
+Lancer le dernier `AppJeux Setup … .exe` dans `dist/`, ou utiliser la mise à jour intégrée. L'installateur n'est pas signé : Windows SmartScreen peut afficher « Informations complémentaires › Exécuter quand même ».
+
+Les données (bibliothèque, images en cache) sont dans `%APPDATA%\appjeux`.
+
+## Développer
+
+```sh
+npm install
+npm run dev        # appli en mode développement, rechargement à chaud
+npm test           # tests unitaires (nettoyage des noms, choix de l'exécutable, Config requise)
+npm run typecheck
+npm run clean      # retire out/ et les anciens installateurs ; garde les deux plus récents
+npm run dist       # construit l'installateur dans dist/
+```
+
+## Publier une mise à jour
+
+```sh
+npm run release -- "Nouveautés de la version"          # 0.2.0 → 0.2.1
+npm run release -- "Nouveautés de la version" minor    # 0.2.0 → 0.3.0
+```
+
+Le script augmente la version, construit l'installateur et le dépose avec `derniere-version.json` dans `%LOCALAPPDATA%\AppJeux-mises-a-jour` (ou `APPJEUX_UPDATES`). L'appli installée vérifie ce dossier au démarrage puis toutes les 6 heures, affiche une bannière, et « Installer et redémarrer » lance l'installateur en silence (`/S --force-run`). Les deux dernières versions sont conservées.
+
+`APPJEUX_DATA=<dossier>` lance l'appli sur un autre dossier de données (utile pour les essais).
+
+`out/` est le dossier de compilation d'Electron (processus principal, preload et interface). Il est nécessaire au lancement de la version compilée et à la fabrication de l'installateur ; il est recréé depuis `src/` à chaque compilation et ignoré par Git. La publication le nettoie avant compilation pour éviter d'embarquer d'anciens fichiers. `dist/` contient les installateurs et la version décompressée utilisée pour leur création. La publication conserve les deux derniers installateurs dans `dist/` et dans le dossier de mises à jour. Les fichiers temporaires d'essai ne sont pas inclus dans l'application.
+
+## Téléchargements
+
+Les boutons de Découvrir utilisent `liens_extraits_clean.json`, intégré à la construction de l’application. Les liens directs et les fichiers MEGA (liens de fichier ou de dossier) sont pris en charge. Le dossier est choisi une seule fois et peut être changé dans Téléchargements ou Paramètres. Un sous-dossier est créé par jeu et le dossier choisi est aussi enregistré comme Dossier de bibliothèque. Les fichiers déjà téléchargés restent à leur emplacement si ce réglage change.
+
+À la fin du téléchargement, les archives ZIP, RAR, 7z ou TAR sont extraites dans un dossier temporaire, puis les fichiers sont placés directement dans le dossier du jeu : par exemple `D:\STG Games\Abzu\AbzuGame.exe`, sans dossier `contenu` ni enveloppe supplémentaire portant le nom de l’archive. Les sous-dossiers techniques (`bin`, `Engine`, `Content`…) sont conservés. Aucun fichier existant n’est remplacé en cas de collision. Un Scan ciblé ajoute ensuite le jeu à la Bibliothèque avec sa Fiche recherchée en arrière-plan.
+
+Pour les RAR, AppJeux utilise automatiquement `UnRAR.exe` si WinRAR est installé dans un dossier standard ; sinon, comme pour les autres formats, il utilise le `tar.exe` de Windows. Certains grands dictionnaires RAR demandent WinRAR. Pour les archives découpées en plusieurs parties RAR, le traitement attend les parties présentes dans le catalogue dans le même dossier. Les variantes, chapitres et DLC sont traités séparément. Les archives protégées par mot de passe ou non prises en charge demandent une extraction manuelle.
+
+Après extraction et Scan réussis, l’archive téléchargée et toutes ses parties sont supprimées. En cas d’échec, elles sont conservées. « Ouvrir le dossier du jeu » remplace alors « Afficher le fichier ». Le cache d’extraction permet de retraiter le jeu même après suppression de l’archive et conserve le rapport VirusTotal précédent. Les anciennes extractions dans `contenu` sont remises à plat lors du retraitement, en actualisant les chemins du jeu sans perdre sa fiche ni son historique. Si le contenu ne contient qu’un installateur, il faut installer le jeu puis ajouter son Dossier d’installation ; les installateurs ne sont jamais exécutés automatiquement.
+
+L’onglet Téléchargements et la Fiche affichent la progression, le volume transféré, la taille totale, le débit et le temps restant estimé, avec Pause, Reprendre, Arrêter et Afficher le fichier. L’historique est conservé dans `telechargements.json` dans le dossier de données. Fermer la fenêtre pendant un transfert garde AppJeux dans la zone de notification ; Quitter arrête les transferts. Après avoir quitté, les transferts interrompus doivent être relancés.
+
+GoFile : lorsqu’un lien renvoie d’abord une page HTML, AppJeux charge le site normal dans sa propre session de navigation puis réessaie le téléchargement (trois tentatives maximum). Les cookies de Chrome ne sont pas importés, et aucune API Premium n’est utilisée. Si une intervention sur le site est nécessaire, une fenêtre GoFile s’ouvre ; le téléchargement du fichier choisi rejoint ensuite le suivi d’AppJeux. Arrêter annule également la préparation. Les liens du catalogue sont conservés : une redirection HTML n’est pas considérée à elle seule comme la preuve d’un lien expiré.
+
+Les pages HTML et réponses d’erreur ne sont jamais enregistrées comme des archives. Les quotas MEGA restent applicables. La reprise des liens directs dépend du serveur. Les fichiers téléchargés ne sont ni exécutés ni installés automatiquement.
+
+### VirusTotal
+
+Dans **Paramètres → VirusTotal**, enregistrer sa propre [clé API VirusTotal](https://www.virustotal.com/gui/my-apikey). La clé est chiffrée avec le stockage sécurisé Windows dans `virustotal-key.bin` ; elle n’est pas incluse dans les paramètres JSON ni renvoyée à l’interface. Sans clé, le module reste inactif et le comportement d’extraction habituel est conservé.
+
+Avec une clé et la vérification automatique activée, chaque archive est lue en flux pour calculer son SHA-256, puis le rapport existant est recherché avant extraction. Les archives signalées, inconnues ou non vérifiées (erreur réseau, quota, absence de résultat exploitable) restent en attente. Toutes les parties d’une archive doivent être vérifiées. Les téléchargements et les pages de jeu proposent aussi une vérification manuelle, les détections par moteur, la date d’analyse et le lien vers le rapport. Une extraction malgré l’avertissement demande une confirmation explicite.
+
+Une recherche transmet seulement l’empreinte. Le bouton **Envoyer l’archive pour analyse…** transmet son contenu uniquement après confirmation : VirusTotal peut le partager avec ses partenaires et utilisateurs autorisés. Cet envoi est limité à 650 Mo ; au-delà, seule la recherche d’un rapport existant est possible. Après envoi, **Actualiser l’analyse** permet de récupérer le verdict. L’[API publique](https://docs.virustotal.com/reference/public-vs-premium-api) est gratuite pour un usage personnel non commercial et limitée à 4 requêtes/minute et 500/jour ; AppJeux espace les requêtes et affiche les dépassements de quota.
+
+Un résultat sans détection ne garantit pas l’absence de virus et une analyse d’archive peut ne pas couvrir tous ses fichiers internes. Le SHA-256 identifie les octets téléchargés ; sans empreinte de référence publiée par l’éditeur, il ne prouve pas leur authenticité. Le contrôle d’intégrité de décompression (CRC selon le format) est effectué lors de l’extraction ; une erreur empêche l’ajout automatique à la bibliothèque.
+
+## Compatibilité manette (DualSense)
+
+Chaque jeu a un **mode de compatibilité manette**, réglable dans sa page (Réglages › Compatibilité manette) ou en mode manette (panneau d’actions Y › Compatibilité manette, ← → pour changer). Le choix est mémorisé par jeu ; sans choix, le mode est automatique.
+
+| Mode | Effet au lancement |
+| --- | --- |
+| Automatique | Jeu Steam → Steam Input. Jeu annonçant la DualSense sur Steam, ou jouable seulement au clavier → natif. Autre jeu hors Steam → manette Xbox via DS4Windows si disponible (signalé « À confirmer » quand la prise en charge du jeu est inconnue), sinon natif. |
+| DualSense native | Rien n’est démarré ; un traducteur déjà ouvert est signalé. |
+| Manette Xbox (DS4Windows) | DS4Windows est ouvert (`-m`) s’il était fermé ; AppJeux attend sa manette Xbox virtuelle (15 s au plus), lance le jeu, puis le referme en fin de partie (`-command Shutdown`). Un DS4Windows déjà ouvert est réutilisé et n’est jamais fermé. |
+| Steam Input | Seulement pour les jeux lancés par Steam ; sinon repli natif. |
+
+Si un mode est impossible (DS4Windows introuvable, ViGEmBus arrêté, aucune DualSense branchée), le jeu est lancé en mode natif avec un message. Les risques de double entrée sont signalés : masquage HidHide désactivé, DualSense actuelle non masquée (changement de port USB ou Bluetooth), DS4Windows non autorisé dans HidHide, autre manette Xbox virtuelle, autre remappeur (DSX, reWASD, x360ce…), Steam Input actif sur un jeu Steam traduit par DS4Windows.
+
+**Prérequis Windows** (non installés par AppJeux) : [DS4Windows](https://github.com/Ryochan7/DS4Windows) 3.x dans `Program Files\DS4Windows` ou `AppData\(Local|Roaming)\DS4Windows`, le pilote ViGEmBus, et de préférence HidHide avec la DualSense masquée et DS4Windows autorisé (HidHide Configuration Client). Le profil DS4Windows doit émuler une manette Xbox 360.
+
+**Détection** (lecture seule) : périphériques PnP (`VID_054C`, `PID_0CE6` DualSense ou `0DF2` Edge ; USB ou Bluetooth d’après l’identifiant), manettes Xbox virtuelles (rattachées à `ROOT\`), services ViGEmBus et HidHide, `HidHideCLI --cloak-state / --dev-list / --app-list`, processus ouverts. Seul un `DS4Windows.exe` dont le produit est « DS4Windows » est utilisé. AppJeux ne modifie jamais HidHide et n’installe aucun pilote. Le DS4Windows ouvert par AppJeux est noté dans `manette-session.json` pour être refermé au démarrage suivant après un plantage (même PID, même exécutable, même heure de création). Les opérations sont tracées dans Debug › Journal (source « Manette »).
+
+**Limites** : la déconnexion de la manette pendant une partie est gérée par DS4Windows, pas par AppJeux ; un DS4Windows ouvert pendant une partie lancée par AppJeux est refermé avec elle ; le mode automatique repose sur les catégories Steam du jeu.
+
+```sh
+npx vitest run src/main/controllerCompat.test.ts                 # résolution des modes, conflits, nettoyage
+$env:APPJEUX_TEST_DS4 = '1'; npx vitest run src/main/controllerCompat.manual.test.ts   # essai réel (DualSense branchée, DS4Windows fermé)
+```
+
+Essais manuels conseillés : DualSense en USB puis en Bluetooth ; un jeu Steam ; un jeu hors Steam en mode Manette Xbox ; DS4Windows déjà ouvert avant le lancement ; un autre remappeur ouvert ; débrancher puis rebrancher la manette en cours de partie ; retour au mode manette en fin de partie.
+
+## Debug
+
+**Paramètres › Développeur › Ouvrir** donne accès à l’espace **Debug**, en cinq vues : vue d’ensemble, Données / SQL, Images, Réseau et Journal. Le diagnostic est disponible dans l’application installée comme en développement ; il ne requiert pas d’ouvrir les DevTools.
+
+L’explorateur présente 14 tables : jeux, fiches, collections, jeux_collections, sessions, candidats, telechargements, catalogue, fichiers_catalogue, decouvrir, parametres, images, reseau et journal. Il propose recherche globale, filtres par colonne, comparaison numérique, valeurs vides, tri, pagination, détail JSON et exports CSV/JSON. Les paramètres sensibles sont masqués avant de quitter le processus principal.
+
+La console SQL accepte SELECT et WITH, jointures, agrégations et fonctions JSON SQLite. Elle utilise une copie en mémoire de l’état courant des fichiers JSON, dans un processus Node séparé ; elle ne modifie pas les données d’AppJeux. Chaque requête est limitée à 500 lignes, 2 Mo de résultats et 5 secondes. Les écritures, extensions et accès à des fichiers par SQL sont refusés. Le moteur est fourni par Node/Electron, sans dépendance SQLite supplémentaire. La table se relit avec **Relire les données** ; le résultat indique l’heure de son instantané.
+
+L’inspecteur d’images recense les références des fiches et de Découvrir ainsi que les fichiers du cache. Il distingue les images présentes, manquantes, distantes et non référencées, avec aperçu sur fond transparent, dimensions décodées, poids, rôle, chemin et lien vers la fiche. Les images distantes ne sont chargées que sur demande. L’inventaire est borné à 5 000 références et réactualisé au plus toutes les 15 secondes ; **Actualiser** force sa relecture. Aucun nettoyage du cache n’est effectué depuis ce panneau.
+
+Le réseau observe les appels fetch des API et des images, les requêtes Chromium (dont GoFile) et celles des bibliothèques utilisant le fetch natif (dont MEGA). Il montre URL, méthode, statut, durée, source, type, en-têtes, cache et erreurs. Les petits JSON disposent d’un aperçu borné ; les binaires et formulaires ne sont pas copiés. Les clés, jetons, cookies et fragments des URL MEGA sont masqués avant stockage dans le journal. Pour fetch, la durée mesure la réception des en-têtes ; la taille affichée est celle annoncée par le serveur. Ce panneau concerne uniquement l’activité de cette instance d’AppJeux.
+
+Le Journal regroupe les opérations IPC, les erreurs et les consoles des processus principal et interface ; les appels de rafraîchissement répétitifs et le panneau Debug lui-même sont exclus. Les 1 000 dernières requêtes et 500 derniers événements restent en mémoire jusqu’à la fermeture. La capture peut être suspendue, reprise ou vidée et l’actualisation de l’affichage peut être arrêtée séparément. Les exports sont écrits uniquement à l’emplacement choisi dans la boîte d’enregistrement.
+
+## Organisation
+
+- `src/main/` — processus Electron : bibliothèque et Scan (`library.ts`), sources des Fiches Steam / IGDB / SteamGridDB (`sources.ts`), cache d'images (`images.ts`), lancement et suivi des Sessions de jeu (`launcher.ts`), infos Windows via PowerShell (`windows.ts`).
+- `src/renderer/` — interface React (pages Accueil, Bibliothèque, Fiche, À valider, Paramètres).
+- `src/shared/types.ts` — types partagés.
+- `prototype/` — maquette jetable et sources du design (pas utilisés par l'appli).
+
+Choix techniques : Electron plutôt que Tauri (pas de chaîne de compilation C++/Rust sur le PC), donc aucun module natif ; la bibliothèque est un fichier JSON et les processus sont lus via PowerShell.

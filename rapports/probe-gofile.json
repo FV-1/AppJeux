@@ -1,0 +1,16 @@
+[
+  {
+    "title": "Paddle Paddle Paddle",
+    "sessionReady": true,
+    "status": 206,
+    "type": "application/vnd.rar",
+    "range": "bytes 0-1023/192585465"
+  },
+  {
+    "title": "Low-Budget Repairs",
+    "sessionReady": true,
+    "status": 206,
+    "type": "application/vnd.rar",
+    "range": "bytes 0-1023/13488969942"
+  }
+]

@@ -1,0 +1,55 @@
+const PATHS = {
+  bug: 'M8 9h8v8a4 4 0 0 1-8 0V9zM9 9V7a3 3 0 0 1 6 0v2M4 11h4M16 11h4M3 16h5M16 16h5M6 22l3-3M18 22l-3-3M9 4L7 2M15 4l2-2M12 10v10',
+  home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
+  grid: 'M4 4h6v7H4zM14 4h6v7h-6zM4 15h6v5H4zM14 15h6v5h-6z',
+  inbox: 'M22 12h-6l-2 3h-4l-2-3H2M5.5 5h13L22 12v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7z',
+  gamepad: 'M6 12h4M8 10v4M15 13h.01M18 11h.01M17.3 5H6.7a4 4 0 0 0-4 3.6l-.9 9A2 2 0 0 0 3.8 20c.8 0 1.5-.4 1.8-1.1L7 16h10l1.4 2.9a2 2 0 0 0 1.8 1.1 2 2 0 0 0 2-2.4l-.9-9A4 4 0 0 0 17.3 5z',
+  list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
+  banners: 'M4 4h16v7H4zM4 14h16v6H4z',
+  panel: 'M4 4h16v16H4zM9 4v16',
+  compass:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM16.2 7.8l-2.1 6.3-6.3 2.1 2.1-6.3z',
+  sliders:'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3',
+  heart: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z',
+  back: 'M15 18l-6-6 6-6',
+  forward: 'M9 18l6-6-6-6',
+  chevron: 'M6 9l6 6 6-6',
+  refresh: 'M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5',
+  plus: 'M12 5v14M5 12h14',
+  check: 'M20 6L9 17l-5-5',
+  x: 'M18 6L6 18M6 6l12 12',
+  folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  warn: 'M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
+  image: 'M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01',
+  external: 'M14 4h6v6M20 4l-9 9M18 14v5H5V6h5',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  pause: 'M8 5v14M16 5v14',
+  download: 'M12 4v11M7 10l5 5 5-5M5 20h14'
+} as const
+
+export type IconName = keyof typeof PATHS | 'play'
+
+export function Icon({ name, size = 18, className }: { name: IconName; size?: number; className?: string }) {
+  if (name === 'play')
+    return (
+      <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" className={className}>
+        <path d="M6 3.5v17l14-8.5z" fill="currentColor" />
+      </svg>
+    )
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d={PATHS[name]} />
+    </svg>
+  )
+}

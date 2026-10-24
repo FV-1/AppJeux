@@ -1,0 +1,500 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import type { DiscoverDetails } from '@shared/types'
+import { useApp } from '../lib/app'
+import { ago, errorMessage, hue, playtime } from '../lib/format'
+import { PlayButton } from '../components/common'
+import { RequirementsTable } from '../components/FicheParts'
+import { HeroVideo, MediaSection } from '../components/Media'
+import { Description } from '../components/Description'
+import { Icon } from '../components/Icon'
+import { PriceTag } from './Discover'
+import { DownloadButton, DownloadHeroButton } from '../components/Downloads'
+
+type Tab = 'pres' | 'med' | 'cfg'
+const TABS: [Tab, string][] = [
+  ['pres', 'Présentation'],
+  ['med', 'Médias'],
+  ['cfg', 'Config requise']
+]
+
+/**
+ * Page d'un jeu de l'onglet Découvrir, construite comme la page d'un Jeu de la Bibliothèque.
+ * Sur Steam : fiche Steam complète. Sinon : IGDB et SteamGridDB, avec la mention « Pas sur Steam ».
+ * `owned` : jeu Steam possédé mais pas installé, ouvert depuis la Bibliothèque (installation par Steam,
+ * pas de téléchargement ni de prix).
+ */
+export function DiscoverGame({ appId, title, owned = false }: { appId?: number; title: string; owned?: boolean }) {
+  const { go } = useApp()
+  const download = !owned && (
+    <section className="download-card" aria-label="Télécharger ce jeu">
+      <h2 className="sec">Téléchargement</h2>
+      <DownloadButton title={title} />
+    </section>
+  )
+  const [d, setD] = useState<DiscoverDetails | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [tab, setTab] = useState<Tab>('pres')
+
+  useEffect(() => {
+    setD(null)
+    setError(null)
+    setTab('pres')
+    let alive = true
+    const p = appId ? window.api.discoverDetails(appId) : window.api.discoverOther(title)
+    p.then(value => alive && setD(value), (e) => alive && setError(errorMessage(e)))
+    return () => { alive = false }
+  }, [appId, title])
+
+  if (error)
+    return (
+      <div className="page">
+        <div className="empty">
+          <strong>Fiche indisponible</strong>
+          <span>{error}</span>
+          <button className="btn" onClick={() => go(owned ? { page: 'library' } : { page: 'discover' })}>
+            {owned ? 'Retour à la bibliothèque' : 'Retour à Découvrir'}
+          </button>
+        </div>
+        {download}
+      </div>
+    )
+  if (!d)
+    return (
+      <div>
+        <section className="fiche-hero" style={{ ['--h' as string]: hue(title) }}>
+          <div className="fade" />
+          <div className="in">
+            <h1 className="logo-text" style={{ opacity: 0.4 }}>
+              {title}
+            </h1>
+          </div>
+        </section>
+        <div className="fiche-body">{download}</div>
+      </div>
+    )
+
+  return (
+    <div>
+      {owned ? <SteamHero d={d} /> : <Hero d={d} title={title} />}
+      <div className="fiche-body">
+        {download}
+        <div className="tabs" role="tablist" aria-label="Sections de la Fiche">
+          {TABS.map(([k, label]) => (
+            <button key={k} role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="fade-in" key={tab}>
+          {tab === 'pres' && <Presentation d={d} />}
+          {tab === 'med' && <MediaSection trailers={d.trailers} shots={d.screenshots} />}
+          {tab === 'cfg' &&
+            (d.requirements ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <RequirementsTable req={d.requirements} />
+                <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                  « Ton PC » indique le disque qui a le plus d'espace libre.
+                </p>
+              </div>
+            ) : (
+              <div className="empty">
+                <Icon name="warn" size={22} />
+                <strong>Config requise non disponible</strong>
+                <span>{d.onSteam ? 'Steam ne la fournit pas pour ce jeu.' : "Ce jeu n'est pas sur Steam, qui est la seule source de Config requise."}</span>
+              </div>
+            ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Hero({ d, title }: { d: DiscoverDetails; title: string }) {
+  const { state, go, run } = useApp()
+  const [heroSrc, setHeroSrc] = useState<string | undefined>(d.hero ?? d.header)
+  const [logoFailed, setLogoFailed] = useState(false)
+  const owned = state.games.find((g) => (d.appId && g.fiche?.steamAppId === d.appId) || (!d.appId && g.fiche?.title?.toLowerCase() === d.name.toLowerCase()))
+  const appId = d.appId
+  const canInstall = !!appId && d.free && !d.comingSoon
+
+  return (
+    <section className="fiche-hero" aria-label={d.name} style={{ ['--h' as string]: hue(d.name) }}>
+      {heroSrc && (
+        <img
+          className="hero-img"
+          src={heroSrc}
+          alt=""
+          onError={() => setHeroSrc(heroSrc === d.hero && d.header ? d.header : heroSrc !== d.cover ? d.cover : undefined)}
+        />
+      )}
+      <HeroVideo trailer={d.trailers.find((t) => t.hls)} />
+      <div className="fade" />
+      <button className="btn btn-ghost back" onClick={() => go({ page: 'discover' })}>
+        <Icon name="back" size={16} /> Découvrir
+      </button>
+      <div className="in">
+        {logoFailed || !d.logo ? (
+          <h1 className="logo-text">{d.name}</h1>
+        ) : (
+          <img className="logo" src={d.logo} alt={d.name} onError={() => setLogoFailed(true)} />
+        )}
+        <div className="row wrap" style={{ gap: 10 }}>
+          {owned ? (
+            <>
+              <PlayButton game={owned} />
+              <button className="btn btn-ghost" style={{ height: 54, borderRadius: 13, padding: '0 22px' }} onClick={() => go({ page: 'game', id: owned.id })}>
+                Voir dans ma bibliothèque
+              </button>
+            </>
+          ) : (
+            <>
+              <DownloadHeroButton title={title} />
+              <MoreMenu label={d.name}>
+                {(act) => (
+                  <>
+                    {appId && (
+                      <>
+                        {canInstall && (
+                          <button role="menuitem" onClick={act(() => run(window.api.openSteam(appId, 'install')))}>
+                            <Icon name="play" size={15} /> Installer via Steam
+                          </button>
+                        )}
+                        <button role="menuitem" onClick={act(() => run(window.api.openSteam(appId, 'store')))}>
+                          <Icon name="external" size={16} /> Voir sur Steam
+                        </button>
+                        <button role="menuitem" onClick={act(() => run(window.api.openSteam(appId, 'reviews')))}>
+                          <Icon name="external" size={16} /> Avis des joueurs Steam
+                        </button>
+                        <hr />
+                      </>
+                    )}
+                    <button role="menuitem" onClick={act(() => run(window.api.openExternal(`https://www.instant-gaming.com/fr/rechercher/?q=${encodeURIComponent(d.name)}`)))}>
+                      <Icon name="search" size={16} /> Chercher sur Instant Gaming
+                    </button>
+                    {d.website && /^https:\/\//.test(d.website) && (
+                      <button role="menuitem" onClick={act(() => run(window.api.openExternal(d.website!)))}>
+                        <Icon name="external" size={16} /> Site officiel
+                      </button>
+                    )}
+                    {d.igdbSlug && (
+                      <button role="menuitem" onClick={act(() => run(window.api.openExternal(`https://www.igdb.com/games/${d.igdbSlug}`)))}>
+                        <Icon name="external" size={16} /> Voir sur IGDB
+                      </button>
+                    )}
+                  </>
+                )}
+              </MoreMenu>
+            </>
+          )}
+        </div>
+        {d.onSteam && !d.delisted && !owned && (
+          <div className="hero-price">
+            <span>Prix Steam</span>
+            <PriceTag item={{ title: d.name, appId: d.appId, free: d.free, comingSoon: d.comingSoon, price: d.price }} />
+          </div>
+        )}
+        <dl className="stats">
+          {!d.onSteam && (
+            <span className="pill" style={{ alignSelf: 'center', background: 'var(--panel3)', color: 'var(--soft)', fontSize: 13 }}>
+              Pas sur Steam
+            </span>
+          )}
+          {d.onSteam && d.delisted && (
+            <span className="pill warn" style={{ alignSelf: 'center', fontSize: 13 }}>
+              Plus en vente sur Steam
+            </span>
+          )}
+          {d.releaseDate && (
+            <div className="stat">
+              <dt className="label-up">Sortie</dt>
+              <dd style={{ margin: 0 }}>
+                <b>{d.releaseDate}</b>
+              </dd>
+            </div>
+          )}
+          {d.metacritic && (
+            <div className="stat">
+              <dt className="label-up">Metacritic</dt>
+              <dd style={{ margin: 0 }}>
+                <b style={{ color: scoreColor(d.metacritic.score) }}>{d.metacritic.score}</b>
+              </dd>
+            </div>
+          )}
+          {d.rating != null && (
+            <div className="stat">
+              <dt className="label-up">Note IGDB</dt>
+              <dd style={{ margin: 0 }}>
+                <b style={{ color: scoreColor(d.rating) }}>{d.rating}/100</b>
+              </dd>
+            </div>
+          )}
+          {d.reviews != null && (
+            <div className="stat">
+              <dt className="label-up">Évaluations Steam</dt>
+              <dd style={{ margin: 0 }}>
+                <b>{d.reviews.toLocaleString('fr-FR')}</b>
+              </dd>
+            </div>
+          )}
+          {!!d.genres.length && (
+            <div className="stat">
+              <dt className="label-up">Genres</dt>
+              <dd style={{ margin: 0 }}>
+                <b>{d.genres.slice(0, 3).join(', ')}</b>
+              </dd>
+            </div>
+          )}
+          {owned && (
+            <span className="pill" style={{ alignSelf: 'center', background: 'var(--accent-soft)', color: 'var(--accent-text)' }}>
+              Dans ta bibliothèque
+            </span>
+          )}
+        </dl>
+      </div>
+    </section>
+  )
+}
+
+/**
+ * Bandeau d'un jeu Steam possédé mais pas installé : même structure que la page d'un jeu de la Bibliothèque
+ * (bouton principal, actions, chiffres), avec l'installation et la page Steam.
+ */
+function SteamHero({ d }: { d: DiscoverDetails }) {
+  const { state, go, run } = useApp()
+  const [heroSrc, setHeroSrc] = useState<string | undefined>(d.hero ?? d.header)
+  const [logoFailed, setLogoFailed] = useState(false)
+  const appId = d.appId!
+  const mine = state.steam.games.find((g) => g.appId === appId)
+  return (
+    <section className="fiche-hero" aria-label={d.name} style={{ ['--h' as string]: hue(d.name) }}>
+      {heroSrc && (
+        <img
+          className="hero-img"
+          src={heroSrc}
+          alt=""
+          onError={() => setHeroSrc(heroSrc === d.hero && d.header ? d.header : heroSrc !== d.cover ? d.cover : undefined)}
+        />
+      )}
+      <HeroVideo trailer={d.trailers.find((t) => t.hls)} />
+      <div className="fade" />
+      <button className="btn btn-ghost back" onClick={() => go({ page: 'library' })}>
+        <Icon name="back" size={16} /> Bibliothèque
+      </button>
+      <div className="in">
+        {logoFailed || !d.logo ? (
+          <h1 className="logo-text">{d.name}</h1>
+        ) : (
+          <img className="logo" src={d.logo} alt={d.name} onError={() => setLogoFailed(true)} />
+        )}
+        <div className="row wrap" style={{ gap: 10 }}>
+          <button className="btn btn-play" onClick={() => run(window.api.openSteam(appId, 'install'), 'Steam s’ouvre pour installer le jeu')}>
+            <Icon name="download" /> Installer
+          </button>
+          <button className="btn btn-ghost" style={{ height: 54, borderRadius: 13, padding: '0 22px' }} onClick={() => run(window.api.openSteam(appId, 'store'))}>
+            <Icon name="external" size={16} /> Page Steam
+          </button>
+          <MoreMenu label={d.name}>
+            {(act) => (
+              <>
+                <button role="menuitem" onClick={act(() => run(window.api.openSteam(appId, 'reviews')))}>
+                  <Icon name="external" size={16} /> Avis des joueurs Steam
+                </button>
+                {d.website && /^https:\/\//.test(d.website) && (
+                  <button role="menuitem" onClick={act(() => run(window.api.openExternal(d.website!)))}>
+                    <Icon name="external" size={16} /> Site officiel
+                  </button>
+                )}
+              </>
+            )}
+          </MoreMenu>
+        </div>
+        <dl className="stats">
+          <div className="stat">
+            <dt className="label-up">Plateforme</dt>
+            <dd style={{ margin: 0 }}>
+              <b>Steam</b>
+            </dd>
+          </div>
+          <div className="stat">
+            <dt className="label-up">Temps de jeu</dt>
+            <dd style={{ margin: 0 }}>
+              <b>{mine?.playtimeMin ? playtime(mine.playtimeMin * 60) : 'Jamais joué'}</b>
+            </dd>
+          </div>
+          <div className="stat">
+            <dt className="label-up">Dernière session</dt>
+            <dd style={{ margin: 0 }}>
+              <b>{mine?.lastPlayed ? ago(mine.lastPlayed) : '—'}</b>
+            </dd>
+          </div>
+          {d.releaseDate && (
+            <div className="stat">
+              <dt className="label-up">Sortie</dt>
+              <dd style={{ margin: 0 }}>
+                <b>{d.releaseDate}</b>
+              </dd>
+            </div>
+          )}
+          <span className="pill" style={{ alignSelf: 'center', background: 'var(--panel3)', color: 'var(--soft)' }}>
+            Non installé
+          </span>
+        </dl>
+      </div>
+    </section>
+  )
+}
+
+/** Bouton « Plus » du bandeau : menu des boutiques et sites du jeu, ouvert sous le bouton. */
+function MoreMenu({ label, children }: { label: string; children: (act: (fn: () => void) => () => void) => ReactNode }) {
+  const button = useRef<HTMLButtonElement>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null)
+  const close = () => setAt(null)
+  const toggle = () => {
+    const r = button.current?.getBoundingClientRect()
+    setAt(at || !r ? null : { x: r.left, y: r.bottom + 8 })
+  }
+  // Le menu reste entièrement dans la fenêtre.
+  useLayoutEffect(() => {
+    const r = box.current?.getBoundingClientRect()
+    if (!r || !at) return
+    const x = Math.min(at.x, window.innerWidth - r.width - 8)
+    const y = Math.min(at.y, window.innerHeight - r.height - 8)
+    if (x !== at.x || y !== at.y) setAt({ x, y })
+  }, [at])
+  useEffect(() => {
+    if (!at) return
+    const outside = (e: MouseEvent) => !box.current?.contains(e.target as Node) && !button.current?.contains(e.target as Node) && close()
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    const main = document.querySelector('.main')
+    window.addEventListener('mousedown', outside)
+    window.addEventListener('keydown', key)
+    window.addEventListener('blur', close)
+    main?.addEventListener('scroll', close)
+    return () => {
+      window.removeEventListener('mousedown', outside)
+      window.removeEventListener('keydown', key)
+      window.removeEventListener('blur', close)
+      main?.removeEventListener('scroll', close)
+    }
+  }, [at])
+  const act = (fn: () => void) => () => {
+    close()
+    fn()
+  }
+  return (
+    <>
+      <button ref={button} className="btn btn-ghost" style={{ height: 54, borderRadius: 13, padding: '0 22px' }} aria-haspopup="menu" aria-expanded={!!at} onClick={toggle}>
+        Plus <Icon name="chevron" size={15} className={at ? 'flip' : ''} />
+      </button>
+      {at &&
+        createPortal(
+          <div ref={box} className="ctx-menu fade-in" role="menu" aria-label={label} style={{ left: at.x, top: at.y }}>
+            {children(act)}
+          </div>,
+          document.body
+        )}
+    </>
+  )
+}
+
+const scoreColor = (n: number) => (n >= 75 ? 'var(--ok)' : n >= 50 ? 'var(--warn)' : 'var(--bad)')
+
+function Presentation({ d }: { d: DiscoverDetails }) {
+  const { state, run, go } = useApp()
+  const hasIgdb = !!(state.settings.igdbClientId && state.settings.igdbClientSecret)
+  const item = (label: string, value?: string) =>
+    value ? (
+      <div className="item">
+        <span className="label-up">{label}</span>
+        <b>{value}</b>
+      </div>
+    ) : null
+  const tags = (label: string, list?: string[], max = 10) =>
+    list?.length ? (
+      <div className="item">
+        <span className="label-up">{label}</span>
+        <span className="row wrap" style={{ gap: 6, marginTop: 4 }}>
+          {list.slice(0, max).map((x) => (
+            <span key={x} className="tag">
+              {x}
+            </span>
+          ))}
+        </span>
+      </div>
+    ) : null
+  const text = d.description || d.summary
+  return (
+    <div className="split">
+      <Description
+        summary={d.summary}
+        html={d.descriptionHtml}
+        text={d.description}
+        footnote={!d.onSteam && d.source === 'igdb' && text ? "Présentation fournie par IGDB, en anglais : ce jeu n'est pas sur Steam, d'où viennent les textes en français." : undefined}
+        empty={
+          <>
+            {d.source === 'none' && hasIgdb ? (
+              'Ni Steam ni IGDB ne connaissent ce titre : il est peut-être écrit autrement dans le catalogue.'
+            ) : d.source === 'none' ? (
+              <>
+                Aucune information trouvée pour ce jeu.{' '}
+                <a href="#" onClick={(e) => (e.preventDefault(), go({ page: 'settings', section: 'cles' }))}>
+                  Ajoute une clé IGDB
+                </a>{' '}
+                pour récupérer la présentation des jeux absents de Steam.
+              </>
+            ) : (
+              'Aucune présentation disponible.'
+            )}
+          </>
+        }
+      />
+      <aside className="card aside">
+        {item('Développeur', d.developers.join(', '))}
+        {item('Éditeur', d.publishers.join(', '))}
+        {item('Sortie', d.releaseDate)}
+        {tags('Genres', d.genres)}
+        {tags('Fonctionnalités', d.categories)}
+        {tags('Plateformes', d.platforms, 12)}
+        {d.languages && (
+          <div className="item">
+            <span className="label-up">Langues</span>
+            <span className="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>
+              {d.languages}
+            </span>
+          </div>
+        )}
+        {item('Âge minimum', d.requiredAge ? `${d.requiredAge} ans` : undefined)}
+        <div style={{ height: 1, background: 'var(--line)' }} />
+        <div className="row wrap" style={{ gap: 8 }}>
+          {d.appId && (
+            <>
+              <button className="btn btn-sm" onClick={() => run(window.api.openSteam(d.appId!, 'store'))}>
+                <Icon name="external" size={15} /> Page Steam
+              </button>
+              <button className="btn btn-sm" onClick={() => run(window.api.openSteam(d.appId!, 'reviews'))}>
+                Avis des joueurs
+              </button>
+            </>
+          )}
+          {d.website && /^https:\/\//.test(d.website) && (
+            <button className="btn btn-sm" onClick={() => run(window.api.openExternal(d.website!))}>
+              Site officiel
+            </button>
+          )}
+          {d.igdbSlug && (
+            <button className="btn btn-sm" onClick={() => run(window.api.openExternal(`https://www.igdb.com/games/${d.igdbSlug}`))}>
+              IGDB
+            </button>
+          )}
+          {d.metacritic?.url && /^https:\/\//.test(d.metacritic.url) && (
+            <button className="btn btn-sm" onClick={() => run(window.api.openExternal(d.metacritic!.url!))}>
+              Metacritic
+            </button>
+          )}
+        </div>
+      </aside>
+    </div>
+  )
+}

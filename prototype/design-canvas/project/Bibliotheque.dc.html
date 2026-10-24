@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>AppJeux — Bibliothèque</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0D12}
+a{color:#B4A5FF}a:hover{color:#D3C9FF}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0B0D12; color: #F1F3F8; font-family: 'Manrope', sans-serif; display: flex; flex-direction: column;">
+  <dc-import name="TitleBar" hint-size="100%,44px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap; flex-grow: 1;">
+    <dc-import name="Sidebar" active="lib" hint-size="248px,900px"></dc-import>
+
+    <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 32px 36px 56px; display: flex; flex-direction: column; gap: 24px;">
+
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px;">
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <h1 style="margin: 0; font-family: 'Sora', sans-serif; font-size: 32px; font-weight: 700; letter-spacing: -1px;">Bibliothèque</h1>
+          <span style="font-size: 14px; color: #9AA3B5;">14 jeux · 868,4 Go · 2 Dossiers de bibliothèque</span>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+          <button style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border: 1px solid #262B38; border-radius: 11px; background: #151922; color: #F1F3F8; font-family: 'Manrope', sans-serif; font-size: 14px; font-weight: 700; cursor: pointer;">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"></path></svg>
+            Rescanner
+          </button>
+          <button style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border: 0; border-radius: 11px; background: #6B4EFF; color: #FFFFFF; font-family: 'Manrope', sans-serif; font-size: 14px; font-weight: 700; cursor: pointer;">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
+            Ajouter un jeu
+          </button>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
+        <label style="flex: 1 1 280px; max-width: 380px; height: 44px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: 11px; background: #151922; border: 1px solid #262B38; color: #8B93A7;">
+          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.3-4.3"></path></svg>
+          <input aria-label="Rechercher dans la bibliothèque" placeholder="Rechercher dans la bibliothèque" onInput="{{onQuery}}" style="flex-grow: 1; min-width: 0; border: 0; outline: none; background: transparent; color: #F1F3F8; font-family: 'Manrope', sans-serif; font-size: 14px;">
+        </label>
+        <label style="display: flex; align-items: center; gap: 8px; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 11px; background: #151922; border: 1px solid #262B38; font-size: 14px; color: #9AA3B5;">
+          Trier par
+          <select style="border: 0; outline: none; background: transparent; color: #F1F3F8; font-family: 'Manrope', sans-serif; font-size: 14px; font-weight: 700;">
+            <option>Joués récemment</option>
+            <option>Nom (A → Z)</option>
+            <option>Temps de jeu</option>
+            <option>Poids</option>
+          </select>
+        </label>
+      </div>
+
+      <div role="group" aria-label="Filtres" style="display: flex; flex-wrap: wrap; gap: 8px;">
+        <sc-for list="{{chips}}" as="c" hint-placeholder-count="7">
+          <button onClick="{{c.pick}}" aria-pressed="{{c.on}}" style="{{c.style}}">{{c.label}}</button>
+        </sc-for>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 28px 20px;">
+        <sc-for list="{{games}}" as="g" hint-placeholder-count="12">
+          <div style="position: relative; display: flex; flex-direction: column; gap: 11px;">
+            <a href="Fiche.dc.html" style="display: block; position: relative; border-radius: 14px; overflow: hidden; aspect-ratio: 3 / 4; background: #151922; box-shadow: 0 16px 34px -18px rgba(0,0,0,0.9);">
+              <img src="{{g.img}}" alt="{{g.name}}" style="{{g.imgStyle}}">
+              <sc-if value="{{g.lost}}" hint-placeholder-val="{{no}}">
+                <span style="position: absolute; left: 10px; right: 10px; bottom: 10px; padding: 6px 8px; border-radius: 8px; background: rgba(11,13,18,0.88); border: 1px solid #FF6B85; color: #FF8FA3; font-size: 12px; font-weight: 800; text-align: center;">Introuvable</span>
+              </sc-if>
+            </a>
+            <button onClick="{{g.toggle}}" aria-label="{{g.favLabel}}" aria-pressed="{{g.fav}}" style="{{g.favStyle}}">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="{{g.heartFill}}" stroke="{{g.heartStroke}}" stroke-width="2" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"></path></svg>
+            </button>
+            <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0;">
+              <a href="Fiche.dc.html" style="font-size: 14.5px; font-weight: 700; color: #F1F3F8; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{g.name}}</a>
+              <span style="font-size: 13px; color: #9AA3B5;">{{g.meta}}</span>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+      <sc-if value="{{empty}}" hint-placeholder-val="{{no}}">
+        <p style="margin: 0; padding: 40px; border: 1px dashed #2A3042; border-radius: 16px; text-align: center; color: #9AA3B5;">Aucun jeu ne correspond à ce filtre.</p>
+      </sc-if>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.state || {};
+    const filter = s.filter || 'Tous';
+    const q = (s.q || '').toLowerCase();
+    const favs = s.favs || { elden: true, bg3: true, hades: true, w3: true };
+    const all = [
+      { id: 'elden', name: 'Elden Ring', meta: '123 h · il y a 2 h', img: '/_blob/e2e60c70fe9f6de25324a2f6dd8f2506', tags: ['RPG', 'Monde ouvert'] },
+      { id: 'bg3', name: "Baldur's Gate 3", meta: '164 h · hier', img: '/_blob/2458b876b480156c73652ae770f57b0f', tags: ['RPG'] },
+      { id: 'cp', name: 'Cyberpunk 2077', meta: '52 h · il y a 3 jours', img: '/_blob/8041d49be1765a0a4b734212b72137f3', tags: ['RPG', 'Monde ouvert'] },
+      { id: 'hades', name: 'Hades', meta: '37 h', img: '/_blob/9d6cdcb6327ea431e4517ba0aae531c8', tags: ['Action'] },
+      { id: 'rdr2', name: 'Red Dead Redemption 2', meta: '74 h', img: '/_blob/f817db9eca709c2006fdf589f1966eaa', tags: ['Action', 'Monde ouvert'] },
+      { id: 'w3', name: 'The Witcher 3 : Wild Hunt', meta: '100 h', img: '/_blob/d340abffec4907f230f568c9d3c3ebd5', tags: ['RPG', 'Monde ouvert'] },
+      { id: 'hk', name: 'Hollow Knight', meta: '31 h', img: '/_blob/c58482ec853ef562c803135846dbe8c2', tags: ['Action'] },
+      { id: 'gow', name: 'God of War', meta: '25 h', img: '/_blob/b9bdbe01282dcbc4058e4901765134b3', tags: ['Action'] },
+      { id: 'sdv', name: 'Stardew Valley', meta: '80 h', img: '/_blob/f9948a8129a3584605b8c501fe42aa37', tags: ['Détente'] },
+      { id: 'fh5', name: 'Forza Horizon 5', meta: '16 h', img: '/_blob/3e36ddea0389b56631081baf5372e68c', tags: ['Course', 'Monde ouvert'] },
+      { id: 'wk', name: 'Black Myth : Wukong', meta: 'Dossier introuvable', img: '/_blob/4be3f0e2aac8e09469b19fa1a74ec70f', tags: ['Action'], lost: true },
+      { id: 'gta', name: 'Grand Theft Auto V', meta: '43 h', img: '/_blob/89c40b04474bdec4d014c535514d74b2', tags: ['Action', 'Monde ouvert'] }
+    ];
+    const labels = ['Tous', 'Favoris', 'RPG', 'Action', 'Monde ouvert', 'Course', 'Introuvables'];
+    const chipBase = 'height: 38px; padding: 0 16px; border-radius: 999px; font-family: Manrope, sans-serif; font-size: 13.5px; font-weight: 700; cursor: pointer;';
+    const chips = labels.map((label) => {
+      const on = label === filter;
+      return {
+        label,
+        on: on ? 'true' : 'false',
+        pick: () => this.setState({ filter: label }),
+        style: chipBase + (on ? ' background: #241D52; color: #FFFFFF; border: 1px solid #6B4EFF;' : ' background: #151922; color: #9AA3B5; border: 1px solid #262B38;')
+      };
+    });
+    const games = all.filter((g) => {
+      if (q && !g.name.toLowerCase().includes(q)) return false;
+      if (filter === 'Tous') return true;
+      if (filter === 'Favoris') return !!favs[g.id];
+      if (filter === 'Introuvables') return !!g.lost;
+      return g.tags.includes(filter);
+    }).map((g) => {
+      const fav = !!favs[g.id];
+      return {
+        ...g,
+        lost: !!g.lost,
+        fav: fav ? 'true' : 'false',
+        favLabel: fav ? 'Retirer des favoris' : 'Ajouter aux favoris',
+        heartFill: fav ? '#FF5C8A' : 'none',
+        heartStroke: fav ? '#FF5C8A' : '#FFFFFF',
+        favStyle: 'position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; background: rgba(11,13,18,0.62); backdrop-filter: blur(8px);' + (fav ? '' : ' opacity: 0.85;'),
+        imgStyle: 'position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;' + (g.lost ? ' filter: grayscale(1) brightness(0.45);' : ''),
+        toggle: () => this.setState({ favs: { ...favs, [g.id]: !fav } })
+      };
+    });
+    return {
+      chips,
+      games,
+      empty: games.length === 0,
+      no: false,
+      onQuery: (e) => this.setState({ q: e.target.value })
+    };
+  }
+}
+</script>
+</body>
+</html>

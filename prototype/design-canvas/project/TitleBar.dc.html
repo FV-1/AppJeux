@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Barre de titre</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<header style="height: 44px; box-sizing: border-box; display: flex; align-items: center; gap: 16px; padding: 0 0 0 16px; background: #0B0D12; border-bottom: 1px solid #1C202B; font-family: 'Manrope', sans-serif; color: #F1F3F8;">
+  <div style="display: flex; gap: 6px;">
+    <button aria-label="Précédent" style="width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: #9AA3B5; display: grid; place-items: center; cursor: pointer;">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg>
+    </button>
+    <button aria-label="Suivant" style="width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: #4F5668; display: grid; place-items: center; cursor: pointer;">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"></path></svg>
+    </button>
+  </div>
+  <label style="flex: 0 1 460px; margin: 0 auto; height: 30px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 12px; border-radius: 9px; background: #151922; border: 1px solid #222734; color: #8B93A7; font-size: 13px;">
+    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.3-4.3"></path></svg>
+    <input aria-label="Rechercher un jeu" placeholder="Rechercher un jeu…" style="flex-grow: 1; min-width: 0; border: 0; outline: none; background: transparent; color: #F1F3F8; font: inherit;">
+    <kbd style="font-family: 'Manrope', sans-serif; font-size: 11px; font-weight: 700; color: #8B93A7; background: #1D2230; border-radius: 5px; padding: 2px 6px;">Ctrl K</kbd>
+  </label>
+  <div style="display: flex; height: 44px;">
+    <button aria-label="Réduire" style="width: 46px; border: 0; background: transparent; color: #9AA3B5; display: grid; place-items: center; cursor: pointer;">
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M1 6h10"></path></svg>
+    </button>
+    <button aria-label="Agrandir" style="width: 46px; border: 0; background: transparent; color: #9AA3B5; display: grid; place-items: center; cursor: pointer;">
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="1.5" width="9" height="9" rx="1"></rect></svg>
+    </button>
+    <button aria-label="Fermer" style="width: 46px; border: 0; background: transparent; color: #9AA3B5; display: grid; place-items: center; cursor: pointer;">
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"></path></svg>
+    </button>
+  </div>
+</header>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":44}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

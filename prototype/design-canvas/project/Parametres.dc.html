@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>AppJeux — Paramètres</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&amp;family=Manrope:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0D12}
+a{color:#B4A5FF}a:hover{color:#D3C9FF}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0B0D12; color: #F1F3F8; font-family: 'Manrope', sans-serif; display: flex; flex-direction: column;">
+  <dc-import name="TitleBar" hint-size="100%,44px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap; flex-grow: 1;">
+    <dc-import name="Sidebar" active="set" hint-size="248px,900px"></dc-import>
+
+    <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 32px 36px 64px; display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; max-width: 1180px;">
+      <nav aria-label="Sections des paramètres" style="flex: 1 1 200px; max-width: 220px; display: flex; flex-direction: column; gap: 4px;">
+        <h1 style="margin: 0 0 16px 12px; font-family: 'Sora', sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.8px;">Paramètres</h1>
+        <a href="#dossiers" style="padding: 10px 12px; border-radius: 10px; background: #1D2230; color: #F1F3F8; font-size: 14px; font-weight: 700; text-decoration: none;">Dossiers de bibliothèque</a>
+        <a href="#cles" style="padding: 10px 12px; border-radius: 10px; color: #9AA3B5; font-size: 14px; font-weight: 700; text-decoration: none;">Clés API</a>
+        <a href="#apparence" style="padding: 10px 12px; border-radius: 10px; color: #9AA3B5; font-size: 14px; font-weight: 700; text-decoration: none;">Apparence</a>
+        <a href="#comportement" style="padding: 10px 12px; border-radius: 10px; color: #9AA3B5; font-size: 14px; font-weight: 700; text-decoration: none;">Comportement</a>
+        <a href="#ignores" style="padding: 10px 12px; border-radius: 10px; color: #9AA3B5; font-size: 14px; font-weight: 700; text-decoration: none;">Candidats ignorés</a>
+      </nav>
+
+      <div style="flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 20px;">
+
+        <section id="dossiers" style="background: #12151D; border: 1px solid #222734; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 6px;">
+          <h2 style="margin: 0 0 4px; font-family: 'Sora', sans-serif; font-size: 18px; font-weight: 700;">Dossiers de bibliothèque</h2>
+          <p style="margin: 0 0 10px; font-size: 13.5px; color: #9AA3B5;">Chaque sous-dossier est examiné comme un Jeu candidat à chaque Scan.</p>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid #1C202B;">
+            <span style="width: 40px; height: 40px; border-radius: 10px; background: #1D2230; display: grid; place-items: center; flex: none;"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B4A5FF" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></span>
+            <span style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px;"><span style="font-family: 'JetBrains Mono', monospace; font-size: 14px;">D:\Jeux</span><span style="font-size: 12.5px; color: #8B93A7;">12 Jeux · scanné il y a 2 h</span></span>
+            <button style="height: 36px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; color: #FF8FA3; font-family: 'Manrope', sans-serif; font-size: 13px; font-weight: 700; cursor: pointer;">Retirer</button>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid #1C202B;">
+            <span style="width: 40px; height: 40px; border-radius: 10px; background: #1D2230; display: grid; place-items: center; flex: none;"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B4A5FF" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></span>
+            <span style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px;"><span style="font-family: 'JetBrains Mono', monospace; font-size: 14px;">E:\Games</span><span style="font-size: 12.5px; color: #8B93A7;">2 Jeux · scanné il y a 2 h</span></span>
+            <button style="height: 36px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; color: #FF8FA3; font-family: 'Manrope', sans-serif; font-size: 13px; font-weight: 700; cursor: pointer;">Retirer</button>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 10px; padding-top: 10px;">
+            <button style="height: 42px; padding: 0 16px; border: 0; border-radius: 10px; background: #6B4EFF; color: #FFFFFF; font-family: 'Manrope', sans-serif; font-size: 14px; font-weight: 700; cursor: pointer;">Ajouter un dossier</button>
+            <button style="height: 42px; padding: 0 16px; border: 0; border-radius: 10px; background: #1D2230; color: #F1F3F8; font-family: 'Manrope', sans-serif; font-size: 14px; font-weight: 700; cursor: pointer;">Rescanner</button>
+            <button style="height: 42px; padding: 0 16px; border: 0; border-radius: 10px; background: #1D2230; color: #F1F3F8; font-family: 'Manrope', sans-serif; font-size: 14px; font-weight: 700; cursor: pointer;">Ajouter un jeu manuellement</button>
+          </div>
+        </section>
+
+        <section id="cles" style="background: #12151D; border: 1px solid #222734; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 16px;">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
+            <h2 style="margin: 0; font-family: 'Sora', sans-serif; font-size: 18px; font-weight: 700;">Clés API</h2>
+            <span style="display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 8px; background: #10291F; color: #5BE0A4; font-size: 12.5px; font-weight: 800;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #5BE0A4;"></span>Connecté</span>
+          </div>
+          <label style="display: flex; flex-direction: column; gap: 7px; font-size: 13px; font-weight: 700; color: #9AA3B5;">IGDB — Client ID (Twitch Developer)
+            <input value="k3j9x••••••••••••" style="height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 10px; border: 1px solid #262B38; background: #0F1218; color: #F1F3F8; font-family: 'JetBrains Mono', monospace; font-size: 13px;">
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 7px; font-size: 13px; font-weight: 700; color: #9AA3B5;">IGDB — Client Secret
+            <input type="password" value="secretsecret" style="height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 10px; border: 1px solid #262B38; background: #0F1218; color: #F1F3F8; font-family: 'JetBrains Mono', monospace; font-size: 13px;">
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 7px; font-size: 13px; font-weight: 700; color: #9AA3B5;">SteamGridDB — Clé API
+            <input value="a81f2••••••••••••" style="height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 10px; border: 1px solid #262B38; background: #0F1218; color: #F1F3F8; font-family: 'JetBrains Mono', monospace; font-size: 13px;">
+          </label>
+          <a href="#cles" style="font-size: 14px; font-weight: 700; text-decoration: none;">Comment obtenir mes clés gratuites ?</a>
+        </section>
+
+        <section id="apparence" style="background: #12151D; border: 1px solid #222734; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 16px;">
+          <h2 style="margin: 0; font-family: 'Sora', sans-serif; font-size: 18px; font-weight: 700;">Apparence</h2>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;">
+            <span style="font-size: 14.5px; font-weight: 600;">Couleur d'accent</span>
+            <div role="radiogroup" aria-label="Couleur d'accent" style="display: flex; gap: 10px;">
+              <sc-for list="{{swatches}}" as="w" hint-placeholder-count="6">
+                <button role="radio" aria-checked="{{w.on}}" aria-label="{{w.name}}" onClick="{{w.pick}}" style="{{w.style}}"></button>
+              </sc-for>
+            </div>
+          </div>
+          <label style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; font-size: 14.5px; font-weight: 600;">Taille des Jaquettes
+            <select style="height: 40px; padding: 0 10px; border-radius: 9px; border: 1px solid #262B38; background: #0F1218; color: #F1F3F8; font-family: 'Manrope', sans-serif; font-size: 14px; font-weight: 600;">
+              <option>Moyenne</option>
+              <option>Grande</option>
+              <option>Petite</option>
+            </select>
+          </label>
+        </section>
+
+        <section id="comportement" style="background: #12151D; border: 1px solid #222734; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 4px;">
+          <h2 style="margin: 0 0 8px; font-family: 'Sora', sans-serif; font-size: 18px; font-weight: 700;">Comportement</h2>
+          <sc-for list="{{toggles}}" as="t" hint-placeholder-count="4">
+            <label style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid #1C202B; font-size: 14.5px; font-weight: 600; cursor: pointer;">
+              {{t.label}}
+              <input type="checkbox" checked="{{t.on}}" onChange="{{t.flip}}" style="width: 20px; height: 20px; accent-color: #6B4EFF; cursor: pointer;">
+            </label>
+          </sc-for>
+        </section>
+
+        <section id="ignores" style="background: #12151D; border: 1px solid #222734; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 6px;">
+          <h2 style="margin: 0 0 8px; font-family: 'Sora', sans-serif; font-size: 18px; font-weight: 700;">Candidats ignorés</h2>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #1C202B;">
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 13.5px;">D:\Jeux\Mods</span>
+            <button style="height: 36px; padding: 0 14px; border: 0; border-radius: 9px; background: #1D2230; color: #F1F3F8; font-family: 'Manrope', sans-serif; font-size: 13px; font-weight: 700; cursor: pointer;">Réactiver</button>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #1C202B;">
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 13.5px;">D:\Jeux\Sauvegardes</span>
+            <button style="height: 36px; padding: 0 14px; border: 0; border-radius: 9px; background: #1D2230; color: #F1F3F8; font-family: 'Manrope', sans-serif; font-size: 13px; font-weight: 700; cursor: pointer;">Réactiver</button>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.state || {};
+    const accent = s.accent || '#6B4EFF';
+    const tg = s.tg || { tray: true, back: true, boot: false, scan: true };
+    const sw = [['Violet', '#6B4EFF'], ['Bleu', '#2F6BFF'], ['Cyan', '#0891B2'], ['Vert', '#15803D'], ['Orange', '#C2410C'], ['Rose', '#BE185D']];
+    const swatches = sw.map(([name, c]) => {
+      const on = c === accent;
+      return {
+        name,
+        on: on ? 'true' : 'false',
+        pick: () => this.setState({ accent: c }),
+        style: 'width: 32px; height: 32px; border-radius: 50%; cursor: pointer; background: ' + c + ';' + (on ? ' border: 3px solid #FFFFFF; box-shadow: 0 0 0 2px ' + c + ';' : ' border: 3px solid transparent;')
+      };
+    });
+    const defs = [
+      ['tray', "Réduire dans la zone de notification au lancement d'un Jeu"],
+      ['back', 'Réafficher le launcher à la fin de la Session de jeu'],
+      ['boot', 'Démarrer avec Windows'],
+      ['scan', 'Scanner les Dossiers de bibliothèque au démarrage']
+    ];
+    const toggles = defs.map(([id, label]) => ({
+      label,
+      on: !!tg[id],
+      flip: () => this.setState({ tg: { ...tg, [id]: !tg[id] } })
+    }));
+    return { swatches, toggles };
+  }
+}
+</script>
+</body>
+</html>

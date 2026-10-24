@@ -1,0 +1,24 @@
+import { useState } from 'react'
+import { downloadBytes, useDownloads } from '../lib/downloads'
+import { useApp } from '../lib/app'
+import { DownloadFolder, DownloadProgress } from '../components/Downloads'
+
+export function DownloadsPage() {
+  const { tasks, error } = useDownloads()
+  const { go, run } = useApp()
+  const [filter, setFilter] = useState('all')
+  const active = tasks.filter(t => t.status === 'downloading' || t.status === 'paused' || t.resumable || t.importStatus === 'waiting' || t.importStatus === 'checking' || t.importStatus === 'extracting' || t.importStatus === 'scanning')
+  const shown = tasks.filter(t => filter === 'all' || (filter === 'active' ? active.includes(t) : t.status === 'completed'))
+  return <div className="page downloads-page">
+    <div className="row between wrap"><div><h1>Téléchargements</h1><p className="muted">{active.length} en cours · {downloadBytes(tasks.reduce((n, t) => n + (t.status === 'downloading' ? t.speed : 0), 0))}/s</p></div><button className="btn" onClick={() => go({ page: 'discover' })}>Parcourir Découvrir</button></div>
+    <DownloadFolder compact />
+    <div className="tabs">{[['all', 'Tous'], ['active', 'En cours'], ['completed', 'Terminés']].map(([value, label]) => <button key={value} className={'tab' + (filter === value ? ' on' : '')} onClick={() => setFilter(value)}>{label}</button>)}</div>
+    {error && <p role="alert" className="download-error">{error}</p>}
+    {!shown.length && <div className="empty"><strong>Aucun téléchargement {filter === 'active' ? 'en cours' : filter === 'completed' ? 'terminé' : ''}</strong><span>Choisis un jeu dans Découvrir, puis clique sur Télécharger.</span></div>}
+    {shown.map(task => <article className="download-card" key={task.id}>
+      <div className="row between wrap"><div className="download-filename"><button className="download-title" onClick={() => go({ page: 'discoverGame', title: task.title })}>{task.title}</button><span className="muted selectable">{task.name}</span></div>{(task.status === 'error' || task.status === 'cancelled') && !task.resumable && <button className="btn btn-sm" onClick={() => run(window.api.downloadStart(task.sourceId))}>Relancer</button>}</div>
+      <DownloadProgress task={task} />
+    </article>)}
+    <p className="dim" style={{ fontSize: 13 }}>Les transferts continuent fenêtre fermée ; quitter AppJeux les interrompt.</p>
+  </div>
+}

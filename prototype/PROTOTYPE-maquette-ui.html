@@ -1,0 +1,644 @@
+<!doctype html>
+<!--
+  PROTOTYPE JETABLE — ne pas réutiliser tel quel.
+  Question : à quoi doit ressembler AppJeux ?
+  Trois variantes structurellement différentes, switchables via ?variant=A|B|C
+  (barre flottante en bas, ou flèches ← → du clavier).
+  Données fictives, rien n'est sauvegardé. Images : CDN Steam (fallback dégradé si absentes).
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AppJeux — Maquette</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0c11; --panel:#11141b; --panel2:#171b24; --panel3:#1e2330; --line:#252b39;
+  --text:#eef1f7; --muted:#8b93a7; --dim:#5d6578;
+  --accent:#7c5cff; --accent-soft:color-mix(in srgb,var(--accent) 18%,transparent);
+  --ok:#3ecf8e; --warn:#f5b84b; --bad:#ff5c7a;
+  --r:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif;font-size:14px;overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+img{display:block}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#2a3040;border-radius:10px;border:3px solid transparent;background-clip:padding-box}
+.ico{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.muted{color:var(--muted)} .dim{color:var(--dim)}
+
+/* ---------- Primitives partagées ---------- */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:10px;background:var(--panel3);font-weight:600;transition:.15s}
+.btn:hover{background:#283043}
+.btn-play{background:var(--accent);color:#fff;padding:14px 34px;font-size:16px;font-weight:800;letter-spacing:.3px;box-shadow:0 10px 30px -8px var(--accent)}
+.btn-play:hover{filter:brightness(1.12);background:var(--accent);transform:translateY(-1px)}
+.btn-ghost{background:rgba(255,255,255,.08);backdrop-filter:blur(10px)}
+.btn-ghost:hover{background:rgba(255,255,255,.16)}
+.btn-sm{padding:7px 12px;font-size:13px;border-radius:8px}
+.btn-danger{color:var(--bad)}
+.chip{padding:7px 14px;border-radius:999px;background:var(--panel2);color:var(--muted);font-weight:600;font-size:13px;border:1px solid var(--line);white-space:nowrap}
+.chip.on{background:var(--accent-soft);color:#fff;border-color:var(--accent)}
+.badge{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--accent);color:#fff;font-size:11px;font-weight:800;display:inline-grid;place-items:center}
+.tag{display:inline-block;padding:3px 9px;border-radius:6px;background:rgba(255,255,255,.08);font-size:12px;font-weight:600;color:#cfd5e3}
+.input{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;outline:none;width:100%}
+.input:focus{border-color:var(--accent)}
+.search{position:relative}.search .ico{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted)}.search .input{padding-left:38px}
+.h-sec{font-size:18px;font-weight:800;margin:0 0 14px;display:flex;align-items:center;gap:10px}
+.toggle{width:40px;height:22px;border-radius:99px;background:var(--panel3);position:relative;flex:none;transition:.2s}
+.toggle::after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;background:#fff;top:3px;left:3px;transition:.2s}
+.toggle.on{background:var(--accent)}.toggle.on::after{left:21px}
+
+.cover{position:relative;aspect-ratio:3/4;border-radius:12px;overflow:hidden;background:linear-gradient(150deg,hsl(var(--h) 55% 32%),hsl(calc(var(--h) + 50) 60% 12%));flex:none}
+.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cover .fb{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:14px;font-weight:900;font-size:18px;line-height:1.15;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+.cover.lost img{filter:grayscale(1) brightness(.45)}
+.cover .lost-b{position:absolute;left:8px;right:8px;bottom:8px;background:rgba(10,12,17,.85);border:1px solid var(--bad);color:var(--bad);border-radius:8px;padding:5px 8px;font-size:11px;font-weight:700;text-align:center}
+.wide{position:relative;aspect-ratio:460/215;border-radius:12px;overflow:hidden;background:linear-gradient(150deg,hsl(var(--h) 55% 32%),hsl(calc(var(--h) + 50) 60% 12%))}
+.wide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.wide .fb{position:absolute;inset:0;display:grid;place-items:center;font-weight:900;font-size:18px}
+.logo-wrap img{max-width:min(440px,80%);max-height:150px;object-fit:contain;object-position:left bottom;filter:drop-shadow(0 6px 24px rgba(0,0,0,.6))}
+.logo-wrap h1{font-size:52px;font-weight:900;line-height:1;letter-spacing:-1.5px;text-shadow:0 4px 30px rgba(0,0,0,.6)}
+.hero-bg{position:absolute;inset:0;background-size:cover;background-position:center 25%}
+
+.stat{display:flex;flex-direction:column;gap:2px}
+.stat b{font-size:15px;font-weight:700}.stat span{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:600}
+
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
+.tab{padding:12px 16px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab:hover{color:var(--text)}.tab.on{color:var(--text);border-color:var(--accent)}
+
+.req{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.req th,.req td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+.req th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.8px}
+.req td:first-child{color:var(--muted);font-weight:600;width:130px}
+.req td.me{color:#cfe3ff;background:var(--accent-soft)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.row{display:flex;align-items:center;gap:12px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field label{font-size:12px;font-weight:600;color:var(--muted)}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 0;border-bottom:1px solid var(--line)}
+.set-row:last-child{border:0}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+.empty-note{padding:26px;border:1px dashed var(--line);border-radius:12px;text-align:center;color:var(--muted)}
+.conf{font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;white-space:nowrap;flex:none}
+.conf.hi{background:rgba(62,207,142,.15);color:var(--ok)}.conf.mid{background:rgba(245,184,75,.15);color:var(--warn)}.conf.no{background:rgba(255,92,122,.12);color:var(--bad)}
+.swatch{width:28px;height:28px;border-radius:50%;border:3px solid transparent;cursor:pointer}
+.swatch.on{border-color:#fff}
+.fav{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(10,12,17,.6);backdrop-filter:blur(6px);color:#fff}
+.fav.on{color:#ff5c8a}.fav.on .ico{fill:#ff5c8a}
+.toast{position:fixed;top:22px;left:50%;transform:translateX(-50%) translateY(-120px);background:var(--panel2);border:1px solid var(--line);padding:12px 18px;border-radius:12px;font-weight:600;box-shadow:0 20px 50px rgba(0,0,0,.5);transition:.35s cubic-bezier(.2,.9,.3,1.2);z-index:100;display:flex;gap:10px;align-items:center}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.fade{animation:fade .35s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ---------- Barre de prototype ---------- */
+#proto{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:200;display:flex;align-items:center;gap:6px;background:#fff;color:#111;border-radius:999px;padding:6px;box-shadow:0 12px 40px rgba(0,0,0,.6);font-weight:700;font-size:13px}
+#proto button{width:32px;height:32px;border-radius:50%;background:#eee;color:#111;font-size:16px}
+#proto button:hover{background:#ddd}
+#proto span{padding:0 10px;white-space:nowrap}
+#proto small{font-weight:600;color:#888;margin-left:4px}
+
+/* =========================================================
+   VARIANTE A — « Epic » : sidebar + bannière + grille
+   ========================================================= */
+.A{display:flex;height:100vh}
+.A-side{width:248px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:22px 14px}
+.A-brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:19px;padding:0 10px 26px;letter-spacing:-.4px}
+.A-brand i{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--accent),#ff5c8a);display:grid;place-items:center;font-style:normal;font-size:15px}
+.A-nav{display:flex;flex-direction:column;gap:3px}
+.A-nav button{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:10px;color:var(--muted);font-weight:600;text-align:left}
+.A-nav button:hover{background:var(--panel2);color:var(--text)}
+.A-nav button.on{background:var(--panel3);color:var(--text)}
+.A-nav button.on .ico{color:var(--accent)}
+.A-nav .badge{margin-left:auto}
+.A-recent{margin-top:auto;border-top:1px solid var(--line);padding-top:16px}
+.A-recent p{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--dim);font-weight:700;padding:0 10px 8px}
+.A-recent button{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:9px;width:100%;text-align:left;font-weight:600;font-size:13px;color:#c9cfdc}
+.A-recent button:hover{background:var(--panel2)}
+.A-recent .cover{width:28px;border-radius:5px}.A-recent .cover .fb{font-size:0}
+.A-main{flex:1;overflow-y:auto;position:relative}
+.A-pad{padding:30px 40px 110px}
+.A-hero{position:relative;height:min(62vh,560px);margin:20px 40px 0;border-radius:22px;overflow:hidden}
+.A-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,12,17,.92) 0%,rgba(10,12,17,.55) 45%,transparent 75%),linear-gradient(0deg,rgba(10,12,17,.8),transparent 40%)}
+.A-hero .in{position:absolute;z-index:2;left:48px;bottom:44px;right:48px;display:flex;flex-direction:column;gap:18px;max-width:560px}
+.A-hero .kick{font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--accent)}
+.A-hero p{color:#cfd5e3;line-height:1.55}
+.A-scroller{display:flex;gap:16px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory}
+.A-scroller>*{scroll-snap-align:start}
+.A-cap{width:300px;flex:none;text-align:left}
+.A-cap .wide{transition:.2s}
+.A-cap:hover .wide{transform:translateY(-4px);box-shadow:0 16px 30px -10px rgba(0,0,0,.8),0 0 0 2px var(--accent)}
+.A-cap b{display:block;margin-top:10px;font-weight:700}
+.A-cap small{color:var(--muted);font-size:12px}
+.A-toolbar{display:flex;gap:12px;align-items:center;margin-bottom:22px;flex-wrap:wrap}
+.A-toolbar .search{width:300px}
+.A-chips{display:flex;gap:8px;flex-wrap:wrap}
+.A-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:24px 20px}
+.A-tile{position:relative;text-align:left}
+.A-tile .cover{transition:transform .2s,box-shadow .2s}
+.A-tile:hover .cover{transform:translateY(-6px) scale(1.02);box-shadow:0 22px 40px -14px rgba(0,0,0,.9),0 0 0 2px var(--accent)}
+.A-tile .fav{position:absolute;top:10px;right:10px;opacity:0;transition:.15s;z-index:3}
+.A-tile:hover .fav,.A-tile .fav.on{opacity:1}
+.A-tile .t{margin-top:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.A-tile small{color:var(--muted);font-size:12px}
+.A-fiche-hero{position:relative;height:72vh;min-height:460px}
+.A-fiche-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,var(--bg) 0%,rgba(10,12,17,.6) 35%,transparent 70%),linear-gradient(90deg,rgba(10,12,17,.75),transparent 60%)}
+.A-fiche-hero .in{position:absolute;z-index:2;left:48px;right:48px;bottom:36px;display:flex;flex-direction:column;gap:22px}
+.A-back{position:absolute;z-index:3;top:22px;left:28px}
+.A-stats{display:flex;gap:34px;align-items:center;flex-wrap:wrap}
+.A-split{position:relative}
+.A-split .menu{position:absolute;top:calc(100% + 8px);left:0;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:6px;min-width:240px;box-shadow:0 20px 40px rgba(0,0,0,.5);z-index:5}
+.A-split .menu button{display:flex;gap:10px;width:100%;padding:10px 12px;border-radius:8px;text-align:left;font-weight:600}
+.A-split .menu button:hover{background:var(--panel3)}
+.A-fiche-body{padding:0 48px 120px}
+.A-two{display:grid;grid-template-columns:1fr 320px;gap:36px;padding-top:28px}
+.A-cand{display:grid;grid-template-columns:110px 1fr auto;gap:22px;align-items:center}
+
+/* =========================================================
+   VARIANTE B — « Big Picture » : plein écran, focus, étagères
+   ========================================================= */
+.B{height:100vh;position:relative;overflow:hidden}
+.B-top{position:absolute;z-index:20;top:0;left:0;right:0;height:76px;display:flex;align-items:center;padding:0 44px;gap:30px;background:linear-gradient(180deg,rgba(10,12,17,.85),transparent)}
+.B-top .brand{font-weight:900;font-size:20px;letter-spacing:-.4px}
+.B-top nav{display:flex;gap:6px;margin:0 auto}
+.B-top nav button{padding:9px 18px;border-radius:999px;font-weight:700;color:#c3c9d6;display:flex;gap:8px;align-items:center}
+.B-top nav button:hover{background:rgba(255,255,255,.08)}
+.B-top nav button.on{background:#fff;color:#0a0c11}
+.B-top .clock{font-weight:700;color:#c3c9d6}
+.B-stage{position:absolute;inset:0}
+.B-stage .hero-bg{transition:opacity .5s}
+.B-stage::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(10,12,17,.97) 8%,rgba(10,12,17,.35) 55%,rgba(10,12,17,.55) 100%),linear-gradient(90deg,rgba(10,12,17,.8),transparent 60%)}
+.B-info{position:absolute;z-index:5;left:64px;bottom:400px;max-width:620px;display:flex;flex-direction:column;gap:16px}
+.B-meta{display:flex;gap:14px;align-items:center;color:#d5dae6;font-weight:600;flex-wrap:wrap}
+.B-meta .dot{width:4px;height:4px;border-radius:50%;background:var(--dim)}
+.B-row{position:absolute;z-index:5;left:0;right:0;bottom:56px;padding:0 64px}
+.B-row h3{font-size:13px;letter-spacing:1.4px;text-transform:uppercase;font-weight:800;margin-bottom:14px;color:#c3c9d6}
+.B-strip{display:flex;gap:18px;align-items:flex-end;overflow-x:auto;padding:14px 4px 10px}
+.B-card{width:150px;transition:.25s cubic-bezier(.2,.9,.3,1.2);flex:none}
+.B-card .cover{border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+.B-card.on{width:196px}
+.B-card.on .cover{box-shadow:0 0 0 3px #fff,0 0 40px -4px var(--accent)}
+.B-scroll{position:absolute;inset:0;overflow-y:auto;z-index:4;padding:100px 0 120px}
+.B-shelf{margin-bottom:34px}
+.B-shelf h3{font-size:20px;font-weight:800;padding:0 64px;margin-bottom:12px}
+.B-shelf .B-strip{padding:12px 64px 14px}
+.B-shelf .B-card:hover .cover{box-shadow:0 0 0 3px #fff,0 0 40px -4px var(--accent);transform:scale(1.04)}
+.B-shelf .B-card .cover{transition:.2s}
+.B-search{padding:0 64px 26px;display:flex;gap:14px;align-items:center}
+.B-search .search{width:440px}.B-search .input{border-radius:999px;padding:14px 18px 14px 42px;font-size:15px;background:rgba(255,255,255,.08);border-color:transparent}
+.B-fiche{position:absolute;inset:0;overflow-y:auto;z-index:4}
+.B-fiche .top{position:relative;height:100vh}
+.B-fiche .top::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,var(--bg) 2%,rgba(10,12,17,.3) 50%,rgba(10,12,17,.6)),linear-gradient(90deg,rgba(10,12,17,.85),transparent 65%)}
+.B-fiche .top .in{position:absolute;z-index:2;left:64px;bottom:120px;max-width:640px;display:flex;flex-direction:column;gap:22px}
+.B-fiche .scrollhint{position:absolute;z-index:2;bottom:80px;left:64px;color:var(--muted);font-weight:600;font-size:13px}
+.B-anchors{position:sticky;top:0;z-index:6;display:flex;gap:6px;padding:90px 64px 14px;background:linear-gradient(180deg,var(--bg) 80%,transparent)}
+.B-sec{padding:20px 64px 30px;max-width:1100px}
+.B-sec>h2{font-size:26px;font-weight:900;margin-bottom:18px;letter-spacing:-.5px}
+.B-center{position:absolute;inset:0;z-index:4;display:grid;place-items:center;padding:90px 20px 100px;overflow-y:auto}
+.B-swipe{width:min(820px,100%);display:grid;grid-template-columns:240px 1fr;gap:36px;align-items:center;background:rgba(17,20,27,.85);backdrop-filter:blur(20px);border:1px solid var(--line);border-radius:26px;padding:34px}
+.B-swipe .actions{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
+.B-dots{display:flex;gap:6px;justify-content:center;margin-top:22px}
+.B-dots i{width:8px;height:8px;border-radius:50%;background:var(--panel3)}.B-dots i.on{background:#fff;width:22px;border-radius:99px}
+
+/* =========================================================
+   VARIANTE C — « Galaxy » : rail + liste maître/détail + tableau de bord
+   ========================================================= */
+.C{display:flex;height:100vh}
+.C-rail{width:68px;flex:none;background:#07090d;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:16px 0;gap:6px}
+.C-rail .logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--accent),#ff5c8a);display:grid;place-items:center;font-weight:900;margin-bottom:16px}
+.C-rail button{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;color:var(--muted);position:relative}
+.C-rail button:hover{background:var(--panel2);color:var(--text)}
+.C-rail button.on{background:var(--accent-soft);color:var(--accent)}
+.C-rail button .badge{position:absolute;top:2px;right:0;transform:scale(.85)}
+.C-rail .tip{position:absolute;left:58px;background:var(--panel3);padding:5px 9px;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap;opacity:0;pointer-events:none;color:var(--text)}
+.C-rail button:hover .tip{opacity:1}
+.C-list{width:310px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column}
+.C-list .head{padding:18px 16px 12px;display:flex;flex-direction:column;gap:12px;border-bottom:1px solid var(--line)}
+.C-list .items{flex:1;overflow-y:auto;padding:8px 8px 90px}
+.C-list .grp{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--dim);font-weight:700;padding:14px 10px 6px;display:flex;justify-content:space-between}
+.C-item{display:flex;align-items:center;gap:11px;padding:7px 10px;border-radius:9px;width:100%;text-align:left}
+.C-item:hover{background:var(--panel2)}
+.C-item.on{background:var(--panel3);box-shadow:inset 3px 0 0 var(--accent)}
+.C-item .cover{width:30px;border-radius:5px}.C-item .cover .fb{font-size:0}
+.C-item .nm{flex:1;min-width:0;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.C-item .nm small{display:block;color:var(--muted);font-weight:500;font-size:11.5px}
+.C-item.lost{opacity:.5}
+.C-main{flex:1;overflow-y:auto;min-width:0}
+.C-banner{position:relative;height:340px}
+.C-banner::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,var(--bg),rgba(10,12,17,.2) 60%)}
+.C-banner .in{position:absolute;z-index:2;left:36px;right:36px;bottom:26px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
+.C-banner .logo-wrap img{max-height:110px}
+.C-banner .logo-wrap h1{font-size:40px}
+.C-bar{display:flex;align-items:center;gap:28px;padding:18px 36px;background:var(--panel);border-bottom:1px solid var(--line);border-top:1px solid var(--line);flex-wrap:wrap}
+.C-body{padding:0 36px 120px}
+.C-dash{padding:34px 40px 120px;display:flex;flex-direction:column;gap:28px}
+.C-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.C-tile{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.C-tile span{font-size:12px;font-weight:600;color:var(--muted)}
+.C-tile b{display:block;font-size:30px;font-weight:900;letter-spacing:-1px;margin-top:6px}
+.C-grid2{display:grid;grid-template-columns:1.3fr 1fr;gap:20px}
+.C-bars .r{display:grid;grid-template-columns:150px 1fr 70px;gap:12px;align-items:center;padding:7px 0;font-size:13px}
+.C-bars .trk{height:10px;background:var(--panel3);border-radius:99px;overflow:hidden}
+.C-bars .trk i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.C-bars .r>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.C-table{width:100%;border-collapse:collapse}
+.C-table th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);padding:12px 14px;border-bottom:1px solid var(--line)}
+.C-table td{padding:14px;border-bottom:1px solid var(--line);vertical-align:middle}
+.C-set{display:grid;grid-template-columns:220px 1fr;gap:30px;padding:34px 40px 120px;max-width:1150px}
+.C-set nav{display:flex;flex-direction:column;gap:2px;position:sticky;top:20px;align-self:start}
+.C-set nav button{text-align:left;padding:10px 12px;border-radius:9px;color:var(--muted);font-weight:600}
+.C-set nav button.on{background:var(--panel2);color:var(--text)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" class="toast"></div>
+<div id="proto"><button data-proto="-1" title="Variante précédente (←)">‹</button><span id="proto-l"></span><button data-proto="1" title="Variante suivante (→)">›</button></div>
+
+<script>
+/* ================= Données fictives ================= */
+const ST = 'https://cdn.cloudflare.steamstatic.com/steam/apps/';
+const CFG = {
+  lourd:{min:{os:'Windows 10 64 bits',cpu:'Intel Core i5-8400 / AMD Ryzen 3 3300X',ram:'12 Go',gpu:'NVIDIA GTX 1060 3 Go / AMD RX 580 4 Go',dx:'DirectX 12',sto:'70 Go'},
+         rec:{os:'Windows 10/11 64 bits',cpu:'Intel Core i7-8700K / AMD Ryzen 5 3600X',ram:'16 Go',gpu:'NVIDIA GTX 1070 8 Go / AMD RX Vega 56',dx:'DirectX 12',sto:'70 Go (SSD)'}},
+  moyen:{min:{os:'Windows 10 64 bits',cpu:'Intel Core i5-3570K / AMD FX-8310',ram:'8 Go',gpu:'NVIDIA GTX 970 / AMD RX 470',dx:'DirectX 11',sto:'50 Go'},
+         rec:{os:'Windows 10 64 bits',cpu:'Intel Core i7-4790 / AMD Ryzen 3 3200G',ram:'12 Go',gpu:'NVIDIA GTX 1060 6 Go / AMD R9 Fury',dx:'DirectX 12',sto:'50 Go (SSD)'}},
+  leger:{min:{os:'Windows 7',cpu:'Intel Core 2 Duo E5200',ram:'4 Go',gpu:'GeForce 9800 GTX+ 1 Go',dx:'DirectX 10',sto:'10 Go'},
+         rec:{os:'Windows 10',cpu:'Intel Core i5',ram:'8 Go',gpu:'GeForce GTX 560 Ti',dx:'DirectX 11',sto:'10 Go'}},
+};
+const MON_PC = {os:'Windows 11 Pro 64 bits',cpu:'AMD Ryzen 7 5800X',ram:'32 Go',gpu:'NVIDIA RTX 3070 8 Go',dx:'DirectX 12',sto:'412 Go libres (D:)'};
+const G = [
+ {id:'elden',nom:'Elden Ring',appid:1245620,h:35,genres:['Action-RPG','Monde ouvert'],dev:'FromSoftware',an:2022,min:7380,go:49.2,last:'Il y a 2 h',ord:1,fav:true,cfg:'lourd',exe:'eldenring.exe',
+  desc:"Levez-vous, Sans-éclat, et laissez-vous guider par la grâce pour brandir la puissance du Cercle d'Elden et devenir Seigneur de l'Entre-terre. Un vaste monde ouvert où les plaines et les donjons labyrinthiques s'enchaînent sans transition."},
+ {id:'bg3',nom:"Baldur's Gate 3",appid:1086940,h:20,genres:['RPG','Tour par tour'],dev:'Larian Studios',an:2023,min:9840,go:122.0,last:'Hier',ord:2,fav:true,cfg:'lourd',exe:'bg3.exe',
+  desc:"Rassemblez votre groupe et retournez aux Royaumes oubliés dans une histoire d'amitié, de trahison, de sacrifice et de survie, sous l'emprise du pouvoir absolu."},
+ {id:'cp',nom:'Cyberpunk 2077',appid:1091500,h:55,genres:['RPG','Monde ouvert'],dev:'CD PROJEKT RED',an:2020,min:3120,go:71.4,last:'Il y a 3 jours',ord:3,fav:false,cfg:'lourd',exe:'bin\\x64\\Cyberpunk2077.exe',
+  desc:"Cyberpunk 2077 est un RPG d'action-aventure en monde ouvert qui se déroule à Night City, une mégalopole obsédée par le pouvoir, la séduction et les modifications corporelles."},
+ {id:'hades',nom:'Hades',appid:1145360,h:0,genres:['Rogue-lite','Action'],dev:'Supergiant Games',an:2020,min:2210,go:15.0,last:'La semaine dernière',ord:4,fav:true,cfg:'leger',exe:'x64\\Hades.exe',
+  desc:"Défiez le dieu des morts en vous frayant un chemin hors des Enfers dans ce rogue-like en mode dungeon crawler des créateurs de Bastion et Transistor."},
+ {id:'rdr2',nom:'Red Dead Redemption 2',appid:1174180,h:15,genres:['Action-aventure','Monde ouvert'],dev:'Rockstar Games',an:2019,min:4410,go:119.3,last:'Il y a 2 semaines',ord:5,fav:false,cfg:'lourd',exe:'RDR2.exe',
+  desc:"Amérique, 1899. Arthur Morgan et la bande de Van der Linde sont en fuite. Une épopée de l'Ouest sauvage, au cœur d'un monde ouvert vivant et immersif."},
+ {id:'w3',nom:'The Witcher 3 : Wild Hunt',appid:292030,h:140,genres:['RPG','Monde ouvert'],dev:'CD PROJEKT RED',an:2015,min:6020,go:48.7,last:'Il y a 1 mois',ord:6,fav:true,cfg:'moyen',exe:'bin\\x64\\witcher3.exe',
+  desc:"Incarnez Geralt de Riv, tueur de monstres professionnel, dans un monde ouvert déchiré par la guerre, à la recherche de l'enfant de la prophétie."},
+ {id:'hk',nom:'Hollow Knight',appid:367520,h:210,genres:['Metroidvania','Plateforme'],dev:'Team Cherry',an:2017,min:1860,go:9.1,last:'Il y a 2 mois',ord:7,fav:false,cfg:'leger',exe:'hollow_knight.exe',
+  desc:"Forgez votre propre chemin dans Hollow Knight ! Une aventure épique dans un vaste royaume en ruine peuplé d'insectes et de héros."},
+ {id:'gow',nom:'God of War',appid:1593500,h:0,genres:['Action-aventure'],dev:'Santa Monica Studio',an:2022,min:1520,go:70.8,last:'Il y a 3 mois',ord:8,fav:false,cfg:'lourd',exe:'GoW.exe',
+  desc:"Kratos a laissé sa vengeance derrière lui et vit désormais en tant qu'homme, dans le royaume des dieux et monstres nordiques. Il doit enseigner à son fils à survivre."},
+ {id:'sdv',nom:'Stardew Valley',appid:413150,h:110,genres:['Simulation','Détente'],dev:'ConcernedApe',an:2016,min:4800,go:0.6,last:'Il y a 4 mois',ord:9,fav:false,cfg:'leger',exe:'Stardew Valley.exe',
+  desc:"Vous avez hérité de la vieille ferme de votre grand-père. Armé d'outils usés et de quelques pièces, vous partez commencer votre nouvelle vie."},
+ {id:'fh5',nom:'Forza Horizon 5',appid:1551360,h:190,genres:['Course','Monde ouvert'],dev:'Playground Games',an:2021,min:980,go:110.5,last:'Il y a 5 mois',ord:10,fav:false,cfg:'moyen',exe:'ForzaHorizon5.exe',
+  desc:"Votre plus grande aventure Horizon vous attend ! Explorez les paysages vibrants et en constante évolution du Mexique au volant des meilleures voitures du monde."},
+ {id:'sek',nom:'Sekiro : Shadows Die Twice',appid:814380,h:5,genres:['Action'],dev:'FromSoftware',an:2019,min:0,go:25.4,last:null,ord:99,fav:false,cfg:'moyen',exe:'sekiro.exe',
+  desc:"Dans Sekiro: Shadows Die Twice, vous incarnez le « loup manchot », un guerrier disgracié et défiguré, sauvé de justesse."},
+ {id:'wk',nom:'Black Myth : Wukong',appid:2358720,h:30,genres:['Action-RPG'],dev:'Game Science',an:2024,min:640,go:130.0,last:'Il y a 6 mois',ord:11,fav:false,cfg:'lourd',exe:'b1\\Binaries\\Win64\\b1-Win64-Shipping.exe',lost:true,
+  desc:"Black Myth: Wukong est un RPG d'action inspiré de la mythologie chinoise. Vous incarnez le Destiné, appelé à affronter les épreuves du voyage vers l'Ouest."},
+ {id:'gta',nom:'Grand Theft Auto V',appid:271590,h:120,genres:['Action-aventure','Monde ouvert'],dev:'Rockstar North',an:2015,min:2600,go:95.2,last:'Il y a 8 mois',ord:12,fav:false,cfg:'moyen',exe:'PlayGTAV.exe',
+  desc:"Quand un jeune arnaqueur, un braqueur de banques à la retraite et un psychopathe terrifiant se retrouvent mêlés aux pires éléments de la pègre, ils doivent réaliser une série de casses dangereux."},
+ {id:'nb',nom:'Nuit Blanche (fan game)',appid:null,h:260,genres:['Aventure'],dev:'Inconnu',an:2023,min:95,go:1.2,last:'Il y a 1 an',ord:13,fav:false,cfg:null,exe:'NuitBlanche.exe',manual:true,
+  desc:"Fiche saisie manuellement : ce jeu n'existe pas dans IGDB."},
+];
+const CANDS = [
+ {id:1,dossier:'Ghost.of.Tsushima.DIRECTORS.CUT-RUNE',nettoye:"Ghost of Tsushima Director's Cut",match:{nom:"Ghost of Tsushima DIRECTOR'S CUT",appid:2215430,h:0,an:2024},conf:96,exes:['GhostOfTsushima.exe','unins000.exe','redist\\vc_redist.x64.exe'],poids:75.3},
+ {id:2,dossier:'Lies_of_P_v1.7.0.0',nettoye:'Lies of P',match:{nom:'Lies of P',appid:1627720,h:30,an:2023},conf:91,exes:['LOP.exe','LiesofP\\Binaries\\Win64\\LOP-Win64-Shipping.exe','UnrealCEFSubProcess.exe'],poids:48.1},
+ {id:3,dossier:'HK Silksong',nettoye:'HK Silksong',match:{nom:'Hollow Knight: Silksong',appid:1030300,h:210,an:2025},conf:72,alts:['Hollow Knight','Hollow Knight: Voidheart Edition'],exes:['Hollow Knight Silksong.exe','UnityCrashHandler64.exe'],poids:7.8},
+ {id:4,dossier:'_Redist',nettoye:'Redist',match:null,conf:0,exes:['vcredist_x64.exe','DXSETUP.exe'],poids:0.4},
+];
+const ACCENTS = ['#7c5cff','#3b82f6','#06b6d4','#22c55e','#f97316','#ec4899'];
+
+/* ================= État (mémoire uniquement) ================= */
+const V = ['A','B','C'];
+const VNAMES = {A:'Epic — sidebar + grille',B:'Big Picture — plein écran',C:'Galaxy — liste + tableau de bord'};
+const S = {variant:(new URLSearchParams(location.search).get('variant')||'A').toUpperCase(),screen:'home',game:'elden',tab:'pres',q:'',filter:'Tous',sort:'recent',menu:false,focus:'elden',cand:0,setSec:'dossiers',ignored:[],accept:[]};
+if(!V.includes(S.variant)) S.variant='A';
+{const p=new URLSearchParams(location.search);['screen','game','tab'].forEach(k=>{if(p.get(k))S[k]=p.get(k)});if(p.get('game'))S.focus=p.get('game');}
+
+/* ================= Helpers ================= */
+const $ = s=>document.querySelector(s);
+const gid = id=>G.find(g=>g.id===id);
+const esc = s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const temps = m=>!m?'Jamais joué':m<60?m+' min':Math.round(m/60)+' h';
+const go = n=>n<1?Math.round(n*1024)+' Mo':n.toFixed(1).replace('.',',')+' Go';
+const dossier = g=>'D:\\Jeux\\'+g.nom.replace(/[:']/g,'');
+const recents = ()=>G.filter(g=>g.last).sort((a,b)=>a.ord-b.ord);
+const pending = ()=>CANDS.filter(c=>!S.ignored.includes(c.id)&&!S.accept.includes(c.id));
+const totMin = G.reduce((a,g)=>a+g.min,0), totGo = G.reduce((a,g)=>a+g.go,0);
+
+const I = {
+ home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
+ grid:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/>',
+ inbox:'<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7z"/>',
+ gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+ play:'<path d="M7 4v16l13-8z" fill="currentColor"/>',
+ heart:'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+ search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+ folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+ back:'<path d="M15 18l-6-6 6-6"/>',
+ chev:'<path d="M6 9l6 6 6-6"/>',
+ refresh:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+ check:'<path d="M20 6L9 17l-5-5"/>',
+ x:'<path d="M18 6L6 18M6 6l12 12"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
+ warn:'<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
+};
+const ic = (n,cls='')=>`<svg class="ico ${cls}" viewBox="0 0 24 24">${I[n]}</svg>`;
+
+const cover = (g,extra='')=>`<div class="cover ${g.lost?'lost':''} ${extra}" style="--h:${g.h}">
+  <div class="fb">${esc(g.nom)}</div>
+  ${g.appid?`<img loading="lazy" src="${ST}${g.appid}/library_600x900.jpg" onerror="this.remove()" alt="">`:''}
+  ${g.lost?'<div class="lost-b">Introuvable</div>':''}</div>`;
+const wide = g=>`<div class="wide" style="--h:${g.h}"><div class="fb">${esc(g.nom)}</div>${g.appid?`<img loading="lazy" src="${ST}${g.appid}/header.jpg" onerror="this.remove()" alt="">`:''}</div>`;
+const heroBg = g=>`<div class="hero-bg" style="background-image:${g.appid?`url(${ST}${g.appid}/library_hero.jpg),`:''}linear-gradient(135deg,hsl(${g.h} 50% 25%),hsl(${g.h+60} 60% 8%))"></div>`;
+const logo = g=>`<div class="logo-wrap">${g.appid?`<img src="${ST}${g.appid}/logo.png" onerror="this.nextElementSibling.hidden=false;this.remove()" alt="">`:''}<h1 ${g.appid?'hidden':''}>${esc(g.nom)}</h1></div>`;
+const favBtn = g=>`<button class="fav ${g.fav?'on':''}" data-fav="${g.id}" title="Favori">${ic('heart')}</button>`;
+const playBtn = (g,label='Jouer')=>g.lost
+  ? `<button class="btn btn-play" style="background:var(--panel3);box-shadow:none" data-toast="Localiser… (maquette) — choisir le nouveau Dossier d'installation">${ic('folder')} Localiser</button>`
+  : `<button class="btn btn-play" data-play="${g.id}">${ic('play')} ${label}</button>`;
+
+function filtered(){
+  let l = G.filter(g=>g.nom.toLowerCase().includes(S.q.toLowerCase()));
+  if(S.filter==='Favoris') l=l.filter(g=>g.fav);
+  else if(S.filter==='Jamais joués') l=l.filter(g=>!g.min);
+  else if(S.filter==='Introuvables') l=l.filter(g=>g.lost);
+  else if(S.filter!=='Tous') l=l.filter(g=>g.genres.includes(S.filter));
+  const so={recent:(a,b)=>a.ord-b.ord,az:(a,b)=>a.nom.localeCompare(b.nom),temps:(a,b)=>b.min-a.min,poids:(a,b)=>b.go-a.go};
+  return l.sort(so[S.sort]);
+}
+const FILTERS = ['Tous','Favoris','RPG','Action-RPG','Monde ouvert','Action-aventure','Jamais joués','Introuvables'];
+const chips = ()=>FILTERS.map(f=>`<button class="chip ${S.filter===f?'on':''}" data-filter="${f}">${f}</button>`).join('');
+const sortSel = ()=>`<select class="input" style="width:auto" data-sort>
+  ${[['recent','Joués récemment'],['az','Nom (A → Z)'],['temps','Temps de jeu'],['poids','Poids']].map(([v,l])=>`<option value="${v}" ${S.sort===v?'selected':''}>Trier : ${l}</option>`).join('')}</select>`;
+const searchBox = (ph='Rechercher dans la bibliothèque')=>`<div class="search">${ic('search')}<input class="input" data-q placeholder="${ph}" value="${esc(S.q)}" id="q"></div>`;
+
+/* ---------- Contenus de Fiche (contenu partagé, mise en page propre à chaque variante) ---------- */
+function tabPres(g){
+  return `<div class="fade" style="display:grid;grid-template-columns:1fr 300px;gap:36px">
+   <div><p style="font-size:15.5px;line-height:1.75;color:#d3d8e4">${esc(g.desc)}</p>
+    ${g.manual?`<p class="muted" style="margin-top:14px">${ic('warn')} Fiche manuelle. <button class="btn btn-sm" style="margin-left:6px" data-toast="Recherche IGDB… (maquette)">Chercher une correspondance</button></p>`:''}</div>
+   <div class="card" style="display:flex;flex-direction:column;gap:14px">
+    <div class="stat"><span>Développeur</span><b>${esc(g.dev)}</b></div>
+    <div class="stat"><span>Sortie</span><b>${g.an}</b></div>
+    <div class="stat"><span>Genres</span><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">${g.genres.map(x=>`<span class="tag">${x}</span>`).join('')}</div></div>
+    <div class="stat"><span>Dossier d'installation</span><b class="mono" style="font-weight:500;${g.lost?'color:var(--bad)':''}">${esc(dossier(g))}</b></div>
+    <div class="stat"><span>Source de la Fiche</span><b style="font-weight:500">${g.manual?'Saisie manuelle':'IGDB · SteamGridDB · Steam'}</b></div>
+   </div></div>`;
+}
+function tabMedias(g){
+  if(!g.appid) return `<div class="empty-note">Aucun média. <button class="btn btn-sm" data-toast="Choisir une image locale (maquette)">Ajouter une image</button></div>`;
+  const imgs=['library_hero.jpg','header.jpg','capsule_616x353.jpg','page_bg_generated_v6b.jpg'];
+  return `<div class="fade" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px">${imgs.map(i=>`<div class="wide" style="--h:${g.h}"><img loading="lazy" src="${ST}${g.appid}/${i}" onerror="this.remove()"></div>`).join('')}</div>
+   <p class="dim" style="margin-top:12px;font-size:12px">Maquette : dans l'appli, captures d'écran et vidéos IGDB.</p>`;
+}
+function tabConfig(g){
+  if(!g.cfg) return `<div class="empty-note fade">${ic('warn')}<br><br><b style="color:var(--text)">Config requise non disponible</b><br>Ce jeu n'est pas sur Steam.<br><br><button class="btn btn-sm" data-toast="Éditeur de Config requise (maquette)">${ic('plus')} Saisir ou coller la config</button></div>`;
+  const c=CFG[g.cfg], rows=[['os','Système'],['cpu','Processeur'],['ram','Mémoire'],['gpu','Graphismes'],['dx','DirectX'],['sto','Stockage']];
+  return `<div class="card fade" style="padding:0;overflow:hidden"><table class="req">
+   <tr><th></th><th>Minimale</th><th>Recommandée</th><th style="color:#cfe3ff">Ton PC</th></tr>
+   ${rows.map(([k,l])=>`<tr><td>${l}</td><td>${c.min[k]}</td><td>${c.rec[k]}</td><td class="me">${MON_PC[k]}</td></tr>`).join('')}
+  </table></div>
+  <p class="dim" style="margin-top:12px;font-size:12px">Poids réel sur disque : <b style="color:var(--text)">${go(g.go)}</b> · espace requis annoncé : ${c.rec.sto}. Comparaison automatique ✅/⚠️ prévue en v2.</p>`;
+}
+function tabReglages(g){
+  return `<div class="fade" style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+   <div class="card"><div class="h-sec" style="font-size:15px">Lancement</div>
+    <div class="field"><label>Exécutable principal</label><div class="row"><input class="input mono" value="${esc(g.exe)}"><button class="btn btn-sm">Parcourir</button></div></div>
+    <div class="field"><label>Arguments de lancement</label><input class="input mono" placeholder="ex. -dx11 -skipintro"></div>
+    <div class="field"><label>Dossier de travail</label><input class="input mono" placeholder="Par défaut : dossier de l'exécutable"></div>
+    <div class="set-row"><div>Lancer en administrateur</div><button class="toggle" data-tg></button></div>
+    <div class="set-row"><div>Processus à surveiller <div class="dim" style="font-size:12px">Secours — détection automatique par défaut</div></div><input class="input mono" style="width:180px" placeholder="auto"></div>
+   </div>
+   <div style="display:flex;flex-direction:column;gap:20px">
+    <div class="card"><div class="h-sec" style="font-size:15px">Actions secondaires <button class="btn btn-sm" style="margin-left:auto">${ic('plus')} Ajouter</button></div>
+     <div class="set-row"><div><b>Configurer</b><div class="mono dim">Launcher.exe --config</div></div><button class="btn btn-sm">Modifier</button></div>
+     <div class="set-row"><div><b>Mode DX11</b><div class="mono dim">${esc(g.exe)} -dx11</div></div><button class="btn btn-sm">Modifier</button></div>
+    </div>
+    <div class="card"><div class="h-sec" style="font-size:15px">Fiche & visuels</div>
+     <div class="field"><label>Nom affiché</label><input class="input" value="${esc(g.nom)}"></div>
+     <div class="row" style="flex-wrap:wrap"><button class="btn btn-sm" data-toast="Recherche IGDB (maquette)">Changer la Fiche associée</button><button class="btn btn-sm" data-toast="Alternatives SteamGridDB (maquette)">Changer la Jaquette</button><button class="btn btn-sm" data-toast="Alternatives SteamGridDB (maquette)">Changer la bannière</button></div>
+    </div>
+    <div class="card row" style="justify-content:space-between"><div><b>Poids</b> <span class="muted">${go(g.go)}</span></div><div class="row"><button class="btn btn-sm" data-toast="Recalcul du Poids… (maquette)">${ic('refresh')} Recalculer</button><button class="btn btn-sm btn-danger">Retirer de la bibliothèque</button></div></div>
+   </div></div>`;
+}
+const TABS=[['pres','Présentation'],['med','Médias'],['cfg','Config requise'],['set','Réglages']];
+const tabBody=g=>({pres:tabPres,med:tabMedias,cfg:tabConfig,set:tabReglages})[S.tab](g);
+const tabsBar=()=>`<div class="tabs">${TABS.map(([k,l])=>`<button class="tab ${S.tab===k?'on':''}" data-tab="${k}">${l}</button>`).join('')}</div>`;
+const secMenu = g=>`<div class="A-split"><button class="btn btn-ghost" data-menu style="padding:14px">${ic('chev')}</button>
+ ${S.menu?`<div class="menu"><button data-toast="Lancement : Configurer (maquette)">⚙️ Configurer</button><button data-toast="Lancement : Mode DX11 (maquette)">🖥️ Mode DX11</button><button data-toast="Ouverture de ${esc(dossier(g))} (maquette)">📁 Ouvrir le dossier</button></div>`:''}</div>`;
+
+/* ---------- Paramètres (contenu partagé) ---------- */
+const SETTINGS = [
+ ['dossiers','Dossiers de bibliothèque',()=>`
+  <div class="set-row"><div class="row">${ic('folder')}<div><b class="mono">D:\\Jeux</b><div class="dim" style="font-size:12px">12 Jeux · scanné il y a 2 h</div></div></div><button class="btn btn-sm btn-danger">Retirer</button></div>
+  <div class="set-row"><div class="row">${ic('folder')}<div><b class="mono">E:\\Games</b><div class="dim" style="font-size:12px">2 Jeux · scanné il y a 2 h</div></div></div><button class="btn btn-sm btn-danger">Retirer</button></div>
+  <div class="row" style="margin-top:14px"><button class="btn">${ic('plus')} Ajouter un dossier</button><button class="btn" data-toast="Scan en cours… 3 nouveaux Jeux candidats (maquette)">${ic('refresh')} Rescanner</button><button class="btn" data-toast="Ajout manuel : choisir un .exe (maquette)">Ajouter un jeu manuellement</button></div>`],
+ ['api','Clés API',()=>`
+  <div class="field"><label>IGDB — Client ID (Twitch Developer)</label><input class="input mono" value="k3j9x••••••••••••••"></div>
+  <div class="field"><label>IGDB — Client Secret</label><input class="input mono" type="password" value="secretsecret"></div>
+  <div class="field"><label>SteamGridDB — Clé API</label><input class="input mono" value="a81f2••••••••••••••"></div>
+  <div class="row"><span class="conf hi">${ic('check')} Connecté</span><button class="btn btn-sm">Comment obtenir mes clés ?</button></div>`],
+ ['apparence','Apparence',()=>`
+  <div class="set-row"><div>Couleur d'accent</div><div class="row">${ACCENTS.map(c=>`<span class="swatch ${getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()===c?'on':''}" style="background:${c}" data-accent="${c}"></span>`).join('')}</div></div>
+  <div class="set-row"><div>Taille des Jaquettes</div><select class="input" style="width:160px"><option>Moyenne</option><option>Grande</option><option>Petite</option></select></div>`],
+ ['comportement','Comportement',()=>`
+  <div class="set-row"><div>Réduire dans la zone de notification au lancement d'un Jeu</div><button class="toggle on" data-tg></button></div>
+  <div class="set-row"><div>Réafficher le launcher à la fin de la Session de jeu</div><button class="toggle on" data-tg></button></div>
+  <div class="set-row"><div>Démarrer avec Windows</div><button class="toggle" data-tg></button></div>
+  <div class="set-row"><div>Scanner au démarrage</div><button class="toggle on" data-tg></button></div>`],
+ ['ignores','Candidats ignorés',()=>{const l=CANDS.filter(c=>S.ignored.includes(c.id));return l.length?l.map(c=>`<div class="set-row"><span class="mono">${esc(c.dossier)}</span><button class="btn btn-sm" data-unignore="${c.id}">Réactiver</button></div>`).join(''):'<div class="empty-note">Aucun candidat ignoré.</div>';}],
+];
+
+/* ---------- À valider (contenu partagé) ---------- */
+function candMatch(c,big){
+  if(!c.match) return `<div class="row"><span class="conf no">Aucune correspondance</span><span class="muted">Probablement pas un jeu</span></div>`;
+  return `<div class="row"><b style="${big?'font-size:20px':''}">${esc(c.match.nom)}</b><span class="dim">${c.match.an}</span><span class="conf ${c.conf>=90?'hi':'mid'}">${c.conf>=90?'Sûr':'À confirmer'} · ${c.conf} %</span></div>
+   ${c.alts?`<div class="muted" style="font-size:12.5px;margin-top:6px">Autres résultats : ${c.alts.map(a=>`<button class="tag" data-toast="Correspondance changée : ${esc(a)} (maquette)">${esc(a)}</button>`).join(' ')}</div>`:''}`;
+}
+const candExe = c=>`<select class="input mono" style="font-size:12.5px">${c.exes.map((e,i)=>`<option>${esc(e)}${i===0&&c.match?'  ← deviné':''}</option>`).join('')}</select>`;
+const candCover = c=>c.match?cover({nom:c.match.nom,appid:c.match.appid,h:c.match.h}):`<div class="cover" style="--h:220"><div class="fb" style="font-size:30px">?</div></div>`;
+
+/* ================= Variante A ================= */
+function renderA(){
+  const nav=[['home','home','Accueil'],['lib','grid','Bibliothèque'],['val','inbox','À valider'],['set','gear','Paramètres']];
+  const side=`<aside class="A-side"><div class="A-brand"><i>▶</i>AppJeux</div><nav class="A-nav">
+   ${nav.map(([k,i,l])=>`<button class="${(S.screen===k||(k==='lib'&&S.screen==='fiche'))?'on':''}" data-go="${k}">${ic(i)} ${l}${k==='val'&&pending().length?`<span class="badge">${pending().length}</span>`:''}</button>`).join('')}
+   </nav><div class="A-recent"><p>Récents</p>${recents().slice(0,4).map(g=>`<button data-game="${g.id}">${cover(g)}<span>${esc(g.nom)}</span></button>`).join('')}</div></aside>`;
+  let main='';
+  if(S.screen==='home'){
+    const g=recents()[0];
+    main=`<section class="A-hero fade">${heroBg(g)}<div class="in"><span class="kick">Reprendre — ${g.last}</span>${logo(g)}
+      <p>${esc(g.desc.slice(0,160))}…</p>
+      <div class="row">${playBtn(g)}<button class="btn btn-ghost" data-game="${g.id}">Voir la Fiche</button>
+      <div class="A-stats" style="margin-left:18px"><div class="stat"><span>Temps de jeu</span><b>${temps(g.min)}</b></div><div class="stat"><span>Poids</span><b>${go(g.go)}</b></div></div></div></div></section>
+     <div class="A-pad"><div class="h-sec">Joués récemment</div>
+      <div class="A-scroller">${recents().slice(1,9).map(g=>`<button class="A-cap" data-game="${g.id}">${wide(g)}<b>${esc(g.nom)}</b><small>${g.last} · ${temps(g.min)}</small></button>`).join('')}</div>
+      <div class="h-sec" style="margin-top:38px">Favoris</div>
+      <div class="A-grid">${G.filter(g=>g.fav).map(tileA).join('')}</div></div>`;
+  } else if(S.screen==='lib'){
+    const l=filtered();
+    main=`<div class="A-pad"><div class="row" style="justify-content:space-between;margin-bottom:22px"><h1 style="font-size:30px;font-weight:900;letter-spacing:-.8px">Bibliothèque <span class="dim" style="font-weight:600;font-size:18px">${G.length} jeux · ${go(totGo)}</span></h1>
+      <button class="btn" data-toast="Scan en cours… (maquette)">${ic('refresh')} Rescanner</button></div>
+     <div class="A-toolbar">${searchBox()}${sortSel()}</div><div class="A-chips" style="margin-bottom:26px">${chips()}</div>
+     <div class="A-grid">${l.map(tileA).join('')||'<div class="empty-note">Aucun jeu ne correspond.</div>'}</div></div>`;
+  } else if(S.screen==='fiche'){
+    const g=gid(S.game);
+    main=`<section class="A-fiche-hero">${heroBg(g)}<button class="btn btn-ghost A-back" data-go="lib">${ic('back')} Bibliothèque</button>
+     <div class="in">${logo(g)}<div class="row">${playBtn(g)}${g.lost?'':secMenu(g)}${favBtn(g)}</div>
+     <div class="A-stats"><div class="stat"><span>Temps de jeu</span><b>${temps(g.min)}</b></div><div class="stat"><span>Dernière session</span><b>${g.last||'—'}</b></div><div class="stat"><span>Poids</span><b>${go(g.go)}</b></div><div class="stat"><span>Genres</span><b>${g.genres.join(', ')}</b></div>
+     ${g.lost?`<span class="conf no">${ic('warn')} Dossier d'installation introuvable</span>`:''}</div></div></section>
+     <div class="A-fiche-body">${tabsBar()}<div style="padding-top:26px">${tabBody(g)}</div></div>`;
+  } else if(S.screen==='val'){
+    const l=pending();
+    main=`<div class="A-pad" style="max-width:1100px"><h1 style="font-size:30px;font-weight:900;margin-bottom:6px">À valider</h1><p class="muted" style="margin-bottom:26px">${l.length} Jeux candidats trouvés lors du dernier Scan de <span class="mono">D:\\Jeux</span>.</p>
+     <div style="display:flex;flex-direction:column;gap:14px">${l.map(c=>`<div class="card A-cand fade">${candCover(c)}
+       <div style="display:flex;flex-direction:column;gap:10px;min-width:0"><div class="mono dim">${ic('folder')} ${esc(c.dossier)} · ${go(c.poids)}</div>${candMatch(c)}<div style="max-width:420px">${candExe(c)}</div></div>
+       <div style="display:flex;flex-direction:column;gap:8px"><button class="btn" style="background:var(--accent)" data-accept="${c.id}">${ic('check')} Valider</button><button class="btn" data-toast="Recherche manuelle IGDB (maquette)">Autre correspondance</button><button class="btn btn-danger" data-ignore="${c.id}">${ic('x')} Ignorer</button></div></div>`).join('')||'<div class="empty-note">Tout est à jour 🎉</div>'}</div></div>`;
+  } else {
+    main=`<div class="A-pad" style="max-width:900px"><h1 style="font-size:30px;font-weight:900;margin-bottom:26px">Paramètres</h1>
+     ${SETTINGS.map(([k,t,f])=>`<div class="card" style="margin-bottom:18px"><div class="h-sec" style="font-size:16px">${t}</div>${f()}</div>`).join('')}</div>`;
+  }
+  return `<div class="A">${side}<main class="A-main">${main}</main></div>`;
+}
+const tileA = g=>`<div class="A-tile">${favBtn(g)}<button data-game="${g.id}" style="width:100%;text-align:left">${cover(g)}<div class="t">${esc(g.nom)}</div><small>${temps(g.min)}</small></button></div>`;
+
+/* ================= Variante B ================= */
+function renderB(){
+  const nav=[['home','Accueil'],['lib','Bibliothèque'],['val','À valider'],['set','Paramètres']];
+  const now=new Date(), clock=now.getHours()+':'+String(now.getMinutes()).padStart(2,'0');
+  const top=`<header class="B-top"><div class="brand">AppJeux</div><nav>${nav.map(([k,l])=>`<button class="${S.screen===k?'on':''}" data-go="${k}">${l}${k==='val'&&pending().length?` <span class="badge">${pending().length}</span>`:''}</button>`).join('')}</nav><div class="clock">${clock}</div></header>`;
+  let body='';
+  if(S.screen==='home'){
+    const g=gid(S.focus);
+    body=`<div class="B-stage">${heroBg(g)}</div>
+     <div class="B-info fade" key="${g.id}">${logo(g)}
+      <div class="B-meta"><span>${g.genres.join(' · ')}</span><i class="dot"></i><span>${temps(g.min)}</span><i class="dot"></i><span>${go(g.go)}</span><i class="dot"></i><span>${g.last||'Jamais joué'}</span></div>
+      <div class="row">${playBtn(g)}<button class="btn btn-ghost" style="padding:14px 22px" data-game="${g.id}">Fiche</button>${favBtn(g)}</div></div>
+     <div class="B-row"><h3>Joués récemment</h3><div class="B-strip">${recents().slice(0,10).map(x=>`<button class="B-card ${x.id===g.id?'on':''}" data-focus="${x.id}" title="Survol = aperçu · clic = Fiche">${cover(x)}</button>`).join('')}</div></div>`;
+  } else if(S.screen==='lib'){
+    const l=filtered();
+    const shelves = S.q||S.filter!=='Tous' ? [['Résultats ('+l.length+')',l]] :
+      [['Favoris',G.filter(g=>g.fav)],['Monde ouvert',G.filter(g=>g.genres.includes('Monde ouvert'))],['RPG',G.filter(g=>g.genres.some(x=>x.includes('RPG')))],['Jamais joués',G.filter(g=>!g.min)],['Tous les jeux (A → Z)',[...G].sort((a,b)=>a.nom.localeCompare(b.nom))]];
+    const g=gid(S.focus);
+    body=`<div class="B-stage" style="opacity:.45">${heroBg(g)}</div><div class="B-scroll">
+     <div class="B-search">${searchBox('Rechercher un jeu…')}<div class="A-chips">${['Tous','Favoris','Jamais joués','Introuvables'].map(f=>`<button class="chip ${S.filter===f?'on':''}" data-filter="${f}">${f}</button>`).join('')}</div></div>
+     ${shelves.filter(s=>s[1].length).map(([t,l])=>`<div class="B-shelf"><h3>${t}</h3><div class="B-strip">${l.map(x=>`<button class="B-card" data-game="${x.id}" data-hover="${x.id}">${cover(x)}</button>`).join('')}</div></div>`).join('')||'<p class="muted" style="padding:0 64px">Aucun jeu.</p>'}
+    </div>`;
+  } else if(S.screen==='fiche'){
+    const g=gid(S.game);
+    body=`<div class="B-fiche"><section class="top">${heroBg(g)}<div class="in fade">${logo(g)}
+      <div class="B-meta"><span>${g.dev}</span><i class="dot"></i><span>${g.an}</span><i class="dot"></i><span>${g.genres.join(' · ')}</span></div>
+      <p style="color:#d3d8e4;line-height:1.6;font-size:15px">${esc(g.desc)}</p>
+      <div class="row">${playBtn(g)}${g.lost?'':secMenu(g)}${favBtn(g)}</div>
+      <div class="A-stats"><div class="stat"><span>Temps de jeu</span><b>${temps(g.min)}</b></div><div class="stat"><span>Dernière session</span><b>${g.last||'—'}</b></div><div class="stat"><span>Poids</span><b>${go(g.go)}</b></div></div></div>
+      <div class="scrollhint">↓ Défiler pour Médias, Config requise, Réglages</div></section>
+     <nav class="B-anchors">${[['b-med','Médias'],['b-cfg','Config requise'],['b-set','Réglages']].map(([a,l])=>`<a class="chip" href="#${a}" style="text-decoration:none">${l}</a>`).join('')}<button class="chip" data-go="lib" style="margin-left:auto">${'← Bibliothèque'}</button></nav>
+     <section class="B-sec" id="b-med"><h2>Médias</h2>${tabMedias(g)}</section>
+     <section class="B-sec" id="b-cfg"><h2>Config requise</h2>${tabConfig(g)}</section>
+     <section class="B-sec" id="b-set" style="padding-bottom:140px"><h2>Réglages</h2>${tabReglages(g)}</section></div>`;
+  } else if(S.screen==='val'){
+    const l=pending(), c=l[Math.min(S.cand,l.length-1)];
+    const bg = c&&c.match?{appid:c.match.appid,h:c.match.h}:{h:220};
+    body=`<div class="B-stage" style="opacity:.5">${heroBg(bg)}</div><div class="B-center">${c?`<div><div class="B-swipe fade">${candCover(c)}
+      <div><div class="dim" style="font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:10px">Jeu candidat ${l.indexOf(c)+1} / ${l.length}</div>
+       <div class="mono muted" style="margin-bottom:14px">${ic('folder')} D:\\Jeux\\${esc(c.dossier)} · ${go(c.poids)}</div>
+       ${candMatch(c,true)}<div class="field" style="margin-top:18px"><label>Exécutable principal</label>${candExe(c)}</div>
+       <div class="actions"><button class="btn btn-play" style="padding:12px 24px;font-size:15px" data-accept="${c.id}">${ic('check')} Ajouter à la bibliothèque</button><button class="btn" data-toast="Recherche manuelle (maquette)">Autre</button><button class="btn btn-danger" data-ignore="${c.id}">Ignorer</button></div></div></div>
+      <div class="B-dots">${l.map(x=>`<i class="${x===c?'on':''}"></i>`).join('')}</div></div>`:'<div class="B-swipe" style="display:block;text-align:center"><h2>Tout est à jour 🎉</h2><p class="muted" style="margin-top:8px">Aucun Jeu candidat en attente.</p></div>'}</div>`;
+  } else {
+    body=`<div class="B-scroll"><div style="max-width:820px;margin:0 auto;padding:0 20px">${SETTINGS.map(([k,t,f])=>`<div class="card" style="margin-bottom:18px;background:rgba(17,20,27,.9)"><div class="h-sec">${t}</div>${f()}</div>`).join('')}</div></div>`;
+  }
+  return `<div class="B">${top}${body}</div>`;
+}
+
+/* ================= Variante C ================= */
+function renderC(){
+  const nav=[['home','home','Tableau de bord'],['lib','grid','Bibliothèque'],['val','inbox','À valider'],['set','gear','Paramètres']];
+  const scr = S.screen==='fiche'?'lib':S.screen;
+  const rail=`<aside class="C-rail"><div class="logo">▶</div>${nav.map(([k,i,l])=>`<button class="${scr===k?'on':''}" data-go="${k}">${ic(i)}<span class="tip">${l}</span>${k==='val'&&pending().length?`<span class="badge">${pending().length}</span>`:''}</button>`).join('')}</aside>`;
+  let main='';
+  if(scr==='lib'){
+    const l=filtered(), favs=l.filter(g=>g.fav), g=gid(S.game);
+    const item=x=>`<button class="C-item ${x.id===g.id?'on':''} ${x.lost?'lost':''}" data-pick="${x.id}">${cover(x)}<div class="nm">${esc(x.nom)}<small>${x.lost?'Introuvable':temps(x.min)}</small></div>${x.fav?`<span style="color:#ff5c8a">♥</span>`:''}</button>`;
+    const list=`<section class="C-list"><div class="head">${searchBox('Rechercher…')}<div class="row">${`<select class="input" data-filtersel style="flex:1">${FILTERS.map(f=>`<option ${S.filter===f?'selected':''}>${f}</option>`).join('')}</select>`}${`<select class="input" data-sort style="flex:1">${[['recent','Récents'],['az','A → Z'],['temps','Temps'],['poids','Poids']].map(([v,t])=>`<option value="${v}" ${S.sort===v?'selected':''}>${t}</option>`).join('')}</select>`}</div></div>
+      <div class="items">${favs.length&&S.filter==='Tous'?`<div class="grp"><span>Favoris</span><span>${favs.length}</span></div>${favs.map(item).join('')}`:''}
+      <div class="grp"><span>${S.filter==='Tous'?'Tous les jeux':S.filter}</span><span>${l.length}</span></div>${l.map(item).join('')}</div></section>`;
+    main=`${list}<main class="C-main"><section class="C-banner">${heroBg(g)}<div class="in">${logo(g)}${favBtn(g)}</div></section>
+      <div class="C-bar">${playBtn(g)}${g.lost?'':secMenu(g)}<div class="stat"><span>Temps de jeu</span><b>${temps(g.min)}</b></div><div class="stat"><span>Dernière session</span><b>${g.last||'—'}</b></div><div class="stat"><span>Poids</span><b>${go(g.go)}</b></div>${g.lost?`<span class="conf no">${ic('warn')} Introuvable</span>`:''}</div>
+      <div class="C-body">${tabsBar()}<div style="padding-top:24px">${tabBody(g)}</div></div></main>`;
+  } else if(scr==='home'){
+    const top=[...G].sort((a,b)=>b.min-a.min).slice(0,6), maxM=top[0].min;
+    const disk=[...G].sort((a,b)=>b.go-a.go).slice(0,6), maxG=disk[0].go;
+    main=`<main class="C-main"><div class="C-dash fade"><div><h1 style="font-size:28px;font-weight:900;letter-spacing:-.6px">Bonsoir 👋</h1><p class="muted">Voici ta bibliothèque en un coup d'œil.</p></div>
+     <div class="C-tiles"><div class="C-tile"><span>Jeux</span><b>${G.length}</b></div><div class="C-tile"><span>Temps de jeu total</span><b>${temps(totMin)}</b></div><div class="C-tile"><span>Poids total</span><b>${go(totGo)}</b></div><div class="C-tile" style="cursor:pointer" data-go="val"><span>À valider</span><b style="color:var(--accent)">${pending().length}</b></div></div>
+     <div><div class="h-sec">Reprendre</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">${recents().slice(0,4).map(g=>`<div class="card" style="padding:0;overflow:hidden"><button data-game="${g.id}" style="width:100%;text-align:left">${wide(g)}</button><div class="row" style="padding:12px 14px;justify-content:space-between"><div style="min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(g.nom)}</b><small class="muted">${g.last}</small></div><button class="btn btn-sm" style="background:var(--accent)" data-play="${g.id}">${ic('play')}</button></div></div>`).join('')}</div></div>
+     <div class="C-grid2"><div class="card C-bars"><div class="h-sec" style="font-size:15px">Les plus joués</div>${top.map(g=>`<div class="r"><span>${esc(g.nom)}</span><div class="trk"><i style="width:${g.min/maxM*100}%"></i></div><span class="muted" style="text-align:right">${temps(g.min)}</span></div>`).join('')}</div>
+      <div class="card C-bars"><div class="h-sec" style="font-size:15px">Espace disque</div>${disk.map(g=>`<div class="r"><span>${esc(g.nom)}</span><div class="trk"><i style="width:${g.go/maxG*100}%;background:#64748b"></i></div><span class="muted" style="text-align:right">${go(g.go)}</span></div>`).join('')}</div></div>
+    </div></main>`;
+  } else if(scr==='val'){
+    const l=pending();
+    main=`<main class="C-main"><div class="C-dash"><div class="row" style="justify-content:space-between"><div><h1 style="font-size:28px;font-weight:900">À valider</h1><p class="muted">${l.length} Jeux candidats</p></div><div class="row"><button class="btn" data-toast="Tous les candidats « Sûr » validés (maquette)">${ic('check')} Valider tous les « Sûr »</button><button class="btn" data-toast="Scan… (maquette)">${ic('refresh')} Rescanner</button></div></div>
+     <div class="card" style="padding:0;overflow:auto">${l.length?`<table class="C-table"><tr><th>Dossier</th><th>Correspondance</th><th>Exécutable principal</th><th>Poids</th><th></th></tr>
+     ${l.map(c=>`<tr class="fade"><td class="mono" style="max-width:220px;word-break:break-all">${esc(c.dossier)}</td><td><div class="row">${c.match?`<div style="width:42px">${candCover(c)}</div>`:''}<div>${candMatch(c)}</div></div></td><td style="min-width:240px">${candExe(c)}</td><td class="muted">${go(c.poids)}</td>
+      <td><div class="row" style="justify-content:flex-end"><button class="btn btn-sm" style="background:var(--accent)" data-accept="${c.id}" title="Valider">${ic('check')}</button><button class="btn btn-sm btn-danger" data-ignore="${c.id}" title="Ignorer">${ic('x')}</button></div></td></tr>`).join('')}</table>`:'<div class="empty-note" style="margin:20px">Tout est à jour 🎉</div>'}</div></div></main>`;
+  } else {
+    const sec=SETTINGS.find(s=>s[0]===S.setSec);
+    main=`<main class="C-main"><div class="C-set"><nav><h1 style="font-size:24px;font-weight:900;margin:0 0 16px 12px">Paramètres</h1>${SETTINGS.map(([k,t])=>`<button class="${S.setSec===k?'on':''}" data-setsec="${k}">${t}</button>`).join('')}</nav>
+     <div class="card fade"><div class="h-sec">${sec[1]}</div>${sec[2]()}</div></div></main>`;
+  }
+  return `<div class="C">${rail}${main}</div>`;
+}
+
+/* ================= Rendu & événements ================= */
+function render(){
+  const focused=document.activeElement&&document.activeElement.id==='q', pos=focused?document.activeElement.selectionStart:0;
+  $('#app').innerHTML = ({A:renderA,B:renderB,C:renderC})[S.variant]();
+  $('#proto-l').innerHTML = `${S.variant} <small>${VNAMES[S.variant]}</small>`;
+  if(focused){const q=$('#q'); if(q){q.focus();q.setSelectionRange(pos,pos);}}
+}
+let tt; function toast(m){const t=$('#toast');t.innerHTML=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2800);}
+function setVariant(v){S.variant=v;const u=new URL(location.href);u.searchParams.set('variant',v);history.replaceState(null,'',u);render();}
+function openGame(id){S.game=id;S.focus=id;S.tab='pres';S.menu=false;S.screen='fiche';render();const m=document.querySelector('.A-main,.C-main');if(m)m.scrollTop=0;}
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-proto],[data-go],[data-game],[data-pick],[data-focus],[data-tab],[data-fav],[data-play],[data-filter],[data-toast],[data-menu],[data-accept],[data-ignore],[data-unignore],[data-accent],[data-tg],[data-setsec]');
+  if(!t){ if(S.menu){S.menu=false;render();} return; }
+  const d=t.dataset;
+  if(d.proto){const i=(V.indexOf(S.variant)+ +d.proto+V.length)%V.length;setVariant(V[i]);return;}
+  if(d.go){S.screen=d.go;S.menu=false;if(d.go==='home'&&S.variant!=='C')S.focus=recents()[0].id;render();return;}
+  if(d.fav){const g=gid(d.fav);g.fav=!g.fav;render();return;}
+  if(d.focus){ if(S.focus===d.focus) openGame(d.focus); else {S.focus=d.focus;render();} return;}
+  if(d.game){openGame(d.game);return;}
+  if(d.pick){S.game=d.pick;S.tab=S.tab||'pres';S.menu=false;S.screen='lib';render();return;}
+  if(d.tab){S.tab=d.tab;render();return;}
+  if(d.play){const g=gid(d.play);toast(`${ic('play')} Lancement de <b>${esc(g.nom)}</b>… le launcher se réduit près de l'horloge (maquette)`);return;}
+  if(d.filter){S.filter=d.filter;render();return;}
+  if(d.menu){S.menu=!S.menu;render();return;}
+  if(d.accept){S.accept.push(+d.accept);toast(`${ic('check')} Ajouté à la bibliothèque (maquette)`);render();return;}
+  if(d.ignore){S.ignored.push(+d.ignore);toast('Candidat ignoré — réactivable dans Paramètres');render();return;}
+  if(d.unignore){S.ignored=S.ignored.filter(x=>x!==+d.unignore);render();return;}
+  if(d.accent){document.documentElement.style.setProperty('--accent',d.accent);render();return;}
+  if(d.tg!==undefined){t.classList.toggle('on');return;}
+  if(d.setsec){S.setSec=d.setsec;render();return;}
+  if(d.toast){toast(d.toast);if(S.menu){S.menu=false;render();}return;}
+});
+document.addEventListener('input',e=>{
+  if(e.target.matches('[data-q]')){S.q=e.target.value;render();}
+});
+document.addEventListener('change',e=>{
+  if(e.target.matches('[data-sort]')){S.sort=e.target.value;render();}
+  if(e.target.matches('[data-filtersel]')){S.filter=e.target.value;render();}
+});
+document.addEventListener('mouseover',e=>{
+  const t=e.target.closest('[data-hover]'); if(!t||S.variant!=='B'||S.focus===t.dataset.hover) return;
+  S.focus=t.dataset.hover; const st=document.querySelector('.B-stage'); if(st) st.innerHTML=heroBg(gid(S.focus));
+});
+document.addEventListener('keydown',e=>{
+  if(e.target.closest('input,textarea,select,[contenteditable]')) return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){const i=(V.indexOf(S.variant)+(e.key==='ArrowRight'?1:-1)+V.length)%V.length;setVariant(V[i]);}
+});
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+# AppJeux
+
+Launcher de bureau personnel qui centralise les jeux installés sur le PC, en particulier ceux installés hors de toute plateforme, et les présente avec jaquette, présentation et caractéristiques.
+
+## Bibliothèque
+
+**Bibliothèque**:
+L'ensemble des Jeux connus du launcher.
+_Avoid_: Collection (réservé aux regroupements personnalisés, v2), catalogue
+
+**Jeu**:
+Un jeu installé sur le PC, identifié par son Dossier d'installation et lancé via son Exécutable principal ou sa Plateforme.
+_Avoid_: Titre, app, entrée
+
+**Plateforme**:
+Un service de distribution (Steam, Epic Games, GOG, Ubisoft Connect) dont les jeux installés sont importés automatiquement dans la Bibliothèque ; un Jeu sans Plateforme est dit « hors plateforme ».
+_Avoid_: Store, launcher tiers, boutique
+
+**Dossier de bibliothèque**:
+Un dossier déclaré par l'utilisateur, dont chaque sous-dossier est examiné comme un Jeu candidat lors d'un Scan.
+_Avoid_: Dossier surveillé, source, répertoire racine
+
+**Dossier d'installation**:
+Le dossier sur le disque qui contient les fichiers d'un Jeu.
+_Avoid_: Chemin du jeu, dossier du jeu
+
+**Jeu candidat**:
+Un sous-dossier repéré par un Scan, en attente de validation par l'utilisateur avant de devenir un Jeu.
+_Avoid_: Jeu détecté, suggestion
+
+**Candidat ignoré**:
+Un Jeu candidat refusé par l'utilisateur, que les Scans suivants ne proposent plus.
+_Avoid_: Candidat rejeté, exclusion
+
+**Jeu introuvable**:
+Un Jeu dont le Dossier d'installation n'existe plus à l'emplacement connu ; il conserve sa Fiche et son Temps de jeu.
+_Avoid_: Jeu supprimé, jeu manquant, jeu désinstallé
+
+**Scan**:
+L'examen des Dossiers de bibliothèque pour y repérer de nouveaux Jeux candidats.
+_Avoid_: Import, synchronisation
+
+**Collection**:
+Un regroupement de Jeux choisi par l'utilisateur, par exemple « Coop » ou « À finir » ; un Jeu peut appartenir à plusieurs Collections.
+_Avoid_: Catégorie, tag, liste
+
+## Lancement
+
+**Exécutable principal**:
+Le fichier exécutable lancé par le bouton « Jouer » d'un Jeu.
+_Avoid_: Exe, binaire, raccourci
+
+**Action secondaire**:
+Une autre manière de lancer un Jeu, avec son propre exécutable et ses arguments, par exemple « Configurer » ou « Mode DX11 ».
+_Avoid_: Raccourci, option de lancement
+
+**Session de jeu**:
+Une période continue pendant laquelle au moins un programme issu du Dossier d'installation d'un Jeu est en cours d'exécution.
+_Avoid_: Partie, run
+
+**Temps de jeu**:
+La somme des durées des Sessions de jeu d'un Jeu.
+_Avoid_: Playtime, heures
+
+**Mode de compatibilité manette**:
+La manière dont la DualSense est présentée à un Jeu au lancement : automatique, native, manette Xbox (traduite par DS4Windows) ou Steam Input ; choisie par Jeu.
+_Avoid_: Profil manette, émulation, mapping
+
+## Informations
+
+**Fiche**:
+Les informations descriptives d'un Jeu (présentation, genres, développeur, date de sortie, visuels, Config requise), issues de sources en ligne et conservées localement.
+_Avoid_: Métadonnées, infos, page du jeu
+
+**Rapprochement**:
+L'association d'un Jeu à sa Fiche, à partir de son nom nettoyé, que l'utilisateur peut corriger.
+_Avoid_: Matching, identification, scraping
+
+**Jaquette**:
+L'image verticale qui représente un Jeu dans la grille de la Bibliothèque.
+_Avoid_: Cover, vignette, poster
+
+**Config requise**:
+Les caractéristiques matérielles minimales et recommandées annoncées par l'éditeur pour un Jeu.
+_Avoid_: Prérequis, specs, configuration système
+
+**Verdict de compatibilité**:
+L'estimation « Recommandée / Minimum / Insuffisant / Non évaluable » obtenue en comparant la Config requise au matériel du PC.
+_Avoid_: Score, benchmark, test de config
+
+**Poids**:
+La taille réelle qu'occupe le Dossier d'installation d'un Jeu sur le disque.
+_Avoid_: Taille, espace disque (réservé à l'espace requis annoncé dans la Config requise)

@@ -1,0 +1,704 @@
+// Vocabulaire : voir GLOSSARY.md (Jeu, Dossier de bibliothèque, Jeu candidat, Fiche…)
+import type { DebugExport, DebugImage, DebugQuery, DebugState } from './debug'
+
+export interface RequirementRow {
+  label: string
+  value: string
+}
+
+export interface Requirements {
+  minimum: RequirementRow[]
+  recommended: RequirementRow[]
+}
+
+/** Manette : prise en charge complète, partielle, ou clavier et souris seulement. */
+export type ControllerSupport = 'full' | 'partial' | 'none'
+
+/* ---------- Compatibilité manette (DualSense) ---------- */
+
+/**
+ * Mode de compatibilité d'un jeu : automatique, DualSense native, traduction XInput par DS4Windows,
+ * ou Steam Input (jeux lancés par Steam).
+ */
+export type ControllerMode = 'auto' | 'native' | 'xinput' | 'steam'
+export const CONTROLLER_MODES: ControllerMode[] = ['auto', 'native', 'xinput', 'steam']
+export const CONTROLLER_MODE_LABELS: Record<ControllerMode, string> = {
+  auto: 'Automatique',
+  native: 'DualSense native',
+  xinput: 'Manette Xbox (DS4Windows)',
+  steam: 'Steam Input'
+}
+
+/** Une DualSense physique branchée. */
+export interface ControllerDevice {
+  model: 'DualSense' | 'DualSense Edge'
+  connection: 'usb' | 'bluetooth' | 'unknown'
+  instanceId: string
+}
+
+/** Outils de compatibilité installés et leur état, lus sans rien modifier. */
+export interface CompatTools {
+  ds4windows: {
+    /** DS4Windows.exe vérifié (nom de produit « DS4Windows »), ou null s'il est introuvable. */
+    path: string | null
+    version: string | null
+    running: boolean
+    /** Ouvert par AppJeux pour la partie en cours. */
+    managed: boolean
+    /** La version installée accepte `-command Start|Stop|Shutdown`. */
+    commands: boolean
+  }
+  /** Pilote ViGEmBus actif : nécessaire pour créer une manette Xbox virtuelle. */
+  vigem: boolean
+  hidhide: {
+    installed: boolean
+    running: boolean
+    /** Masquage actif (lu avec HidHideCLI --cloak-state). */
+    cloaking?: boolean
+    /** La DualSense actuellement branchée est dans la liste des périphériques masqués. */
+    dualSenseHidden?: boolean
+    /** DS4Windows est autorisé à voir les périphériques masqués. */
+    ds4windowsAllowed?: boolean
+  }
+  /** Manettes Xbox virtuelles présentes (créées par DS4Windows ou un autre émulateur). */
+  virtualXbox: number
+  /** Autres logiciels de remapping ouverts (DSX, reWASD, x360ce…). */
+  remappers: string[]
+  steamRunning: boolean
+}
+
+export interface CompatStatus {
+  at: number
+  devices: ControllerDevice[]
+  tools: CompatTools
+  error?: string
+}
+
+/** Ce que fera le lancement d'un jeu pour la manette. */
+export interface CompatPlan {
+  requested: ControllerMode
+  /** Mode retenu après vérification (repli vers le mode natif si le mode demandé est impossible). */
+  mode: Exclude<ControllerMode, 'auto'>
+  /** Préparation avant le jeu : rien, ouvrir DS4Windows, ou utiliser celui déjà ouvert. */
+  action: 'none' | 'start-ds4windows' | 'reuse-ds4windows'
+  state: 'ready' | 'unavailable' | 'conflict'
+  /** AUTO n'a pas d'information fiable pour ce jeu : à confirmer par un choix manuel. */
+  ambiguous: boolean
+  reasons: string[]
+  warnings: string[]
+}
+
+/** Timbres des sons de navigation du mode manette. */
+export type PadSoundTheme = 'doux' | 'clic' | 'retro' | 'cristal' | 'bulle'
+
+/** Informations descriptives d'un Jeu, issues des sources en ligne ou saisies à la main. */
+export interface Fiche {
+  source: 'steam' | 'igdb' | 'manual'
+  title: string
+  steamAppId?: number
+  igdbId?: number
+  summary: string
+  /** Présentation longue (texte brut), si la source en fournit une. */
+  description?: string
+  /** Présentation longue mise en forme (HTML nettoyé), pour les jeux Steam. */
+  descriptionHtml?: string
+  genres: string[]
+  /** Modes de jeu (Solo, Coopération, Écran partagé…), d'après les catégories Steam ou IGDB. */
+  modes?: string[]
+  /** Thèmes (Horreur, Survie, Monde ouvert…), d'après IGDB. */
+  themes?: string[]
+  /** Modes et thèmes déjà recherchés pour cette Fiche. */
+  categoriesAt?: number
+  developers: string[]
+  publishers: string[]
+  releaseDate?: string
+  /** URL d'image : `appjeux://img/...` une fois en cache, sinon https. */
+  cover?: string
+  /** Jaquette d'origine, gardée pendant qu'une teinte est appliquée. */
+  coverOriginal?: string
+  hero?: string
+  logo?: string
+  screenshots: string[]
+  requirements?: Requirements
+  /** Prise en charge des manettes annoncée par Steam (absente : inconnue, pas encore vérifiée). */
+  controller?: ControllerSupport
+  /** Steam annonce la prise en charge directe de la DualSense (catégories 57/58). */
+  dualsense?: boolean
+  /** Visuels animés choisis sur SteamGridDB (la bannière animée remplace alors la bande-annonce). */
+  animated?: Partial<Record<VisualKind, boolean>>
+  /** Aperçu fixe (première image, allégée) de chaque visuel animé, affiché quand il n'a pas à bouger. */
+  posters?: Partial<Record<VisualKind, string>>
+}
+
+/** Une correspondance possible entre un nom de dossier et une Fiche. */
+export interface MatchResult {
+  source: 'steam' | 'igdb'
+  id: number
+  title: string
+  year?: number
+  coverUrl?: string
+  steamAppId?: number
+}
+
+/** Une bande-annonce : flux Steam (HLS) ou vidéo YouTube (IGDB). */
+export interface Trailer {
+  name: string
+  thumb: string
+  hls?: string
+  youtube?: string
+  highlight?: boolean
+}
+
+export type VisualKind = 'cover' | 'hero' | 'logo'
+
+/** Un visuel proposé par la communauté SteamGridDB. */
+export interface SgdbImage {
+  id: number
+  url: string
+  thumb: string
+  style?: string
+  width?: number
+  height?: number
+  author?: string
+  /** Visuel animé (WebP, GIF ou PNG animé) ; sa vignette est alors une courte vidéo. */
+  animated?: boolean
+}
+
+export interface SecondaryAction {
+  id: string
+  label: string
+  exe: string
+  args: string
+}
+
+export interface Session {
+  start: number
+  end: number
+}
+
+export type Platform = 'steam' | 'epic' | 'gog' | 'ubisoft' | 'ea' | 'battlenet' | 'riot' | 'xbox'
+
+export const PLATFORM_NAMES: Record<Platform, string> = {
+  steam: 'Steam',
+  epic: 'Epic Games',
+  gog: 'GOG',
+  ubisoft: 'Ubisoft Connect',
+  ea: 'EA app',
+  battlenet: 'Battle.net',
+  riot: 'Riot Games',
+  xbox: 'Xbox'
+}
+
+export interface Game {
+  id: string
+  /** Absent : jeu installé hors plateforme. */
+  platform?: Platform
+  platformId?: string
+  /** Lancement via la Plateforme (steam://, com.epicgames.launcher://, uplay://). */
+  launchUri?: string
+  /** Nom affiché ; remplace le titre de la Fiche s'il est défini. */
+  customName?: string
+  folder: string
+  exe: string
+  args: string
+  cwd: string
+  runAsAdmin: boolean
+  /** Secours : nom de processus à surveiller si la détection automatique échoue. */
+  watchProcess: string
+  actions: SecondaryAction[]
+  favorite: boolean
+  collectionIds?: string[]
+  addedAt: number
+  playtimeSec: number
+  lastPlayedAt?: number
+  lastSessionSec?: number
+  sessions: Session[]
+  sizeBytes?: number
+  fiche?: Fiche
+  /** Notes personnelles (progression, codes, mods…). */
+  notes?: string
+  /** Marqué comme terminé : sort de la rangée « À finir ». */
+  finished?: boolean
+  /** Durée pour finir, en secondes, selon IGDB (absente si inconnue). */
+  timeToBeat?: TimeToBeat
+  /** Dernière recherche de la durée pour finir (ms). */
+  ttbCheckedAt?: number
+  /** Calculé au chargement : le Dossier d'installation n'existe plus. */
+  missing?: boolean
+  /** Compatibilité manette choisie pour ce jeu (absente : automatique). */
+  controllerMode?: ControllerMode
+}
+
+/** Temps moyens pour finir un jeu (IGDB) : en ligne droite, normalement, à 100 %. */
+export interface TimeToBeat {
+  hastily?: number
+  normally?: number
+  completely?: number
+}
+
+export interface ExeCandidate {
+  path: string
+  score: number
+}
+
+export interface Candidate {
+  id: string
+  folder: string
+  folderName: string
+  cleanedName: string
+  exes: string[]
+  sizeBytes?: number
+  match?: MatchResult
+  alternatives: MatchResult[]
+  confidence: number
+}
+
+export interface LibraryFolder {
+  path: string
+  lastScanAt?: number
+}
+
+export interface Settings {
+  libraryFolders: LibraryFolder[]
+  ignored: string[]
+  igdbClientId: string
+  igdbClientSecret: string
+  steamGridDbKey: string
+  /** Clé Steam Web API : liste de tous les jeux Steam possédés, installés ou non. */
+  steamApiKey: string
+  /** Compte Steam (SteamID64) dont la bibliothèque est affichée ; vide = dernier compte connecté sur ce PC. */
+  steamId: string
+  accent: string
+  coverSize: 'small' | 'medium' | 'large'
+  minimizeToTray: boolean
+  restoreAfterSession: boolean
+  autoStart: boolean
+  scanOnStart: boolean
+  onboarded: boolean
+  /** Dossier de publication des mises à jour ; vide = dossier par défaut. */
+  updatesFolder: string
+  /** Dossier mémorisé pour les téléchargements ; un sous-dossier est créé par jeu. */
+  downloadFolder: string
+  /** Consultation VirusTotal avant extraction, lorsqu'une clé est configurée. */
+  virusTotalAutoCheck: boolean
+  libraryView: 'grid' | 'list' | 'banners'
+  sidebarCollapsed: boolean
+  /** Taille de l'interface en mode bureau : 0 = automatique (grossit sur les très grands écrans), sinon un facteur (1 = 100 %). */
+  uiScale: number
+  /** Taille de l'interface en mode manette : 0 = automatique (écran ramené à 1080 de haut, comme une TV), sinon un facteur (1 = résolution réelle). */
+  padUiScale: number
+  /** Bande-annonce muette en fond de la bannière des pages de jeu. */
+  heroVideo: boolean
+  /** Teinte appliquée aux jaquettes (couleur hexadécimale), ou null pour les jaquettes d'origine. */
+  coverTheme: string | null
+  /** Mode manette : sons de navigation et vibrations. */
+  padSounds: boolean
+  /** Timbre des sons de navigation. */
+  padSoundTheme: PadSoundTheme
+  padRumble: boolean
+  /** Multiplicateur de l'intensité des vibrations (voir RUMBLE_LEVELS). */
+  padRumbleStrength: number
+  /** Icônes des boutons : selon la manette branchée, ou forcées Xbox / PlayStation. */
+  padGlyphs: 'auto' | 'xbox' | 'ps'
+  /** DualSense : barre lumineuse à la couleur de la jaquette sélectionnée. */
+  padLightbar: boolean
+  /** DualSense : résistance de la gâchette R2 au lancement d'un jeu. */
+  padTriggers: boolean
+  /** Ouvrir AppJeux au démarrage de Windows, directement en mode manette. */
+  padStartup: boolean
+  /** Économiseur d'écran du mode manette, en minutes d'inactivité (0 = désactivé). */
+  padScreensaver: number
+  /** Zone morte des sticks (0,1 à 0,8). */
+  padDeadzone: number
+  /** Plateformes dont les jeux installés sont importés à chaque Scan. */
+  importPlatforms: Record<Platform, boolean>
+  /** Raccourci global de l'overlay des statistiques (format Electron, ex. « Ctrl+Shift+O ») ; vide = désactivé. */
+  overlayHotkey: string
+  overlayPosition: OverlayPosition
+  /** Overlay affiché tout seul au lancement d'un jeu. */
+  overlayAutoShow: boolean
+  /** Panneau (une ligne par élément) ou ligne unique de valeurs. */
+  overlayLayout: 'panel' | 'line'
+  /** Taille du texte et des graphiques (0,8 à 1,6). */
+  overlayScale: number
+  /** Opacité du fond (0 = transparent, 1 = opaque). */
+  overlayOpacity: number
+  /** Éléments affichés et leur forme (nombre ou graphique). */
+  overlayItems: Record<OverlayItemKey, OverlayItemSetting>
+}
+
+export type OverlayPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+export type OverlayItemKey = 'fps' | 'frametime' | 'fpsMinMax' | 'fpsAvg' | 'fpsLows' | 'cpu' | 'gpu' | 'vram' | 'ram' | 'gameRam' | 'session' | 'clock' | 'battery'
+export interface OverlayItemSetting {
+  show: boolean
+  /** Nombre seul, ou graphique de l'historique avec sa valeur (éléments qui ont un historique). */
+  mode: 'text' | 'graph'
+}
+
+/** Éléments de l'overlay dans leur ordre d'affichage : clé, libellé, graphique possible. */
+export const OVERLAY_ITEMS: [OverlayItemKey, string, boolean][] = [
+  ['fps', 'Images par seconde (FPS)', true],
+  ['frametime', "Temps d'image (frametime)", true],
+  ['fpsMinMax', 'FPS minimum et maximum', false],
+  ['fpsAvg', 'FPS moyen', false],
+  ['fpsLows', '1 % low et 0,1 % low', false],
+  ['cpu', 'Processeur (total et jeu)', true],
+  ['gpu', 'Carte graphique (total et jeu)', true],
+  ['vram', 'Mémoire vidéo', false],
+  ['ram', 'Mémoire vive', false],
+  ['gameRam', 'Mémoire vive du jeu', false],
+  ['session', 'Durée de la partie', false],
+  ['clock', 'Heure', false],
+  ['battery', 'Batterie de la manette', false]
+]
+
+/** Mesure des FPS (PresentMon) : téléchargé, autorisé à lire les événements d'affichage de Windows. */
+export interface FpsStatus {
+  installed: boolean
+  /** Session Windows autorisée (administrateur, ou membre du groupe « Utilisateurs du journal de performances »). */
+  allowed: boolean
+  /** Compte ajouté au groupe, mais la session Windows doit être rouverte pour que ce soit pris en compte. */
+  pendingLogon: boolean
+}
+
+export interface HardwareInfo {
+  os: string
+  /** Windows 64 bits ? */
+  arch64?: boolean
+  cpu: string
+  cpuCores?: number
+  cpuThreads?: number
+  /** Fréquence de base, en GHz. */
+  cpuGhz?: number
+  gpu: string
+  /** Mémoire vidéo réelle, en Go (lue dans le Registre : Win32 plafonne à 4 Go). */
+  vramGb?: number
+  ramGb: number
+  disks: { mount: string; freeGb: number; totalGb: number; ssd?: boolean }[]
+}
+
+export interface UpdateStatus {
+  current: string
+  available?: { version: string; notes: string; date: string; file: string }
+  checkedAt?: number
+  error?: string
+}
+
+/** Un regroupement de Jeux choisi par l'utilisateur. */
+export interface Collection {
+  id: string
+  name: string
+}
+
+/** Question posée à l'utilisateur dans une fenêtre de l'appli (à la place d'une fenêtre de Windows). */
+/** Événements du processus principal affichés en popup (la fin de partie passe par onSessionEnded). */
+export type PopupEvent =
+  /** Aucun programme du jeu vu après son lancement : pas de Session comptée. */
+  | { kind: 'game-not-started'; gameId: string }
+  /** Téléchargement extrait et ajouté à la Bibliothèque. */
+  | { kind: 'download-ready'; gameId: string; title: string }
+  /** Téléchargé mais pas ajouté (installateur, fichier seul) / transfert en erreur / extraction en erreur. */
+  | { kind: 'download-done' | 'download-failed' | 'import-failed'; title: string; text?: string }
+  /** Fin d'un Scan : jeux de Plateforme ajoutés et dossiers à valider. */
+  | { kind: 'scan'; added: number; candidates: number }
+  | { kind: 'update'; version: string }
+
+export interface AskOptions {
+  title: string
+  message: string
+  detail?: string
+  /** Libellés des boutons ; la réponse est l'indice du bouton choisi. */
+  buttons: string[]
+  /** Bouton sélectionné à l'ouverture. */
+  defaultId?: number
+  /** Réponse quand la fenêtre est fermée (Échap, bouton B). */
+  cancelId?: number
+  tone?: 'info' | 'warning' | 'danger'
+}
+
+export interface AskRequest extends AskOptions {
+  id: number
+}
+
+/** Jeu possédé sur Steam (installé ou non), d'après l'API Web Steam. */
+export interface SteamOwnedGame {
+  appId: number
+  name: string
+  /** Temps de jeu total relevé par Steam, en minutes. */
+  playtimeMin: number
+  /** Dernière partie, en millisecondes. */
+  lastPlayed?: number
+}
+
+export interface SteamLibrary {
+  games: SteamOwnedGame[]
+  /** Date de la dernière lecture réussie. */
+  at?: number
+  error?: string
+  loading?: boolean
+}
+
+export interface AppState {
+  update: UpdateStatus
+  /** Bibliothèque Steam complète (clé API renseignée), y compris les jeux non installés. */
+  steam: SteamLibrary
+  collections: Collection[]
+  games: Game[]
+  candidates: Candidate[]
+  settings: Settings
+  running: { gameId: string; startedAt: number } | null
+  scanning: boolean
+  /** Recherche des jaquettes de la teinte choisie en cours. */
+  themeProgress: { color: string; done: number; total: number } | null
+}
+
+export type GamePatch = Partial<
+  Pick<Game, 'customName' | 'exe' | 'args' | 'cwd' | 'runAsAdmin' | 'watchProcess' | 'actions' | 'favorite' | 'folder' | 'collectionIds' | 'notes' | 'finished' | 'controllerMode'>
+> & { fiche?: Partial<Fiche> }
+
+/** Un jeu de l'onglet Découvrir, rapproché de sa page Steam officielle. */
+export interface DiscoverItem {
+  title: string
+  appId?: number
+  name?: string
+  /** Prix en centimes d'euro ; absent si gratuit, à venir ou introuvable. */
+  price?: { final: number; initial: number; discount: number }
+  free?: boolean
+  comingSoon?: boolean
+  /** Recherché sur Steam sans résultat suffisamment proche. */
+  notFound?: boolean
+  /** Présent sur Steam mais plus vendu (retiré de la boutique). */
+  delisted?: boolean
+  /** Jaquette à afficher : adresse Steam réelle, ou IGDB / SteamGridDB pour un jeu absent de Steam. */
+  cover?: string
+  /** Image horizontale de secours si le jeu n'a pas de jaquette verticale. */
+  header?: string
+  /** Les visuels Steam ont déjà été cherchés pour ce jeu. */
+  artChecked?: boolean
+  igdbId?: number
+  /** Les autres sources ont déjà été consultées pour ce jeu absent de Steam. */
+  otherChecked?: boolean
+  /** Genres Steam (pour la rangée « Dans tes genres »). */
+  genres?: string[]
+  /** Config requise PC (pour le verdict de compatibilité). */
+  requirements?: Requirements
+  /** Genres et config requise déjà cherchés. */
+  detailsChecked?: boolean
+}
+
+export interface DiscoverState {
+  items: DiscoverItem[]
+  resolved: number
+  /** Jeux Steam dont les genres et la config requise sont connus, sur `withSteam`. */
+  detailed: number
+  withSteam: number
+  total: number
+  busy: boolean
+  pricesAt?: number
+}
+
+export interface DiscoverDetails {
+  /** Absent pour un jeu qui n'est pas sur Steam. */
+  appId?: number
+  onSteam: boolean
+  delisted?: boolean
+  /** Origine des informations quand le jeu n'est pas sur Steam. */
+  source: 'steam' | 'igdb' | 'none'
+  igdbSlug?: string
+  rating?: number
+  platforms?: string[]
+  name: string
+  summary: string
+  /** Présentation longue (texte brut). */
+  description?: string
+  /** Présentation longue mise en forme (HTML nettoyé). */
+  descriptionHtml?: string
+  genres: string[]
+  /** Fonctionnalités Steam : Solo, Multijoueur, Succès, Manettes… */
+  categories: string[]
+  developers: string[]
+  publishers: string[]
+  releaseDate?: string
+  header?: string
+  cover?: string
+  hero?: string
+  logo?: string
+  screenshots: string[]
+  trailers: Trailer[]
+  requirements?: Requirements
+  metacritic?: { score: number; url?: string }
+  /** Nombre d'évaluations sur Steam. */
+  reviews?: number
+  languages?: string
+  website?: string
+  requiredAge?: number
+  free: boolean
+  comingSoon: boolean
+  price?: { final: number; initial: number; discount: number }
+}
+
+export interface Api {
+  debugState(refreshImages?: boolean): Promise<DebugState>
+  debugImages(): Promise<DebugImage[]>
+  debugQuery(sql: string): Promise<DebugQuery>
+  debugCapture(enabled: boolean): Promise<void>
+  debugClear(kind: 'network' | 'events' | 'all'): Promise<void>
+  debugExport(options: DebugExport): Promise<string | null>
+  debugOpen(location: 'data' | 'images' | 'image', imageId?: string): Promise<void>
+  chooseDownloadFolder(): Promise<void>
+  downloadsFolder(): Promise<string>
+  downloadSources(): Promise<DownloadSource[]>
+  downloadList(): Promise<DownloadTask[]>
+  downloadStart(sourceId: string): Promise<void>
+  downloadAction(id: string, action: DownloadAction): Promise<void>
+  virusTotalConfigured(): Promise<boolean>
+  virusTotalSetKey(key: string): Promise<void>
+
+  getState(): Promise<AppState>
+  onState(cb: (s: AppState) => void): () => void
+  updateSettings(patch: Partial<Settings>): Promise<void>
+  addLibraryFolder(): Promise<void>
+  removeLibraryFolder(path: string): Promise<void>
+  scan(): Promise<void>
+  acceptCandidate(id: string, exe: string, match?: MatchResult): Promise<void>
+  ignoreCandidate(id: string): Promise<void>
+  unignore(path: string): Promise<void>
+  search(query: string): Promise<MatchResult[]>
+  addGameManually(): Promise<string | null>
+  updateGame(id: string, patch: GamePatch): Promise<void>
+  rematch(id: string, match: MatchResult): Promise<void>
+  removeGame(id: string): Promise<void>
+  relocateGame(id: string): Promise<void>
+  recomputeSize(id: string): Promise<void>
+  launch(id: string, actionId?: string): Promise<void>
+  openFolder(path: string): Promise<void>
+  pickFile(kind: 'exe' | 'image', defaultPath?: string): Promise<string | null>
+  setCustomImage(id: string, kind: VisualKind, filePath: string): Promise<void>
+  sgdbAssets(id: string, kind: VisualKind, animated?: boolean): Promise<SgdbImage[]>
+  setRemoteImage(id: string, kind: VisualKind, url: string, animated?: boolean): Promise<void>
+  /** Enregistre l'aperçu fixe d'un visuel animé (image WebP fabriquée par l'interface). */
+  savePoster(id: string, kind: VisualKind, data: Uint8Array): Promise<void>
+  hardware(): Promise<HardwareInfo>
+  openExternal(url: string): Promise<void>
+  testKeys(): Promise<{ igdb: boolean | null; steamGridDb: boolean | null; steam: boolean | null }>
+  /** Relit la liste des jeux Steam possédés ; renvoie leur nombre. */
+  refreshSteamLibrary(): Promise<number>
+  discoverState(): Promise<DiscoverState>
+  onDiscover(cb: (s: DiscoverState) => void): () => void
+  discoverRefreshPrices(): Promise<void>
+  discoverDetails(appId: number): Promise<DiscoverDetails>
+  /** Page d'un jeu de Découvrir absent de la boutique Steam (IGDB + SteamGridDB). */
+  discoverOther(title: string): Promise<DiscoverDetails>
+  openSteam(appId: number, action: 'store' | 'install' | 'reviews'): Promise<void>
+  importPlatforms(): Promise<number>
+  /** Bandes-annonces d'un Jeu de la Bibliothèque (Steam, sinon IGDB). */
+  gameTrailers(id: string): Promise<Trailer[]>
+  /** Présentation mise en forme d'un Jeu (récupérée sur Steam une fois, puis gardée). */
+  gameDescription(id: string): Promise<string | undefined>
+  /** Choisit pour chaque jeu la jaquette la plus proche de la couleur ; null rétablit les jaquettes d'origine. */
+  setCoverTheme(color: string | null): Promise<void>
+  /** Mode manette : fenêtre en plein écran. */
+  setFullScreen(on: boolean): Promise<void>
+  /** Vibration native (XInput) : nombre de manettes qui ont vibré. */
+  xinputRumble(ms: number, strength: number): Promise<number>
+  /** AppJeux a été ouvert au démarrage de Windows en mode manette. */
+  startupPadMode(): Promise<boolean>
+  /** Ramène AppJeux au premier plan. */
+  focusApp(): Promise<void>
+  /** Cache AppJeux pour revenir au jeu en cours. */
+  backToGame(): Promise<void>
+  /** Ferme de force le jeu en cours ; renvoie le nombre de programmes fermés. */
+  stopGame(): Promise<number>
+  /** Batterie de la manette Xbox : type (1 filaire, 2 piles, 3 batterie), niveau 0–3. */
+  padBattery(): Promise<{ type: number; level: number } | null>
+  /** Volume principal de Windows (0–100). */
+  volume(cmd: 'get' | 'set' | 'mute', value?: number): Promise<{ level: number; muted: boolean } | null>
+  /** Couleur vive dominante de la jaquette d'un jeu (RVB). */
+  coverColor(id: string): Promise<[number, number, number] | null>
+  power(kind: 'sleep' | 'restart' | 'shutdown'): Promise<void>
+  /** Cherche (ou relit) la durée pour finir d'un jeu sur IGDB. */
+  gameTimeToBeat(id: string): Promise<TimeToBeat | null>
+  /** Prise en charge des manettes d'un jeu (lue sur Steam au besoin), ou null si inconnue. */
+  gameController(id: string): Promise<ControllerSupport | null>
+  /** Manettes et outils de compatibilité détectés (`force` : relecture immédiate). */
+  controllerStatus(force?: boolean): Promise<CompatStatus>
+  /** Compatibilité manette prévue au lancement d'un jeu, avec l'état détecté. */
+  controllerPlan(gameId: string, force?: boolean): Promise<{ plan: CompatPlan; status: CompatStatus }>
+  /** Zoom de toute l'interface (1 = 100 %), appliqué sans passer par le processus principal. */
+  setZoom(factor: number): void
+  getZoom(): number
+  /** Sorties audio de Windows, et choix de la sortie par défaut. */
+  audioOutputs(): Promise<{ id: string; name: string; isDefault: boolean }[]>
+  setAudioOutput(id: string): Promise<boolean>
+  /** Message à afficher (ex. préparation de la manette au lancement d'un jeu). */
+  onNotice(cb: (n: { text: string; error?: boolean }) => void): () => void
+  /** Question du processus principal, affichée dans une fenêtre de l'appli ; la réponse part avec answerAsk. */
+  onAsk(cb: (r: AskRequest) => void): () => void
+  answerAsk(id: number, response: number): Promise<void>
+  /** Lance la désinstallation d'un jeu (Plateforme ou désinstalleur du jeu) ; renvoie la méthode utilisée. */
+  uninstallGame(id: string): Promise<'platform' | 'uninstaller' | 'folder'>
+  /** Bouton Xbox pressé (même pendant une partie). */
+  onPadGuide(cb: () => void): () => void
+  /** Fin d'une Session de jeu. */
+  onSessionEnded(cb: (e: { gameId: string; sec: number }) => void): () => void
+  /** Événement à présenter en popup (téléchargement fini, nouveaux jeux, mise à jour…). */
+  onPopup(cb: (e: PopupEvent) => void): () => void
+  /** Fenêtre affichée (true) ou masquée / réduite (false) : l'interface suspend alors ses mises à jour. */
+  onVisibility(cb: (visible: boolean) => void): () => void
+  createCollection(name: string): Promise<string>
+  renameCollection(id: string, name: string): Promise<void>
+  deleteCollection(id: string): Promise<void>
+  checkUpdates(): Promise<UpdateStatus>
+  installUpdate(): Promise<void>
+  updatesFolder(): Promise<string>
+  /** Affiche ou masque l'overlay des statistiques en jeu ; renvoie son état. */
+  overlayToggle(): Promise<boolean>
+  fpsStatus(): Promise<FpsStatus>
+  /** Télécharge PresentMon (version officielle, empreinte vérifiée). */
+  fpsInstall(): Promise<FpsStatus>
+  /** Ajoute le compte Windows au groupe « Utilisateurs du journal de performances » (demande d'autorisation Windows). */
+  fpsAllow(): Promise<FpsStatus>
+}
+
+export interface DownloadSource { id: string; title: string; name: string; bytes: number; direct: boolean }
+export type DownloadAction = 'pause' | 'resume' | 'cancel' | 'remove' | 'show' | 'host' | 'import' | 'check' | 'upload-scan' | 'security-report' | 'import-unverified'
+export interface VirusTotalResult {
+  status: 'hashing' | 'checking' | 'uploading' | 'pending' | 'no-detections' | 'flagged' | 'unknown' | 'error' | 'not-configured'
+  message: string
+  sha256?: string
+  hashedBytes?: number
+  fileSize?: number
+  fileMtime?: number
+  checkedAt?: number
+  analysisAt?: number
+  analysisId?: string
+  malicious?: number
+  suspicious?: number
+  engines?: number
+  incomplete?: number
+  detections?: { engine: string; result: string }[]
+}
+export interface DownloadTask {
+  id: string
+  sourceId: string
+  title: string
+  name: string
+  path: string
+  /** Sous-dossier dédié au jeu, créé à partir du dossier de téléchargement choisi. */
+  gameFolder?: string
+  received: number
+  total: number
+  speed: number
+  status: 'downloading' | 'paused' | 'completed' | 'cancelled' | 'error'
+  error?: string
+  resumable?: boolean
+  /** Préparation ou étape GoFile en cours, distincte d'une erreur de transfert. */
+  notice?: string
+  importStatus?: 'waiting' | 'checking' | 'blocked' | 'extracting' | 'scanning' | 'added' | 'manual' | 'error'
+  importMessage?: string
+  gameId?: string
+  virusTotal?: VirusTotalResult
+  archiveIntegrity?: 'checking' | 'passed' | 'error'
+  archiveDeleted?: boolean
+  archiveCleanupError?: string
+}

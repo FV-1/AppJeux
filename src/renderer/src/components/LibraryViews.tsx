@@ -1,0 +1,199 @@
+// Les trois vues de la Bibliothèque (grille, liste, bannières) et la barre A–Z.
+import { useState } from 'react'
+import { PLATFORM_NAMES, type Game } from '@shared/types'
+import { useApp } from '../lib/app'
+import { ago, displayName, hue, playtime, size } from '../lib/format'
+import { Cover, CoverBadges } from './common'
+import { useGameMenu } from './GameMenu'
+import { Icon } from './Icon'
+import { heroOf, visual } from '../lib/visual'
+
+export type Sort = 'recent' | 'az' | 'time' | 'size' | 'added' | 'platform'
+
+/** Lettre de rangement d'un jeu pour la barre A–Z (« # » pour les chiffres et symboles). */
+export function letterOf(g: Game): string {
+  const c = displayName(g)
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .charAt(0)
+    .toUpperCase()
+  return /[A-Z]/.test(c) ? c : '#'
+}
+
+/** Marque le premier jeu de chaque lettre, pour pouvoir y sauter. */
+export function firstOfLetter(list: Game[]): Set<string> {
+  const seen = new Set<string>()
+  const ids = new Set<string>()
+  for (const g of list) {
+    const l = letterOf(g)
+    if (!seen.has(l)) {
+      seen.add(l)
+      ids.add(g.id)
+    }
+  }
+  return ids
+}
+
+/* ---------------- Liste ---------------- */
+
+const COLUMNS: { key: Sort | null; label: string; className?: string }[] = [
+  { key: 'az', label: 'Nom' },
+  { key: 'platform', label: 'Plateforme' },
+  { key: 'time', label: 'Temps de jeu', className: 'num' },
+  { key: 'recent', label: 'Dernière session' },
+  { key: 'size', label: 'Poids', className: 'num' }
+]
+
+export function ListView({
+  games,
+  sort,
+  dir,
+  onSort
+}: {
+  games: Game[]
+  sort: Sort
+  dir: 1 | -1
+  onSort: (key: Sort) => void
+}) {
+  const firsts = firstOfLetter(games)
+  // Ordre naturel : croissant pour le nom et la plateforme, décroissant pour les autres colonnes.
+  const ascending = (sort === 'az' || sort === 'platform') === (dir === 1)
+  return (
+    <div className="lib-list" role="table" aria-label="Jeux">
+      <div className="lib-row lib-head" role="row">
+        {COLUMNS.map((c) =>
+          c.key ? (
+            <button
+              key={c.label}
+              role="columnheader"
+              aria-sort={sort === c.key ? (ascending ? 'ascending' : 'descending') : 'none'}
+              className={'lib-th ' + (c.className ?? '') + (sort === c.key ? ' on' : '')}
+              onClick={() => onSort(c.key!)}
+            >
+              {c.label}
+              {sort === c.key && <Icon name="chevron" size={14} className={ascending ? 'up' : ''} />}
+            </button>
+          ) : (
+            <span key={c.label} role="columnheader" className="lib-th">
+              {c.label}
+            </span>
+          )
+        )}
+      </div>
+      {games.map((g) => (
+        <ListRow key={g.id} game={g} letter={firsts.has(g.id) ? letterOf(g) : undefined} />
+      ))}
+    </div>
+  )
+}
+
+function ListRow({ game: g, letter }: { game: Game; letter?: string }) {
+  const { go } = useApp()
+  const { onContextMenu, menu } = useGameMenu(g)
+  return (
+    <div
+      className={'lib-row' + (g.missing ? ' missing' : '')}
+      role="row"
+      tabIndex={0}
+      data-letter={letter}
+      onClick={() => go({ page: 'game', id: g.id })}
+      onKeyDown={(e) => e.key === 'Enter' && go({ page: 'game', id: g.id })}
+      onContextMenu={onContextMenu}
+    >
+      <span role="cell" className="lib-name">
+        <Cover src={visual(g, 'cover')} title={displayName(g)} missing={g.missing} />
+        <span className="grow" style={{ minWidth: 0 }}>
+          <b>{displayName(g)}</b>
+          {g.favorite && <span style={{ color: 'var(--heart)', marginLeft: 8 }}>♥</span>}
+          {g.missing && <span className="pill bad" style={{ marginLeft: 8 }}>Introuvable</span>}
+        </span>
+      </span>
+      <span role="cell" className="muted">
+        {g.platform ? PLATFORM_NAMES[g.platform] : 'Hors plateforme'}
+      </span>
+      <span role="cell" className="num">
+        {playtime(g.playtimeSec)}
+      </span>
+      <span role="cell" className="muted">
+        {g.lastPlayedAt ? ago(g.lastPlayedAt) : '—'}
+      </span>
+      <span role="cell" className="num muted">
+        {size(g.sizeBytes)}
+      </span>
+      {menu}
+    </div>
+  )
+}
+
+/* ---------------- Bannières ---------------- */
+
+export function BannerView({ games }: { games: Game[] }) {
+  const firsts = firstOfLetter(games)
+  return (
+    <div className="lib-banners">
+      {games.map((g) => (
+        <BannerCard key={g.id} game={g} letter={firsts.has(g.id) ? letterOf(g) : undefined} />
+      ))}
+    </div>
+  )
+}
+
+function BannerCard({ game: g, letter }: { game: Game; letter?: string }) {
+  const { state, go, run } = useApp()
+  const { onContextMenu, menu } = useGameMenu(g)
+  const [logoFailed, setLogoFailed] = useState(false)
+  const bg = heroOf(g)
+  const running = state.running?.gameId === g.id
+  return (
+    <div className={'banner' + (g.missing ? ' missing' : '')} data-letter={letter} onContextMenu={onContextMenu} style={{ ['--h' as string]: hue(displayName(g)) }}>
+      <button className="banner-open" onClick={() => go({ page: 'game', id: g.id })} aria-label={displayName(g)}>
+        {bg && <img className="banner-img" src={bg} alt="" loading="lazy" />}
+        <span className="banner-fade" />
+        <span className="banner-logo">
+          {g.fiche?.logo && !logoFailed ? (
+            <img src={g.fiche.logo} alt="" onError={() => setLogoFailed(true)} />
+          ) : (
+            <b>{displayName(g)}</b>
+          )}
+        </span>
+        {!g.missing && <CoverBadges game={g} />}
+      </button>
+      <div className="banner-foot">
+        <span className="banner-meta">
+          <b>{displayName(g)}</b>
+          <span>
+            {playtime(g.playtimeSec)}
+            {g.lastPlayedAt ? ` · ${ago(g.lastPlayedAt).toLowerCase()}` : ''}
+            {g.platform ? ` · ${PLATFORM_NAMES[g.platform]}` : ''}
+          </span>
+        </span>
+        {g.missing ? (
+          <button className="btn btn-sm" onClick={() => run(window.api.relocateGame(g.id))}>
+            <Icon name="folder" size={15} /> Localiser
+          </button>
+        ) : (
+          <button className="btn btn-sm btn-primary" disabled={!!state.running} onClick={() => run(window.api.launch(g.id))}>
+            {running ? <span className="dot" /> : <Icon name="play" size={13} />} {running ? 'En cours' : 'Jouer'}
+          </button>
+        )}
+      </div>
+      {menu}
+    </div>
+  )
+}
+
+/* ---------------- Barre A–Z ---------------- */
+
+const LETTERS = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
+
+export function AzRail({ available, onPick }: { available: Set<string>; onPick: (letter: string) => void }) {
+  return (
+    <nav className="az-rail" aria-label="Aller à la lettre">
+      {LETTERS.map((l) => (
+        <button key={l} disabled={!available.has(l)} onClick={() => onPick(l)} aria-label={l === '#' ? 'Chiffres et symboles' : `Lettre ${l}`}>
+          {l}
+        </button>
+      ))}
+    </nav>
+  )
+}

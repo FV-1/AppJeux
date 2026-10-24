@@ -1,0 +1,50 @@
+import type { Game } from '@shared/types'
+
+export const displayName = (g: Game) => g.customName || g.fiche?.title || g.folder.split(/[\\/]/).pop() || 'Jeu'
+
+export function playtime(sec: number): string {
+  if (!sec) return 'Jamais joué'
+  if (sec < 60) return '< 1 min'
+  const min = Math.round(sec / 60)
+  if (min < 60) return `${min} min`
+  const h = Math.floor(min / 60)
+  return h < 10 && min % 60 ? `${h} h ${String(min % 60).padStart(2, '0')}` : `${h} h`
+}
+
+export function size(bytes?: number): string {
+  if (bytes == null) return '…'
+  const gb = bytes / 1024 ** 3
+  if (gb < 1) return `${Math.round(bytes / 1024 ** 2)} Mo`
+  return `${gb.toFixed(1).replace('.', ',')} Go`
+}
+
+const rtf = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' })
+
+export function ago(ts?: number): string {
+  if (!ts) return 'Jamais'
+  const s = (ts - Date.now()) / 1000
+  const units: [Intl.RelativeTimeFormatUnit, number][] = [
+    ['year', 31536000],
+    ['month', 2592000],
+    ['week', 604800],
+    ['day', 86400],
+    ['hour', 3600],
+    ['minute', 60]
+  ]
+  for (const [u, n] of units) if (Math.abs(s) >= n) return capitalize(rtf.format(Math.round(s / n), u))
+  return "À l'instant"
+}
+
+export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+/** Teinte stable dérivée du nom, pour les visuels de secours. */
+export function hue(s: string): number {
+  let h = 0
+  for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360
+  return h
+}
+
+export function errorMessage(err: unknown): string {
+  const m = err instanceof Error ? err.message : String(err)
+  return m.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+}

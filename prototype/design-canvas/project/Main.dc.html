@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>AppJeux — Accueil</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0D12}
+a{color:#B4A5FF}a:hover{color:#D3C9FF}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0B0D12; color: #F1F3F8; font-family: 'Manrope', sans-serif; display: flex; flex-direction: column;">
+  <dc-import name="TitleBar" hint-size="100%,44px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap; flex-grow: 1;">
+    <dc-import name="Sidebar" active="home" hint-size="248px,900px"></dc-import>
+
+    <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 36px 56px; display: flex; flex-direction: column; gap: 40px;">
+
+      <section aria-label="Reprendre" style="position: relative; height: 480px; border-radius: 24px; overflow: hidden; background: #151922;">
+        <img src="/_blob/8077732e79b5e934739f4f51b0add6aa" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%;">
+        <div style="position: absolute; inset: 0; background: linear-gradient(90deg, rgba(11,13,18,0.94) 0%, rgba(11,13,18,0.62) 40%, rgba(11,13,18,0) 72%), linear-gradient(0deg, rgba(11,13,18,0.85) 0%, rgba(11,13,18,0) 48%);"></div>
+        <div style="position: absolute; left: 48px; right: 48px; bottom: 44px; max-width: 580px; display: flex; flex-direction: column; gap: 18px;">
+          <span style="display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: #B4A5FF;">
+            <span style="width: 8px; height: 8px; border-radius: 50%; background: #B4A5FF; box-shadow: 0 0 0 4px rgba(180,165,255,0.2);"></span>
+            Reprendre · il y a 2 h
+          </span>
+          <img src="/_blob/3576ad604c510fc62856882ca838104c" alt="Elden Ring" style="width: 400px; max-width: 100%; height: auto; filter: drop-shadow(0 6px 24px rgba(0,0,0,0.6));">
+          <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #D3D8E4;">Levez-vous, Sans-éclat, et laissez-vous guider par la grâce pour brandir la puissance du Cercle d'Elden et devenir Seigneur de l'Entre-terre.</p>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
+            <button onClick="{{play}}" style="display: inline-flex; align-items: center; gap: 10px; height: 52px; padding: 0 34px; border: 0; border-radius: 13px; background: #6B4EFF; color: #FFFFFF; font-family: 'Manrope', sans-serif; font-size: 16px; font-weight: 800; letter-spacing: 0.2px; cursor: pointer; box-shadow: 0 12px 32px -10px rgba(107,78,255,0.9);">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M6 3.5v17l14-8.5z" fill="#FFFFFF"></path></svg>
+              Jouer
+            </button>
+            <a href="Fiche.dc.html" style="display: inline-flex; align-items: center; height: 52px; padding: 0 22px; border-radius: 13px; background: rgba(255,255,255,0.1); color: #F1F3F8; font-size: 15px; font-weight: 700; text-decoration: none; backdrop-filter: blur(12px);">Voir la Fiche</a>
+            <div style="display: flex; gap: 28px; margin-left: 16px;">
+              <div style="display: flex; flex-direction: column; gap: 3px;">
+                <span style="font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #9AA3B5;">Temps de jeu</span>
+                <span style="font-size: 16px; font-weight: 800;">123 h</span>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 3px;">
+                <span style="font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #9AA3B5;">Poids</span>
+                <span style="font-size: 16px; font-weight: 800;">49,2 Go</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <sc-if value="{{launching}}" hint-placeholder-val="{{no}}">
+          <div role="status" style="position: absolute; top: 22px; right: 22px; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px; background: rgba(21,25,34,0.92); border: 1px solid #2A3042; backdrop-filter: blur(14px); font-size: 13.5px; font-weight: 600;">
+            <span style="width: 10px; height: 10px; border-radius: 50%; background: #3ECF8E; box-shadow: 0 0 0 4px rgba(62,207,142,0.2);"></span>
+            Elden Ring est lancé — le launcher se réduit près de l'horloge
+          </div>
+        </sc-if>
+      </section>
+
+      <section aria-labelledby="recents-h" style="display: flex; flex-direction: column; gap: 18px;">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 16px;">
+          <h2 id="recents-h" style="margin: 0; font-family: 'Sora', sans-serif; font-size: 21px; font-weight: 700; letter-spacing: -0.4px;">Joués récemment</h2>
+          <a href="Bibliotheque.dc.html" style="font-size: 14px; font-weight: 700; text-decoration: none;">Toute la bibliothèque</a>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 20px;">
+          <sc-for list="{{recents}}" as="g" hint-placeholder-count="4">
+            <a href="Fiche.dc.html" style="display: flex; flex-direction: column; gap: 12px; text-decoration: none; color: #F1F3F8;">
+              <img src="{{g.img}}" alt="" style="width: 100%; aspect-ratio: 460 / 215; object-fit: cover; border-radius: 14px; box-shadow: 0 14px 30px -16px rgba(0,0,0,0.9);">
+              <span style="display: flex; flex-direction: column; gap: 3px;">
+                <span style="font-size: 15px; font-weight: 700;">{{g.name}}</span>
+                <span style="font-size: 13px; color: #9AA3B5;">{{g.meta}}</span>
+              </span>
+            </a>
+          </sc-for>
+        </div>
+      </section>
+
+      <section aria-label="Ta bibliothèque en chiffres" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
+        <div style="background: #12151D; border: 1px solid #222734; border-radius: 16px; padding: 20px 22px; display: flex; flex-direction: column; gap: 8px;">
+          <span style="font-size: 13px; font-weight: 600; color: #9AA3B5;">Jeux</span>
+          <span style="font-family: 'Sora', sans-serif; font-size: 30px; font-weight: 700; letter-spacing: -1px;">14</span>
+        </div>
+        <div style="background: #12151D; border: 1px solid #222734; border-radius: 16px; padding: 20px 22px; display: flex; flex-direction: column; gap: 8px;">
+          <span style="font-size: 13px; font-weight: 600; color: #9AA3B5;">Temps de jeu total</span>
+          <span style="font-family: 'Sora', sans-serif; font-size: 30px; font-weight: 700; letter-spacing: -1px;">758 h</span>
+        </div>
+        <div style="background: #12151D; border: 1px solid #222734; border-radius: 16px; padding: 20px 22px; display: flex; flex-direction: column; gap: 8px;">
+          <span style="font-size: 13px; font-weight: 600; color: #9AA3B5;">Poids total</span>
+          <span style="font-family: 'Sora', sans-serif; font-size: 30px; font-weight: 700; letter-spacing: -1px;">868,4 Go</span>
+        </div>
+        <a href="AValider.dc.html" style="background: #171431; border: 1px solid #3A2F7A; border-radius: 16px; padding: 20px 22px; display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: #F1F3F8;">
+          <span style="font-size: 13px; font-weight: 600; color: #B4A5FF;">À valider</span>
+          <span style="display: flex; align-items: baseline; gap: 10px;"><span style="font-family: 'Sora', sans-serif; font-size: 30px; font-weight: 700; letter-spacing: -1px;">4</span><span style="font-size: 13px; color: #C9C0FF;">nouveaux Jeux candidats</span></span>
+        </a>
+      </section>
+
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const launching = !!(this.state && this.state.launching);
+    return {
+      launching,
+      no: false,
+      play: () => this.setState({ launching: !launching }),
+      recents: [
+        { name: "Baldur's Gate 3", meta: 'Hier · 164 h', img: '/_blob/89c0aad24c2196755e1d785ae521107d' },
+        { name: 'Cyberpunk 2077', meta: 'Il y a 3 jours · 52 h', img: '/_blob/02923c2961a0fa57ba880cea896e93c9' },
+        { name: 'Hades', meta: 'La semaine dernière · 37 h', img: '/_blob/1afe8ccac39eb866f41602227ec2ce47' },
+        { name: 'Red Dead Redemption 2', meta: 'Il y a 2 semaines · 74 h', img: '/_blob/eab9118450dfb5d256deb2b1d103397a' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

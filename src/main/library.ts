@@ -1,0 +1,637 @@
+import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
+import { CONTROLLER_MODES, type AppState, type Candidate, type ControllerSupport, type Game, type GamePatch, type MatchResult, type Settings, type SgdbImage, type TimeToBeat, type VisualKind } from '@shared/types'
+import { dirSize, findExes, listSubfolders } from './files'
+import { detectPlatforms } from './platforms'
+import { colorScore, hexToOklab } from '@shared/color'
+import { fetchBuffer, forgetAnalysis, loadAnalysis, samplesOf, saveAnalysis } from './coverTheme'
+import { cacheFicheImages, localPathOf, pruneGameImages, removeGameImages, savePoster, setLocalImage, setRemoteImage } from './images'
+import { cleanName, rankExes } from './naming'
+import { buildFiche, findMatch, gameCategories, igdbTimeToBeat, sgdbAssets, steamAboutHtml, steamController } from './sources'
+import { loadData, saveData, saveNow, type PersistedData } from './store'
+
+/** Dossiers courants dans une bibliothèque qui ne sont pas des jeux : on ne leur cherche pas de Fiche. */
+const NOT_A_GAME = /^(_.*|redist|commonredist|redistributables?|mods?|saves?|sauvegardes?|backups?|tools?|outils|utils?|crack|patch(es)?|updates?|dlcs?)$/i
+
+const samePath =(a: string, b: string) => a.toLowerCase().replace(/[\\/]+$/, '') === b.toLowerCase().replace(/[\\/]+$/, '')
+
+/** État de la Bibliothèque et toutes les opérations qui le modifient. */
+export class Library {
+  private data: PersistedData
+  running: AppState['running'] = null
+  scanning = false
+  themeProgress: AppState['themeProgress'] = null
+  /** Numéro de la recherche de teinte en cours : une nouvelle couleur annule la précédente. */
+  private themeRun = 0
+  private listeners = new Set<() => void>()
+
+  constructor() {
+    this.data = loadData()
+    this.refreshMissing()
+  }
+
+  get settings(): Settings {
+    return this.data.settings
+  }
+
+  get games(): Game[] {
+    return this.data.games
+  }
+
+  game(id: string): Game {
+    const g = this.data.games.find((x) => x.id === id)
+    if (!g) throw new Error('Jeu inconnu')
+    return g
+  }
+
+  snapshot(): Omit<AppState, 'update' | 'steam'> {
+    return {
+      collections: this.data.collections,
+      games: this.data.games,
+      candidates: this.data.candidates,
+      settings: this.data.settings,
+      running: this.running,
+      scanning: this.scanning,
+      themeProgress: this.themeProgress
+    }
+  }
+
+  onChange(fn: () => void): void {
+    this.listeners.add(fn)
+  }
+
+  changed(persist = true): void {
+    if (persist) saveData(this.data)
+    for (const fn of this.listeners) fn()
+  }
+
+  flush(): Promise<void> {
+    return saveNow()
+  }
+
+  refreshMissing(): void {
+    for (const g of this.data.games) g.missing = !existsSync(g.folder)
+  }
+
+  updateSettings(patch: Partial<Settings>): void {
+    this.data.settings = { ...this.data.settings, ...patch }
+    this.changed()
+  }
+
+  /* ---------- Dossiers de bibliothèque & Scan ---------- */
+
+  addLibraryFolder(path: string): void {
+    if (this.settings.libraryFolders.some((f) => samePath(f.path, path))) return
+    this.updateSettings({ libraryFolders: [...this.settings.libraryFolders, { path }] })
+  }
+
+  removeLibraryFolder(path: string): void {
+    this.data.candidates = this.data.candidates.filter((c) => !samePath(dirname(c.folder), path))
+    this.updateSettings({ libraryFolders: this.settings.libraryFolders.filter((f) => !samePath(f.path, path)) })
+  }
+
+  async scan(): Promise<void> {
+    if (this.scanning) return
+    this.scanning = true
+    this.refreshMissing()
+    this.changed(false)
+    try {
+      // D'abord les Plateformes : leurs jeux ne doivent pas réapparaître comme Jeux candidats.
+      await this.importPlatforms()
+      // Les candidats dont le dossier a disparu ne sont plus proposés.
+      this.data.candidates = this.data.candidates.filter((c) => existsSync(c.folder))
+      const fresh: Candidate[] = []
+      for (const lib of this.settings.libraryFolders) {
+        for (const folder of await listSubfolders(lib.path)) {
+          const known =
+            this.data.games.some((g) => samePath(g.folder, folder) || g.folder.toLowerCase().startsWith(folder.toLowerCase().replace(/[\\/]+$/, '') + '\\')) ||
+            this.data.candidates.some((c) => samePath(c.folder, folder)) ||
+            this.settings.ignored.some((p) => samePath(p, folder))
+          if (known) continue
+          const folderName = basename(folder)
+          const cleanedName = cleanName(folderName)
+          const exes = rankExes(await findExes(folder), cleanedName).map((e) => e.rel)
+          if (!exes.length) continue
+          const c: Candidate = { id: randomUUID(), folder, folderName, cleanedName, exes, alternatives: [], confidence: 0 }
+          this.data.candidates.push(c)
+          fresh.push(c)
+          this.changed()
+        }
+        lib.lastScanAt = Date.now()
+      }
+      // Rapprochement et Poids ensuite, candidat par candidat, pour un affichage progressif.
+      for (const c of fresh) {
+        const lookup = NOT_A_GAME.test(c.folderName)
+          ? Promise.resolve({ match: undefined, alternatives: [], confidence: 0 })
+          : findMatch(this.settings, c.cleanedName)
+        const [m, size] = await Promise.all([lookup, dirSize(c.folder)])
+        Object.assign(c, m, { sizeBytes: size })
+        this.changed()
+      }
+    } finally {
+      this.scanning = false
+      this.changed()
+    }
+  }
+
+  ignoreCandidate(id: string): void {
+    const c = this.data.candidates.find((x) => x.id === id)
+    if (!c) return
+    this.data.candidates = this.data.candidates.filter((x) => x.id !== id)
+    this.updateSettings({ ignored: [...this.settings.ignored, c.folder] })
+  }
+
+  unignore(path: string): void {
+    this.updateSettings({ ignored: this.settings.ignored.filter((p) => !samePath(p, path)) })
+  }
+
+  /* ---------- Jeux ---------- */
+
+  private newGame(folder: string, exe: string, sizeBytes?: number): Game {
+    return {
+      id: randomUUID(),
+      folder,
+      exe,
+      args: '',
+      cwd: '',
+      runAsAdmin: false,
+      watchProcess: '',
+      actions: [],
+      favorite: false,
+      addedAt: Date.now(),
+      playtimeSec: 0,
+      sessions: [],
+      sizeBytes
+    }
+  }
+
+  async acceptCandidate(id: string, exe: string, match?: MatchResult): Promise<void> {
+    const c = this.data.candidates.find((x) => x.id === id)
+    if (!c) return
+    const game = this.newGame(c.folder, exe, c.sizeBytes)
+    game.customName = match ? undefined : c.cleanedName
+    this.data.candidates = this.data.candidates.filter((x) => x.id !== id)
+    this.data.games.push(game)
+    this.changed()
+    if (match) await this.applyMatch(game.id, match)
+    if (game.sizeBytes == null) await this.recomputeSize(game.id)
+  }
+
+  async addManual(exePath: string): Promise<string> {
+    const folder = dirname(exePath)
+    const existing = this.data.games.find((g) => samePath(g.folder, folder))
+    if (existing) return existing.id
+    const name = cleanName(basename(folder))
+    const game = this.newGame(folder, relative(folder, exePath))
+    game.customName = name
+    this.data.games.push(game)
+    this.changed()
+    void this.recomputeSize(game.id)
+    const m = await findMatch(this.settings, name)
+    if (m.match && m.confidence >= 85) {
+      game.customName = undefined
+      await this.applyMatch(game.id, m.match)
+    }
+    return game.id
+  }
+
+  /** Conserve la fiche, les sessions et les actions lorsqu'une ancienne extraction est remise à plat. */
+  async relocateDownloaded(folder: string, previousContent: string): Promise<void> {
+    let changed = false
+    const prefix = resolve(previousContent).toLowerCase() + sep
+    for (const game of this.games) {
+      const oldFolder = game.folder
+      const oldExe = resolve(oldFolder, game.exe)
+      if (!oldExe.toLowerCase().startsWith(prefix)) continue
+      const remap = (value: string) => {
+        const absolute = resolve(oldFolder, value)
+        return absolute.toLowerCase().startsWith(prefix) || samePath(absolute, previousContent) ? join(folder, relative(previousContent, absolute)) : absolute
+      }
+      game.exe = relative(folder, remap(game.exe))
+      if (game.cwd) game.cwd = remap(game.cwd)
+      game.actions = game.actions.map(action => ({ ...action, exe: remap(action.exe) }))
+      game.folder = folder
+      if (!existsSync(join(folder, game.exe))) {
+        const replacement = rankExes(await findExes(folder, 8), game.customName || game.fiche?.title || basename(folder)).find(candidate => candidate.score >= 0)
+        if (replacement) game.exe = replacement.rel
+      }
+      game.missing = !existsSync(folder)
+      changed = true
+    }
+    if (changed) this.changed()
+  }
+
+  /** Scan ciblé après extraction : ajout direct du jeu, puis enrichissement de sa Fiche. */
+  async importDownloaded(folder: string, title: string, excludedFiles: string[] = []): Promise<{ gameId?: string; message: string }> {
+    const known = this.games.find(g => samePath(g.folder, folder))
+    if (known) return { gameId: known.id, message: 'Ce jeu est déjà dans ta bibliothèque.' }
+    const files = (await findExes(folder, 8)).filter(file => !excludedFiles.some(excluded => samePath(excluded, join(folder, file.rel))))
+    const exe = rankExes(files, title).find(candidate => candidate.score >= 0)?.rel
+    if (!exe) return { message: files.length ? 'L’archive contient un installateur. Installe le jeu, puis ajoute son dossier d’installation.' : 'Aucun exécutable de jeu trouvé. Vérifie le contenu extrait puis ajoute le dossier d’installation.' }
+    // Un autre Scan a pu finir pendant la lecture des fichiers.
+    const existing = this.games.find(g => samePath(g.folder, folder))
+    if (existing) return { gameId: existing.id, message: 'Ce jeu est déjà dans ta bibliothèque.' }
+    const game = this.newGame(folder, exe)
+    game.customName = title
+    this.data.games.push(game)
+    this.data.candidates = this.data.candidates.filter(c => !samePath(c.folder, folder) && !folder.toLowerCase().startsWith(c.folder.toLowerCase().replace(/[\\/]+$/, '') + '\\'))
+    for (const root of this.settings.libraryFolders ?? []) {
+      if (folder.toLowerCase().startsWith(root.path.toLowerCase().replace(/[\\/]+$/, '') + '\\')) root.lastScanAt = Date.now()
+    }
+    this.changed()
+    void (async () => {
+      await this.recomputeSize(game.id)
+      const match = await findMatch(this.settings, title)
+      if (match.match && match.confidence >= 85 && this.games.some(g => g.id === game.id)) await this.applyMatch(game.id, match.match)
+    })().catch(err => console.warn('Fiche du jeu téléchargé :', err))
+    return { gameId: game.id, message: 'Jeu ajouté automatiquement à ta bibliothèque.' }
+  }
+
+  async applyMatch(id: string, match: MatchResult): Promise<void> {
+    const { fiche, images } = await buildFiche(this.settings, match)
+    const cached = await cacheFicheImages(id, fiche, images)
+    const g = this.game(id)
+    g.fiche = cached
+    this.changed()
+    // Thèmes (et modes absents de Steam) cherchés ensuite, sans retarder la Fiche.
+    void this.fillCategories().catch(() => undefined)
+    // Nouvelle Fiche : l'analyse des jaquettes est à refaire, et la teinte en cours s'applique au jeu.
+    await forgetAnalysis(id)
+    if (this.settings.coverTheme) await this.themeGame(g, this.settings.coverTheme).catch(() => undefined)
+  }
+
+  /* ---------- Teinte des jaquettes ---------- */
+
+  async setCoverTheme(color: string | null): Promise<void> {
+    const run = ++this.themeRun
+    if (!color) {
+      for (const g of this.data.games) {
+        if (g.fiche?.coverOriginal) {
+          g.fiche.cover = g.fiche.coverOriginal
+          g.fiche.coverOriginal = undefined
+        }
+      }
+      this.themeProgress = null
+      this.updateSettings({ coverTheme: null })
+      return
+    }
+    this.updateSettings({ coverTheme: color })
+    const games = this.data.games.filter((g) => g.fiche)
+    this.themeProgress = { color, done: 0, total: games.length }
+    this.changed(false)
+    for (const g of games) {
+      if (run !== this.themeRun) return // une autre couleur a été choisie entre-temps
+      try {
+        await this.themeGame(g, color)
+      } catch (err) {
+        console.warn('Teinte impossible pour', g.fiche?.title, err)
+      }
+      if (run !== this.themeRun) return
+      this.themeProgress = { color, done: this.themeProgress!.done + 1, total: games.length }
+      this.changed()
+    }
+    this.themeProgress = null
+    this.changed()
+  }
+
+  /** Analyse (une seule fois) la jaquette d'origine et celles de SteamGridDB, puis garde la plus proche. */
+  private async themeGame(g: Game, color: string): Promise<void> {
+    const f = g.fiche
+    if (!f) return
+    let covers = await loadAnalysis(g.id)
+    if (!covers) {
+      covers = []
+      const original = f.coverOriginal ?? f.cover
+      const path = original ? localPathOf(original) : null
+      const own = path && existsSync(path) ? samplesOf(await readFile(path)) : null
+      if (own) covers.push({ url: '', samples: own })
+      const alternatives = this.settings.steamGridDbKey
+        ? (await sgdbAssets(this.settings, 'cover', f.title, f.steamAppId).catch(() => [])).filter((a) => !a.height || a.height > a.width!).slice(0, 30)
+        : []
+      for (let i = 0; i < alternatives.length; i += 6) {
+        const batch = await Promise.all(
+          alternatives.slice(i, i + 6).map(async (a) => {
+            const buf = await fetchBuffer(a.thumb)
+            const samples = buf ? samplesOf(buf) : null
+            return samples ? { url: a.url, samples } : null
+          })
+        )
+        for (const c of batch) if (c) covers.push(c)
+      }
+      await saveAnalysis(g.id, covers)
+    }
+    if (!covers.length) return
+    const target = hexToOklab(color)
+    const best = covers.reduce((a, b) => (colorScore(b.samples, target) > colorScore(a.samples, target) ? b : a))
+    if (!best.url) {
+      // La jaquette d'origine est déjà la plus proche de la couleur.
+      if (f.coverOriginal) {
+        f.cover = f.coverOriginal
+        f.coverOriginal = undefined
+      }
+      return
+    }
+    const kept = best.local && localPathOf(best.local)
+    const local = kept && existsSync(kept) ? best.local! : await setRemoteImage(g.id, 'cover', best.url)
+    if (local !== best.local) {
+      best.local = local
+      await saveAnalysis(g.id, covers)
+    }
+    if (!f.coverOriginal) f.coverOriginal = f.cover
+    f.cover = local
+  }
+
+  updateGame(id: string, patch: GamePatch): void {
+    const g = this.game(id)
+    if (patch.controllerMode !== undefined && !CONTROLLER_MODES.includes(patch.controllerMode)) throw new Error('Mode de manette inconnu')
+    const { fiche, ...rest } = patch
+    Object.assign(g, rest)
+    if (fiche) {
+      g.fiche = {
+        source: 'manual',
+        title: g.customName ?? basename(g.folder),
+        summary: '',
+        genres: [],
+        developers: [],
+        publishers: [],
+        screenshots: [],
+        ...g.fiche,
+        ...fiche
+      }
+    }
+    if (patch.folder) g.missing = !existsSync(patch.folder)
+    this.changed()
+  }
+
+  async setCustomImage(id: string, kind: VisualKind, file: string): Promise<void> {
+    await this.chooseVisual(id, kind, await setLocalImage(id, kind, file), /\.gif$/i.test(file))
+  }
+
+  async setRemoteImage(id: string, kind: VisualKind, remote: string, animated = false): Promise<void> {
+    await this.chooseVisual(id, kind, await setRemoteImage(id, kind, remote), animated)
+  }
+
+  /** Visuel choisi à la main : une jaquette choisie devient la nouvelle référence, la teinte ne la remplace plus. */
+  private async chooseVisual(id: string, kind: VisualKind, url: string, animated = false): Promise<void> {
+    const flags = { ...this.game(id).fiche?.animated, [kind]: animated }
+    // Nouveau visuel : l'ancien aperçu fixe ne lui correspond plus.
+    const posters = { ...this.game(id).fiche?.posters, [kind]: undefined }
+    if (kind === 'cover') {
+      await forgetAnalysis(id)
+      this.updateGame(id, { fiche: { cover: url, coverOriginal: undefined, animated: flags, posters } })
+    } else this.updateGame(id, { fiche: { [kind]: url, animated: flags, posters } })
+    void this.pruneImages(id)
+  }
+
+  /** Supprime les images d'un jeu que ni sa Fiche ni l'analyse des jaquettes n'utilisent plus. */
+  async pruneImages(id: string): Promise<number> {
+    const g = this.data.games.find((x) => x.id === id)
+    if (!g) return 0
+    const refs = JSON.stringify(g.fiche ?? {}) + JSON.stringify((await loadAnalysis(id)) ?? [])
+    return pruneGameImages(id, (url) => refs.includes(url)).catch(() => 0)
+  }
+
+  /** Ménage de tous les dossiers d'images (visuels remplacés avant que le ménage ne soit automatique). */
+  async pruneAllImages(): Promise<number> {
+    let removed = 0
+    for (const g of [...this.data.games]) removed += await this.pruneImages(g.id)
+    return removed
+  }
+
+  async savePoster(id: string, kind: VisualKind, data: Uint8Array): Promise<void> {
+    const g = this.game(id)
+    if (!g.fiche?.animated?.[kind]) return
+    const url = await savePoster(id, kind, data)
+    this.updateGame(id, { fiche: { posters: { ...g.fiche.posters, [kind]: url } } })
+    void this.pruneImages(id)
+  }
+
+  sgdbAssets(id: string, kind: VisualKind, animated = false): Promise<SgdbImage[]> {
+    const g = this.game(id)
+    const title = g.fiche?.title ?? g.customName ?? basename(g.folder)
+    return sgdbAssets(this.settings, kind, title, g.fiche?.steamAppId, animated)
+  }
+
+  async removeGame(id: string): Promise<void> {
+    const g = this.data.games.find((x) => x.id === id)
+    this.data.games = this.data.games.filter((x) => x.id !== id)
+    // Un jeu de Plateforme retiré à la main ne doit pas revenir au prochain import.
+    if (g?.platform) this.data.settings.ignored = [...this.settings.ignored, g.folder]
+    this.changed()
+    await Promise.all([removeGameImages(id), forgetAnalysis(id).catch(() => undefined)])
+  }
+
+  /** Ajoute à la Bibliothèque les jeux installés par les Plateformes activées. Renvoie le nombre d'ajouts. */
+  async importPlatforms(): Promise<number> {
+    const found = await detectPlatforms(this.settings.importPlatforms)
+    const added: { game: Game; steamAppId?: number; name: string }[] = []
+    let tagged = false
+    for (const p of found) {
+      // Jeu déjà ajouté à la main dans ce dossier : il prend l'étiquette de sa Plateforme, son lancement ne change pas.
+      const manual = this.data.games.find((g) => !g.platform && samePath(g.folder, p.folder))
+      if (manual) {
+        manual.platform = p.platform
+        manual.platformId = p.platformId
+        tagged = true
+        continue
+      }
+      const known =
+        this.data.games.some((g) => samePath(g.folder, p.folder) || (g.platform === p.platform && g.platformId === p.platformId)) ||
+        this.settings.ignored.some((x) => samePath(x, p.folder))
+      if (known) continue
+      const game: Game = {
+        ...this.newGame(p.folder, p.exe ?? '', p.sizeBytes),
+        platform: p.platform,
+        platformId: p.platformId,
+        launchUri: p.launchUri,
+        args: p.args ?? '',
+        customName: p.name
+      }
+      this.data.games.push(game)
+      // Un dossier déjà proposé dans « À valider » est maintenant connu.
+      this.data.candidates = this.data.candidates.filter((c) => !samePath(c.folder, p.folder))
+      added.push({ game, steamAppId: p.steamAppId, name: p.name })
+    }
+    if (!added.length) {
+      if (tagged) this.changed()
+      return 0
+    }
+    this.changed()
+    for (const { game, steamAppId, name } of added) {
+      try {
+        if (steamAppId) {
+          await this.applyMatch(game.id, { source: 'steam', id: steamAppId, title: name, steamAppId })
+          game.customName = undefined
+        } else {
+          const m = await findMatch(this.settings, name)
+          if (m.match && m.confidence >= 70) {
+            await this.applyMatch(game.id, m.match)
+            game.customName = undefined
+          }
+        }
+      } catch (err) {
+        console.warn('Fiche introuvable pour', name, err)
+      }
+      if (game.sizeBytes == null) await this.recomputeSize(game.id)
+      this.changed()
+    }
+    return added.length
+  }
+
+  relocate(id: string, folder: string): void {
+    const g = this.game(id)
+    const exeName = basename(g.exe)
+    const exe = existsSync(join(folder, g.exe)) ? g.exe : exeName
+    this.updateGame(id, { folder, exe })
+  }
+
+  async recomputeSize(id: string): Promise<void> {
+    const g = this.game(id)
+    if (!existsSync(g.folder)) return
+    g.sizeBytes = await dirSize(g.folder)
+    this.changed()
+  }
+
+  /** Présentation mise en forme : déjà gardée, sinon récupérée une fois sur Steam puis enregistrée. */
+  async description(id: string): Promise<string | undefined> {
+    const g = this.game(id)
+    if (!g.fiche) return undefined
+    if (g.fiche.descriptionHtml) return g.fiche.descriptionHtml
+    if (!g.fiche.steamAppId) return undefined
+    const html = await steamAboutHtml(g.fiche.steamAppId)
+    if (html) {
+      g.fiche.descriptionHtml = html
+      this.changed()
+    }
+    return html
+  }
+
+  /** Prise en charge des manettes, lue une fois sur Steam pour les Fiches qui ne la connaissent pas encore. */
+  async controller(id: string): Promise<ControllerSupport | null> {
+    const g = this.game(id)
+    if (!g.fiche) return null
+    // Fiches lues avant l'ajout de la DualSense : relues une fois pour la compléter.
+    if (g.fiche.controller && g.fiche.dualsense !== undefined) return g.fiche.controller
+    if (!g.fiche.steamAppId) return g.fiche.controller ?? null
+    const c = await steamController(g.fiche.steamAppId).catch(() => null)
+    if (c && g.fiche) {
+      g.fiche.controller = c.support
+      g.fiche.dualsense = c.dualsense
+      this.changed()
+    }
+    return c?.support ?? g.fiche.controller ?? null
+  }
+
+  /* ---------- Collections ---------- */
+
+  createCollection(name: string): string {
+    const clean = name.trim()
+    if (!clean) throw new Error('Donne un nom à la collection')
+    const existing = this.data.collections.find((c) => c.name.toLowerCase() === clean.toLowerCase())
+    if (existing) return existing.id
+    const id = randomUUID()
+    this.data.collections.push({ id, name: clean })
+    this.changed()
+    return id
+  }
+
+  renameCollection(id: string, name: string): void {
+    const c = this.data.collections.find((x) => x.id === id)
+    if (!c || !name.trim()) return
+    c.name = name.trim()
+    this.changed()
+  }
+
+  /** Supprime la Collection ; les Jeux qu'elle contenait restent dans la Bibliothèque. */
+  deleteCollection(id: string): void {
+    this.data.collections = this.data.collections.filter((c) => c.id !== id)
+    for (const g of this.data.games) if (g.collectionIds?.includes(id)) g.collectionIds = g.collectionIds.filter((x) => x !== id)
+    this.changed()
+  }
+
+  /* ---------- Durée pour finir (IGDB) ---------- */
+
+  private ttbBusy = false
+
+  /**
+   * Cherche la durée pour finir des jeux qui ne l'ont pas encore (ou dont la recherche date de plus
+   * de 30 jours sans résultat). `force` relance la recherche pour ce jeu.
+   */
+  async fillTimeToBeat(force?: string): Promise<void> {
+    if (this.ttbBusy) return
+    const month = 30 * 86_400_000
+    const todo = this.data.games.filter((g) => g.id === force || !g.ttbCheckedAt || (!g.timeToBeat && Date.now() - g.ttbCheckedAt > month))
+    if (!todo.length) return
+    this.ttbBusy = true
+    try {
+      const found = await igdbTimeToBeat(
+        this.settings,
+        todo.map((g) => ({ key: g.id, title: g.customName || g.fiche?.title || basename(g.folder), steamAppId: g.fiche?.steamAppId, igdbId: g.fiche?.igdbId }))
+      )
+      if (!found.size) return // pas de clé IGDB : on réessaiera plus tard
+      for (const g of todo) {
+        g.timeToBeat = found.get(g.id) ?? undefined
+        g.ttbCheckedAt = Date.now()
+      }
+      this.changed()
+    } finally {
+      this.ttbBusy = false
+    }
+  }
+
+  /* ---------- Modes de jeu et thèmes (filtres de la Bibliothèque) ---------- */
+
+  private categoriesBusy = false
+
+  /** Complète une fois les modes de jeu et thèmes des Fiches qui ne les ont pas encore. */
+  async fillCategories(): Promise<void> {
+    if (this.categoriesBusy) return
+    const todo = this.data.games.filter((g) => g.fiche && !g.fiche.categoriesAt)
+    if (!todo.length) return
+    this.categoriesBusy = true
+    try {
+      const found = await gameCategories(
+        this.settings,
+        todo.map((g) => ({ key: g.id, title: g.fiche?.title || g.customName || basename(g.folder), steamAppId: g.fiche?.steamAppId, igdbId: g.fiche?.igdbId }))
+      )
+      for (const g of todo) {
+        const c = found.get(g.id)
+        if (!c || !g.fiche) continue
+        // Les modes déjà lus à la création de la Fiche sont gardés si la recherche n'en trouve pas.
+        if (c.modes.length || !g.fiche.modes) g.fiche.modes = c.modes.length ? c.modes : g.fiche.modes ?? []
+        g.fiche.themes = c.themes.length ? c.themes : g.fiche.themes ?? []
+        g.fiche.categoriesAt = Date.now()
+      }
+      this.changed()
+    } finally {
+      this.categoriesBusy = false
+    }
+  }
+
+  async timeToBeat(id: string): Promise<TimeToBeat | null> {
+    await this.fillTimeToBeat()
+    return this.game(id).timeToBeat ?? null
+  }
+
+  /* ---------- Sessions de jeu ---------- */
+
+  sessionStarted(gameId: string, startedAt: number): void {
+    this.running = { gameId, startedAt }
+    this.changed(false)
+  }
+
+  sessionEnded(gameId: string, start: number, end: number): void {
+    this.running = null
+    const g = this.data.games.find((x) => x.id === gameId)
+    if (g && end > start) {
+      const sec = Math.round((end - start) / 1000)
+      g.sessions.push({ start, end })
+      g.playtimeSec += sec
+      g.lastPlayedAt = end
+      g.lastSessionSec = sec
+    }
+    this.changed()
+  }
+}

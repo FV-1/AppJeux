@@ -1,0 +1,49 @@
+{
+  "source": "Poly Bridge 2",
+  "partial": true,
+  "notes": "Same decrypted 32 MiB prefix. No disk write, extraction or execution. Partial transfer cannot verify full-file MEGA MAC.",
+  "results": [
+    {
+      "trial": 1,
+      "mode": "before",
+      "bytes": 33554432,
+      "milliseconds": 28794,
+      "sha256": "0d200dd69d5b092d64aa0a605f572b5b4ad0343cf9e3aa93bc0de6289c40f7bb"
+    },
+    {
+      "trial": 1,
+      "mode": "after",
+      "bytes": 33554432,
+      "milliseconds": 3848,
+      "sha256": "0d200dd69d5b092d64aa0a605f572b5b4ad0343cf9e3aa93bc0de6289c40f7bb"
+    },
+    {
+      "trial": 2,
+      "mode": "after",
+      "bytes": 33554432,
+      "milliseconds": 3333,
+      "sha256": "0d200dd69d5b092d64aa0a605f572b5b4ad0343cf9e3aa93bc0de6289c40f7bb"
+    },
+    {
+      "trial": 2,
+      "mode": "before",
+      "bytes": 33554432,
+      "milliseconds": 29814,
+      "sha256": "0d200dd69d5b092d64aa0a605f572b5b4ad0343cf9e3aa93bc0de6289c40f7bb"
+    },
+    {
+      "trial": 3,
+      "mode": "before",
+      "bytes": 33554432,
+      "milliseconds": 30286,
+      "sha256": "0d200dd69d5b092d64aa0a605f572b5b4ad0343cf9e3aa93bc0de6289c40f7bb"
+    },
+    {
+      "trial": 3,
+      "mode": "after",
+      "bytes": 33554432,
+      "milliseconds": 12291,
+      "sha256": "0d200dd69d5b092d64aa0a605f572b5b4ad0343cf9e3aa93bc0de6289c40f7bb"
+    }
+  ]
+}
