@@ -1338,7 +1338,7 @@ button.disk:hover { border-color: var(--line2); background: var(--panel2); }
 /* Largeur rapportée à l'écran : un pourcentage se calculerait sur la grille du fond, élargie par la bobine. */
 .modal.lottery { width: min(940px, calc(100vw - 48px)); max-height: 92vh; gap: 18px; overflow: visible; }
 .lottery-badge { width: 42px; height: 42px; flex: none; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
-.modal.lottery.spinning .lottery-badge svg { animation: lottery-roll .7s linear infinite; }
+.modal.lottery.spinning .lottery-badge svg, .modal.lottery.loading .lottery-badge svg { animation: lottery-roll .7s linear infinite; }
 @keyframes lottery-roll { to { transform: rotate(360deg); } }
 .lottery-window { position: relative; padding: 18px 0; }
 /* Bords fondus : les jaquettes apparaissent et disparaissent sur les côtés. */

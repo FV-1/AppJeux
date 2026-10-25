@@ -13,7 +13,8 @@ export function Cover({
   fallback,
   title,
   missing,
-  className = ''
+  className = '',
+  eager = false
 }: {
   src?: string
   /** Image de secours (ex. visuel horizontal) si la jaquette ne charge pas. */
@@ -21,6 +22,8 @@ export function Cover({
   title: string
   missing?: boolean
   className?: string
+  /** Chargée tout de suite, même hors de la vue (bobine de la loterie, qui défile trop vite pour un chargement différé). */
+  eager?: boolean
 }) {
   const [failures, setFailures] = useState(0)
   useEffect(() => setFailures(0), [src])
@@ -28,7 +31,7 @@ export function Cover({
   return (
     <div className={`cover ${missing ? 'missing' : ''} ${className}`} style={{ ['--h' as string]: hue(title) }}>
       <div className="fb">{title}</div>
-      {current && <img decoding="async" key={current} src={current} alt="" loading="lazy" onError={() => setFailures((f) => f + 1)} />}
+      {current && <img decoding="async" key={current} src={current} alt="" loading={eager ? 'eager' : 'lazy'} onError={() => setFailures((f) => f + 1)} />}
       {missing && <div className="lost">Introuvable</div>}
     </div>
   )

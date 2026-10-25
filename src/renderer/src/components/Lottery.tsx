@@ -32,8 +32,60 @@ const WIN_INDEX = 50
 const SPIN_MS = 5600
 const CONFETTI_COLORS = ['var(--accent)', 'var(--ok)', 'var(--warn)', 'var(--heart)', '#ffffff']
 
+/**
+ * Jaquettes différentes dans une bobine. Peu nombreuses (répétées au fil du défilement), elles sont toutes
+ * chargées avant le départ : dans Découvrir, les jaquettes viennent de Steam et n'auraient pas le temps de
+ * s'afficher pendant le défilement.
+ */
+const REEL_VARIETY = 12
+/** Attente maximale des jaquettes avant de lancer la bobine (réseau lent). */
+const PRELOAD_TIMEOUT = 3000
+
 /** Son des tics et du tirage, retenu le temps de la session. */
 let soundOn = true
+
+/** Images déjà demandées, partagées entre les tirages : une jaquette n'est téléchargée et décodée qu'une fois. */
+const preloaded = new Map<string, Promise<boolean>>()
+
+function preload(url?: string): Promise<boolean> {
+  if (!url) return Promise.resolve(false)
+  let p = preloaded.get(url)
+  if (!p) {
+    const img = new Image()
+    img.src = url
+    p = img.decode().then(
+      () => true,
+      () => false
+    )
+    preloaded.set(url, p)
+  }
+  return p
+}
+
+/** Quelques jeux au hasard pour garnir la bobine (tous si le tirage en compte peu). */
+function pickSample(entries: LotteryEntry[]): LotteryEntry[] {
+  const pool = [...entries]
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[pool[i], pool[j]] = [pool[j], pool[i]]
+  }
+  return pool.slice(0, REEL_VARIETY)
+}
+
+/**
+ * Attend que les jaquettes soient prêtes (au plus PRELOAD_TIMEOUT). Une jaquette introuvable est remplacée par
+ * son visuel de secours, pour ne pas changer d'image en plein défilement.
+ */
+async function ready(entries: LotteryEntry[]): Promise<LotteryEntry[]> {
+  const late = new Promise<'late'>((r) => setTimeout(() => r('late'), PRELOAD_TIMEOUT))
+  return Promise.all(
+    entries.map(async (e) => {
+      const ok = await Promise.race([preload(e.cover), late])
+      if (ok !== false || !e.fallback) return e
+      return { ...e, cover: e.fallback, fallback: undefined }
+    })
+  )
+}
 
 /** Suite aléatoire de jaquettes, sans deux fois la même de suite quand c'est possible, avec le gagnant à WIN_INDEX. */
 function buildReel(entries: LotteryEntry[], winner: LotteryEntry): LotteryEntry[] {
@@ -78,7 +130,7 @@ export function Lottery({ pools, onClose, actions }: { pools: LotteryPool[]; onC
   const usable = pools.filter((p) => p.entries.length > 0)
   const [poolKey, setPoolKey] = useState(usable[0]?.key)
   const pool = usable.find((p) => p.key === poolKey) ?? usable[0]
-  const [phase, setPhase] = useState<'idle' | 'spinning' | 'done'>('idle')
+  const [phase, setPhase] = useState<'idle' | 'loading' | 'spinning' | 'done'>('idle')
   const [reel, setReel] = useState<LotteryEntry[]>([])
   const [winner, setWinner] = useState<LotteryEntry | null>(null)
   const [offset, setOffset] = useState(0)
@@ -89,6 +141,16 @@ export function Lottery({ pools, onClose, actions }: { pools: LotteryPool[]; onC
   const windowRef = useRef<HTMLDivElement>(null)
   const stripRef = useRef<HTMLDivElement>(null)
   const lastWinner = useRef<string | null>(null)
+  /** Jeux de la prochaine bobine, choisis et préchargés à l'avance. */
+  const nextSample = useRef<LotteryEntry[] | null>(null)
+  // Fenêtre toujours ouverte à la fin de la préparation (remis à vrai à chaque montage : React peut monter deux fois).
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
   const theme = state.settings.padSoundTheme
 
   // Position de la bobine qui centre la jaquette n° i dans la fenêtre.
@@ -97,11 +159,17 @@ export function Lottery({ pools, onClose, actions }: { pools: LotteryPool[]; onC
     return w / 2 - ITEM_W / 2 - i * STEP
   }
 
-  // Bobine de départ (au repos) : des jaquettes au hasard, la troisième au centre. Refaite seulement quand le
-  // tirage change de jeux (pas à chaque mise à jour de la page qui l'a ouverte).
+  // Bobine de départ (au repos), la troisième jaquette au centre. Ses jeux servent aussi au premier tirage et sont
+  // préchargés dès l'ouverture. Refaite seulement quand le tirage change de jeux (pas à chaque mise à jour de la
+  // page qui l'a ouverte).
   const poolIds = pool?.entries.map((e) => e.id).join('|')
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const idleReel = useMemo(() => (pool ? buildReel(pool.entries, pool.entries[0]) : []), [poolIds])
+  const firstSample = useMemo(() => (pool ? pickSample(pool.entries) : []), [poolIds])
+  const idleReel = useMemo(() => (firstSample.length ? buildReel(firstSample, firstSample[0]) : []), [firstSample])
+  useEffect(() => {
+    nextSample.current = firstSample
+    for (const e of firstSample) void preload(e.cover)
+  }, [firstSample])
   useLayoutEffect(() => {
     if (phase !== 'idle') return
     setReel(idleReel)
@@ -110,22 +178,31 @@ export function Lottery({ pools, onClose, actions }: { pools: LotteryPool[]; onC
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idleReel, phase])
 
-  const spin = () => {
-    if (!pool || phase === 'spinning') return
+  const spin = async () => {
+    if (!pool || phase === 'spinning' || phase === 'loading') return
     // Pas deux fois de suite le même jeu quand il y a le choix.
     const choices = pool.entries.length > 1 ? pool.entries.filter((e) => e.id !== lastWinner.current) : pool.entries
     const win = choices[Math.floor(Math.random() * choices.length)]
     lastWinner.current = win.id
     setWinner(win)
     setConfetti([])
+    // Bobine garnie des jeux préchargés ; seul le gagnant peut rester à télécharger.
+    const sample = (nextSample.current ?? pickSample(pool.entries)).filter((e) => e.id !== win.id)
+    setPhase('loading')
+    const [readyWin, ...readySample] = await ready([win, ...sample])
+    if (!alive.current) return
+    const next = buildReel(readySample.length ? readySample : [readyWin], readyWin)
+    // La bobine suivante se prépare pendant celle-ci.
+    nextSample.current = pickSample(pool.entries)
+    for (const e of nextSample.current) void preload(e.cover)
     if (reduceMotion) {
-      setReel(buildReel(pool.entries, win))
+      setReel(next)
       setAnimate(false)
       setOffset(centerOf(WIN_INDEX))
       setPhase('done')
       return
     }
-    setReel(buildReel(pool.entries, win))
+    setReel(next)
     setAnimate(false)
     setOffset(centerOf(3))
     setPhase('spinning')
@@ -176,7 +253,7 @@ export function Lottery({ pools, onClose, actions }: { pools: LotteryPool[]; onC
       // Espace / Entrée relancent, sauf sur un bouton (qui a son propre comportement).
       if ((e.key === ' ' || e.key === 'Enter') && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault()
-        spin()
+        void spin()
       }
     }
     window.addEventListener('keydown', key)
@@ -228,7 +305,7 @@ export function Lottery({ pools, onClose, actions }: { pools: LotteryPool[]; onC
                 role="radio"
                 aria-checked={p.key === pool?.key}
                 className={'chip' + (p.key === pool?.key ? ' on' : '')}
-                disabled={phase === 'spinning'}
+                disabled={phase === 'spinning' || phase === 'loading'}
                 onClick={() => {
                   setPoolKey(p.key)
                   setPhase('idle')
@@ -254,7 +331,7 @@ export function Lottery({ pools, onClose, actions }: { pools: LotteryPool[]; onC
                 >
                   {reel.map((e, i) => (
                     <div key={i} className={'lottery-item' + (phase === 'done' && i === WIN_INDEX ? ' won' : '')} aria-hidden={!(phase === 'done' && i === WIN_INDEX)}>
-                      <Cover src={e.cover} fallback={e.fallback} title={e.title} />
+                      <Cover src={e.cover} fallback={e.fallback} title={e.title} eager />
                     </div>
                   ))}
                 </div>
@@ -279,16 +356,16 @@ export function Lottery({ pools, onClose, actions }: { pools: LotteryPool[]; onC
                   {winner.meta && <span className="muted">{winner.meta}</span>}
                   <div className="row wrap" style={{ gap: 8, justifyContent: 'center', marginTop: 6 }}>
                     {actions(winner)}
-                    <button className="btn" onClick={spin}>
+                    <button className="btn" onClick={() => void spin()}>
                       <Icon name="refresh" size={16} /> Relancer
                     </button>
                   </div>
                 </>
               ) : (
                 <>
-                  <span className="muted">{phase === 'spinning' ? 'La bobine tourne…' : 'Laisse le hasard choisir ton prochain jeu.'}</span>
-                  <button className="btn btn-primary lottery-go" disabled={phase === 'spinning'} onClick={spin}>
-                    <Icon name="dice" size={18} /> {phase === 'spinning' ? 'Tirage en cours…' : 'Tirer au sort'}
+                  <span className="muted">{phase === 'spinning' ? 'La bobine tourne…' : phase === 'loading' ? 'Préparation des jaquettes…' : 'Laisse le hasard choisir ton prochain jeu.'}</span>
+                  <button className="btn btn-primary lottery-go" disabled={phase === 'spinning' || phase === 'loading'} onClick={() => void spin()}>
+                    <Icon name="dice" size={18} /> {phase === 'spinning' ? 'Tirage en cours…' : phase === 'loading' ? 'Préparation…' : 'Tirer au sort'}
                   </button>
                   <span className="dim" style={{ fontSize: 12.5 }}>
                     Espace pour lancer · Échap pour fermer
