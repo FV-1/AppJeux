@@ -6,12 +6,12 @@ import { virusTotalKey, virusTotalConfigured, setVirusTotalKey } from './virusTo
 import { DebugService, debugCsv } from './debugService'
 import { captureConsole, captureNodeNetwork, debugLog } from './debugLog'
 import { captureChromiumNetwork } from './debugElectron'
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, net, Notification, protocol, session, shell, Tray } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, net, Notification, powerMonitor, protocol, session, shell, Tray } from 'electron'
 import { basename, join, normalize, sep } from 'node:path'
 import { Overlay } from './overlay'
 import { allowFps, cleanPresentMon, FpsMeter, fpsStatus, installPresentMon, presentMonPath } from './fps'
 import { pathToFileURL } from 'node:url'
-import type { Api, AppState, AskOptions, DownloadTask, Game, GamePatch, MatchResult, PopupEvent, Settings, VisualKind } from '@shared/types'
+import type { Api, AppState, AskOptions, BatchOp, CollectionRules, DownloadTask, Game, GamePatch, MatchResult, PopupEvent, Settings, Trailer, VisualKind } from '@shared/types'
 import { Discover } from './discover'
 import { SteamLibrary } from './steamLibrary'
 import { Updater } from './updater'
@@ -19,10 +19,11 @@ import { audioOutputs, focusProcesses, helperProcesses, muteProcesses, unmutePro
 import { fetchBuffer, vividColor } from './coverTheme'
 import { localPathOf } from './images'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { imagesRoot } from './images'
 import { launchExe, SessionTracker } from './launcher'
 import { Library } from './library'
+import { backupDir, restoredFrom } from './store'
 import { igdbTrailers, searchMatches, steamTrailers, testKeys } from './sources'
 import { ControllerCompat, systemDeps, type CompatLease } from './controllerCompat'
 import { hardware, listProcesses, powershell, setFastProcessList } from './windows'
@@ -77,6 +78,38 @@ let quitting = false
 let padMode = false
 /** Lancé au démarrage de Windows directement en mode manette. */
 const startInPadMode = process.argv.includes('--manette')
+
+/**
+ * Jeux de la liste de souhaits passés en promo (ou mieux soldés qu'à la dernière alerte) : popup et notification
+ * Windows, une seule fois par promo.
+ */
+function checkWishlist(): void {
+  const s = library.settings
+  if (!s.wishlist?.length) return
+  const items = discover.state().items
+  const seen = { ...s.wishlistSeen }
+  let changed = false
+  for (const appId of s.wishlist) {
+    const item = items.find((i) => i.appId === appId)
+    if (!item) continue
+    const discount = item.price?.discount ?? 0
+    const before = seen[appId] ?? 0
+    if (discount > before) popup({ kind: 'wishlist-sale', appId, title: item.name ?? item.title, discount, price: item.price?.final })
+    if (discount !== before) {
+      seen[appId] = discount
+      changed = true
+    }
+  }
+  if (changed) library.updateSettings({ wishlistSeen: seen })
+}
+
+/** Prix de Découvrir relus s'ils datent de plus d'un jour, puis alertes de la liste de souhaits. */
+async function refreshPricesIfOld(): Promise<void> {
+  const at = discover.state().pricesAt ?? 0
+  if (Date.now() - at < 86_400_000) return
+  await discover.refreshPrices().catch(() => undefined)
+  checkWishlist()
+}
 
 const iconPath = () => join(app.getAppPath(), 'resources', 'icon.png')
 
@@ -160,11 +193,24 @@ async function stopGame(): Promise<number> {
   // n'enregistre ce changement qu'après un court délai : le jeu est fermé ensuite.
   if (await unmuteGame()) await new Promise((r) => setTimeout(r, 3000))
   const t = tracker
-  const pids = (await listProcesses()).filter((p) => t.matches(p)).map((p) => p.ProcessId)
+  const running = async () => (await listProcesses()).filter((p) => t.matches(p)).map((p) => p.ProcessId)
+  const pids = await running()
   if (!pids.length) throw new Error('Programme du jeu introuvable')
-  await Promise.all(pids.map((pid) => new Promise((r) => execFile('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }, r))))
+  const kill = (list: number[], force: boolean) =>
+    Promise.all(list.map((pid) => new Promise((r) => execFile('taskkill.exe', ['/PID', String(pid), '/T', ...(force ? ['/F'] : [])], { windowsHide: true }, r))))
+  // D'abord une demande de fermeture normale (le jeu peut finir d'écrire sa sauvegarde), puis de force après 8 s.
+  await kill(pids, false)
+  for (let waited = 0; waited < 8000; waited += 1000) {
+    await new Promise((r) => setTimeout(r, 1000))
+    if (!(await running().catch(() => [])).length) return pids.length
+  }
+  const left = await running().catch(() => pids)
+  if (left.length) await kill(left, true)
   return pids.length
 }
+
+/** Bandes-annonces déjà lues, par Fiche (numéro Steam et titre). */
+const trailerCache = new Map<string, { trailers: Trailer[]; at: number }>()
 
 const colorCache = new Map<string, [number, number, number] | null>()
 async function coverColor(id: string): Promise<[number, number, number] | null> {
@@ -256,7 +302,28 @@ function createTray(): void {
   tray.on('click', showWindow)
 }
 
-const fullState = (): AppState => ({ ...library.snapshot(), update: updater.status, steam: steamLibrary.state })
+/**
+ * Temps de jeu relevé par Steam ajouté aux jeux Steam de la Bibliothèque. S'il dépasse celui d'AppJeux (jeu joué
+ * hors AppJeux), il sert de total et de date de dernière partie ; le temps d'AppJeux reste dans appPlaytimeSec.
+ */
+function withSteamPlaytime(games: Game[]): Game[] {
+  const owned = steamLibrary.state.games
+  if (!owned.length) return games
+  const byId = new Map(owned.map((o) => [String(o.appId), o]))
+  const count = library.settings.countSteamPlaytime !== false
+  return games.map((g) => {
+    const o = g.platform === 'steam' && g.platformId ? byId.get(g.platformId) : undefined
+    if (!o?.playtimeMin) return g
+    const steamSec = o.playtimeMin * 60
+    if (!count || steamSec <= g.playtimeSec) return { ...g, steamPlaytimeSec: steamSec }
+    return { ...g, steamPlaytimeSec: steamSec, appPlaytimeSec: g.playtimeSec, playtimeSec: steamSec, lastPlayedAt: Math.max(g.lastPlayedAt ?? 0, o.lastPlayed ?? 0) || undefined }
+  })
+}
+
+const fullState = (): AppState => {
+  const snap = library.snapshot()
+  return { ...snap, games: withSteamPlaytime(snap.games), update: updater.status, steam: steamLibrary.state }
+}
 
 let broadcastQueued = false
 /**
@@ -281,6 +348,7 @@ function systemNotice(e: PopupEvent): { title: string; body: string } | null {
   if (e.kind === 'download-failed') return { title: 'Téléchargement interrompu', body: `${e.title}${e.text ? ` : ${e.text}` : ''}` }
   if (e.kind === 'import-failed') return { title: 'Extraction impossible', body: e.title }
   if (e.kind === 'update') return { title: 'Mise à jour disponible', body: `AppJeux ${e.version} est prêt à être installé.` }
+  if (e.kind === 'wishlist-sale') return { title: `${e.title} : -${e.discount} %`, body: e.price != null ? `En promo sur Steam à ${(e.price / 100).toFixed(2).replace('.', ',')} €` : 'En promo sur Steam' }
   return null
 }
 
@@ -397,17 +465,24 @@ async function startGame(game: Game, action: Game['actions'][number] | undefined
       // Partie finie son coupé : Windows le retiendrait pour ce jeu, il sera rétabli au prochain lancement.
       if (mutedGame) setSoundToRestore([...soundToRestore(), game.id])
       mutedGame = null
+      // Chronomètre affiché : décalé des pauses (veille, inactivité), il donne le temps réellement joué.
+      const shownStart = library.running?.startedAt ?? startedAt
       // Aucun programme du jeu vu (plantage au démarrage, UAC refusé…) : pas de Session ni de temps de jeu.
-      library.sessionEnded(game.id, startedAt, seen ? endedAt : startedAt)
+      // Partie plus courte que la durée minimale : pas comptée non plus, et pas de bilan.
+      const counted = library.sessionEnded(game.id, startedAt, seen ? endedAt : startedAt)
       overlay.hide()
       void releaseCompat()
       if (library.settings.restoreAfterSession || padMode) showWindow()
-      if (seen) win?.webContents.send('session-ended', { gameId: game.id, sec: Math.round((endedAt - startedAt) / 1000) })
-      else popup({ kind: 'game-not-started', gameId: game.id })
+      if (seen && counted) win?.webContents.send('session-ended', { gameId: game.id, sec: Math.round((endedAt - shownStart) / 1000) })
+      else if (!seen) popup({ kind: 'game-not-started', gameId: game.id })
     },
     graceMs
   )
   tracker.onAlive = (at) => library.sessionAlive(at)
+  // Veille du PC ou inactivité (réglage) : la pause n'est pas comptée.
+  tracker.onPause = (end, resumedAt) => library.sessionPaused(end, resumedAt)
+  tracker.idleLimitSec = Math.max(0, library.settings.idlePauseMin) * 60
+  tracker.idleSeconds = () => powerMonitor.getSystemIdleTime()
   tracker.start()
   restoreSoundLater(game.id)
   if (library.settings.overlayAutoShow) overlay.show()
@@ -478,11 +553,15 @@ function registerIpc(): void {
     gameDescription: (id: string) => library.description(id),
     gameTrailers: async (id: string) => {
       const g = library.game(id)
-      if (g.fiche?.steamAppId) {
-        const t = await steamTrailers(g.fiche.steamAppId)
-        if (t.length) return t
-      }
-      return igdbTrailers(library.settings, g.fiche?.title ?? g.customName ?? '')
+      // Même Fiche revue dans les 6 h : pas de nouvel appel à Steam ou IGDB.
+      const key = `${g.fiche?.steamAppId ?? ''}|${g.fiche?.title ?? g.customName ?? ''}`
+      const hit = trailerCache.get(key)
+      if (hit && Date.now() - hit.at < 6 * 3600_000) return hit.trailers
+      let trailers: Trailer[] = []
+      if (g.fiche?.steamAppId) trailers = await steamTrailers(g.fiche.steamAppId)
+      if (!trailers.length) trailers = await igdbTrailers(library.settings, g.fiche?.title ?? g.customName ?? '')
+      trailerCache.set(key, { trailers, at: Date.now() })
+      return trailers
     },
     setCoverTheme: (color: string | null) => library.setCoverTheme(color),
     xinputRumble: (ms: number, strength: number) => xinputRumble(ms, strength),
@@ -570,13 +649,15 @@ function registerIpc(): void {
     },
     power: async (kind: 'sleep' | 'restart' | 'shutdown') => {
       if (kind === 'sleep') {
+        await library.flush()
         await powershell("Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.Application]::SetSuspendState('Suspend', $false, $false)")
         return
       }
       await library.flush()
       execFile('shutdown.exe', [kind === 'restart' ? '/r' : '/s', '/t', '0'], { windowsHide: true })
     },
-    createCollection: (name: string) => library.createCollection(name),
+    createCollection: (name: string, rules?: CollectionRules) => library.createCollection(name, rules),
+    setCollectionRules: (id: string, rules: CollectionRules) => library.setCollectionRules(id, rules),
     renameCollection: (id: string, name: string) => library.renameCollection(id, name),
     deleteCollection: (id: string) => library.deleteCollection(id),
     checkUpdates: () => updater.check(),
@@ -644,6 +725,75 @@ function registerIpc(): void {
     updateGame: (id: string, patch: GamePatch) => library.updateGame(id, patch),
     rematch: (id: string, match: MatchResult) => library.applyMatch(id, match),
     removeGame: (id: string) => library.removeGame(id),
+    removeGames: (ids: string[]) => {
+      if (!Array.isArray(ids)) throw new Error('Jeux inconnus')
+      library.removeGames(ids)
+    },
+    restoreRemoved: () => library.restoreRemoved(),
+    batchGames: (ids: string[], op: BatchOp) => {
+      if (!Array.isArray(ids)) throw new Error('Jeux inconnus')
+      library.batchGames(ids, op)
+    },
+    reinstallGame: async (id: string) => {
+      const g = library.game(id)
+      const uri =
+        g.platform === 'steam' && g.platformId
+          ? `steam://install/${g.platformId}`
+          : g.platform === 'gog' && g.platformId
+            ? `goggalaxy://openGameView/${g.platformId}`
+            : g.platform === 'epic'
+              ? 'com.epicgames.launcher://store/library'
+              : g.platform === 'ubisoft'
+                ? 'uplay://'
+                : g.platform === 'battlenet'
+                  ? 'battlenet://'
+                  : g.platform === 'riot'
+                    ? 'riotclient://'
+                    : g.platform === 'ea'
+                      ? 'origin2://library/open'
+                      : g.platform === 'xbox'
+                        ? 'msxbox://'
+                        : null
+      if (!uri) throw new Error('Ce jeu ne vient pas d’une Plateforme')
+      await shell.openExternal(uri)
+    },
+    exportLibrary: async () => {
+      const d = new Date()
+      const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      const r = await dialog.showSaveDialog(win!, { title: 'Exporter ma bibliothèque', defaultPath: join(app.getPath('documents'), `AppJeux-bibliotheque-${day}.json`), filters: [{ name: 'Bibliothèque AppJeux', extensions: ['json'] }] })
+      if (r.canceled || !r.filePath) return null
+      await writeFile(r.filePath, library.exportData(), 'utf8')
+      return r.filePath
+    },
+    importLibrary: async () => {
+      const r = await dialog.showOpenDialog(win!, { title: 'Importer une bibliothèque', properties: ['openFile'], filters: [{ name: 'Bibliothèque AppJeux', extensions: ['json'] }] })
+      if (r.canceled || !r.filePaths[0]) return false
+      const text = await readFile(r.filePaths[0], 'utf8')
+      let count = 0
+      try {
+        const parsed = JSON.parse(text) as { games?: unknown[] }
+        if (!Array.isArray(parsed.games)) throw new Error()
+        count = parsed.games.length
+      } catch {
+        throw new Error("Ce fichier n'est pas une bibliothèque AppJeux")
+      }
+      if (library.running) throw new Error('Termine la partie en cours avant d’importer une bibliothèque')
+      const answer = await askUser({
+        tone: 'danger',
+        title: 'Importer une bibliothèque',
+        message: `Remplacer ta bibliothèque actuelle (${library.games.length} jeux) par celle du fichier (${count} jeux) ?`,
+        detail: 'Ta bibliothèque actuelle est d’abord copiée dans le dossier des sauvegardes.',
+        buttons: ['Annuler', 'Remplacer'],
+        defaultId: 0,
+        cancelId: 0
+      })
+      if (answer !== 1) return false
+      await library.flush()
+      await mkdir(backupDir(), { recursive: true })
+      await writeFile(join(backupDir(), `bibliotheque-avant-import-${Date.now()}.json`), library.exportData(), 'utf8')
+      library.importData(text)
+      return true
+    },
     relocateGame: async (id: string) => {
       const path = await pickFolder("Nouvel emplacement du Dossier d'installation")
       if (path) library.relocate(id, path)
@@ -675,7 +825,7 @@ function registerIpc(): void {
       if (!/^https:\/\//.test(url)) throw new Error('Lien refusé')
       return library.setRemoteImage(id, kind, url, !!animated)
     },
-    hardware: () => hardware(),
+    hardware: (freshDisks?: boolean) => hardware(freshDisks === true),
     openExternal: (url: string) => {
       if (!/^https:\/\//.test(url)) throw new Error('Lien refusé')
       return shell.openExternal(url)
@@ -692,7 +842,10 @@ function registerIpc(): void {
       void discover.resolveAll() // ne fait rien si tout est déjà en cache
       return discover.state()
     },
-    discoverRefreshPrices: () => discover.refreshPrices(),
+    discoverRefreshPrices: async () => {
+      await discover.refreshPrices()
+      checkWishlist()
+    },
     discoverDetails: async (appId: number) => {
       const d = await discover.fetchDetails(appId)
       if (!d) throw new Error('Fiche Steam indisponible pour ce jeu')
@@ -839,6 +992,16 @@ app.whenReady().then(() => {
   setTimeout(() => void library.pruneAllImages().catch(() => undefined), 60_000)
   // Une seule fois : réduction des visuels enregistrés avant la réduction automatique (rien ensuite).
   setTimeout(() => void library.shrinkAllImages().catch((err) => console.error('Réduction des images', err)), 90_000)
+  // Prix de Découvrir et alertes de la liste de souhaits : au démarrage puis toutes les 6 h, si plus vieux d'un jour.
+  setTimeout(() => void refreshPricesIfOld(), 120_000)
+  setInterval(() => void refreshPricesIfOld(), 6 * 3600_000)
+  // Veille du PC : la partie en cours s'arrête là (le temps de veille n'est pas compté) et la bibliothèque est enregistrée.
+  powerMonitor.on('suspend', () => {
+    tracker?.suspend()
+    void library.flush().catch(() => undefined)
+  })
+  // Bibliothèque illisible au démarrage : la copie de secours reprise est signalée.
+  if (restoredFrom) popup({ kind: 'library-restored', date: restoredFrom })
 })
 
 app.on('before-quit', () => {

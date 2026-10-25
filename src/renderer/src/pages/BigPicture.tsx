@@ -1,10 +1,10 @@
 // Mode manette : interface plein écran pensée pour le canapé (façon Big Picture).
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CONTROLLER_MODE_LABELS, CONTROLLER_MODES, PLATFORM_NAMES, type ControllerMode, type Game, type Platform, type Trailer } from '@shared/types'
 import { useApp } from '../lib/app'
-import { heroOf, useSettled, visual } from '../lib/visual'
-import { ago, displayName, hue, playtime, size } from '../lib/format'
+import { heroOf, useSettled } from '../lib/visual'
+import { displayName, size } from '../lib/format'
 import {
   glyph,
   haptic,
@@ -16,21 +16,16 @@ import {
   takeGuide,
   useGamepad,
   usePadStyle,
-  type PadAction,
-  type PadStyle
+  type PadAction
 } from '../lib/gamepad'
 import { dualSenseLight, dualSenseLink, dualSenseStop, dualSenseTrigger, testTriggers } from '../lib/dualsense'
 import { deviceText } from '../components/ControllerCompat'
 import { PAD_SCALES } from '@shared/zoom'
 import { sfx, SOUND_THEMES, type Sfx } from '../lib/sfx'
-import { RequirementsTable } from '../components/FicheParts'
-import { Description } from '../components/Description'
 import { HeroVideo } from '../components/Media'
 import { useAppVisible } from '../lib/visibility'
 import { uninstallGame, uninstallHow } from '../lib/uninstall'
-import { Cover } from '../components/common'
 import { Icon } from '../components/Icon'
-import { useDescription } from '../lib/description'
 import {
   BatteryBadge,
   KB_ROWS,
@@ -45,11 +40,20 @@ import {
   VirtualKeyboard,
   type MenuItem
 } from '../components/PadExtras'
+import { PAD_DISCOVER_FILTERS, PadDiscoverGrid, PadDownloads, useDiscoverSources, usePadDiscover, type PadDiscoverFilter } from '../components/PadTabs'
+import { Lottery, type LotteryCommand } from '../components/Lottery'
+import { lotteryPools } from '../lib/lottery'
+import { collectionGames } from '../lib/libraryFacets'
+import { GAP, GRID_W, GRID_ROW, GRID_GAP, norm, letterOf, Card, Spotlight, LibraryGrid, ActionPanel, FicheView, type PanelItem, type Chip } from '../components/PadViews'
+import { useDownloads } from '../lib/downloads'
+import { toggleWish } from '../lib/wishlist'
 
-type Tab = 'home' | 'library' | 'stats' | 'options'
+type Tab = 'home' | 'library' | 'discover' | 'downloads' | 'stats' | 'options'
 const TABS: [Tab, string][] = [
   ['home', 'Accueil'],
   ['library', 'Bibliothèque'],
+  ['discover', 'Découvrir'],
+  ['downloads', 'Téléchargements'],
   ['stats', 'Statistiques'],
   ['options', 'Options']
 ]
@@ -68,10 +72,6 @@ const GLYPH_NAMES: ['auto' | 'xbox' | 'ps', string][] = [
 const SAVER_DELAYS = [0, 2, 5, 10, 20]
 const DEADZONES = [0.15, 0.25, 0.35, 0.5, 0.65, 0.8]
 
-const GAP = 26
-const GRID_W = 172
-const GRID_GAP = 28
-const GRID_ROW = Math.round((GRID_W * 3) / 2) + GRID_GAP + 30
 
 interface Row {
   id: string
@@ -79,23 +79,7 @@ interface Row {
   games: Game[]
 }
 
-interface PanelItem {
-  key: string
-  label: string
-  hint?: string
-  checked?: boolean
-  /** Valeur affichée à droite, réglable avec ← → via adjust. */
-  value?: string
-  adjust?: (step: number) => void
-  /** Action du bouton X sur cette ligne (ex. renommer une collection). */
-  alt?: () => void
-  run: () => void
-}
 
-interface Chip {
-  key: string
-  label: string
-}
 
 interface Keyboard {
   purpose: 'search' | 'newColl' | 'renameColl'
@@ -106,11 +90,6 @@ interface Keyboard {
 }
 
 const byName = (a: Game, b: Game) => displayName(a).localeCompare(displayName(b), 'fr')
-const norm = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-const letterOf = (g: Game) => {
-  const c = norm(displayName(g)).charAt(0).toUpperCase()
-  return /[A-Z]/.test(c) ? c : '#'
-}
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -184,8 +163,8 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
     const list: Row[] = [
       { id: 'recents', title: 'Reprendre', games: played.slice(0, 15) },
       { id: 'favoris', title: 'Favoris', games: state.games.filter((g) => g.favorite).sort(byName) },
-      ...state.collections.map((c) => ({ id: c.id, title: c.name, games: state.games.filter((g) => g.collectionIds?.includes(c.id)).sort(byName) })),
-      { id: 'jamais', title: 'Jamais lancés', games: state.games.filter((g) => !g.playtimeSec).sort((a, b) => b.addedAt - a.addedAt) },
+      ...state.collections.map((c) => ({ id: c.id, title: c.name, games: collectionGames(c, state.games, state.collections).sort(byName) })),
+      { id: 'jamais', title: 'Jamais lancés', games: state.games.filter((g) => !g.playtimeSec && !g.missing).sort((a, b) => b.addedAt - a.addedAt) },
       { id: 'tous', title: 'Tous les jeux', games: [...state.games].sort(byName) }
     ]
     return list.filter((r) => r.games.length)
@@ -209,6 +188,8 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       ...state.collections.map((c) => ({ key: 'c:' + c.id, label: c.name }))
     ]
   }, [state.games, state.collections, query])
+  // Jeux de chaque collection (une collection automatique se calcule d'après ses règles).
+  const inCollection = useMemo(() => new Map(state.collections.map((c) => [c.id, new Set(collectionGames(c, state.games, state.collections).map((g) => g.id))])), [state.collections, state.games])
   const library = useMemo(() => {
     const by: Record<LibSort, (a: Game, b: Game) => number> = {
       az: byName,
@@ -221,15 +202,27 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       if (filter === 'never') return !g.playtimeSec
       if (filter === 'local') return !g.platform
       if (filter.startsWith('p:')) return g.platform === filter.slice(2)
-      if (filter.startsWith('c:')) return !!g.collectionIds?.includes(filter.slice(2))
+      if (filter.startsWith('c:')) return !!inCollection.get(filter.slice(2))?.has(g.id)
       return true
     }
     const q = norm(liveQuery.trim())
     return state.games.filter((g) => keep(g) && (!q || norm(displayName(g)).includes(q))).sort(by[libSort])
-  }, [state.games, libSort, filter, liveQuery])
+  }, [state.games, libSort, filter, liveQuery, inCollection])
+
+  /* ---------- Découvrir et Téléchargements ---------- */
+  const [discFilter, setDiscFilter] = useState<PadDiscoverFilter>('promo')
+  const [discIndex, setDiscIndex] = useState(0)
+  const [dlIndex, setDlIndex] = useState(0)
+  const [dlConfirm, setDlConfirm] = useState(false)
+  const { tasks: dlTasks, refresh: refreshDownloads } = useDownloads()
+  const sourcesOf = useDiscoverSources()
+  /** Loterie ouverte depuis le menu rapide, et dernière commande envoyée par la manette. */
+  const [lottery, setLottery] = useState<{ command: LotteryCommand | null } | null>(null)
+  const sendLottery = (key: LotteryCommand['key']) => setLottery((l) => l && { command: { key, n: (l.command?.n ?? 0) + 1 } })
 
   /* ---------- Navigation ---------- */
   const [tab, setTab] = useState<Tab>('home')
+  const discItems = usePadDiscover(discFilter, s.wishlist ?? [], tab === 'discover')
   const [row, setRow] = useState(0)
   const [rowCols, setRowCols] = useState<Record<string, number>>({})
   const [libIndex, setLibIndex] = useState(0)
@@ -374,7 +367,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
     if (panel?.collections) {
       const ids = game.collectionIds ?? []
       return [
-        ...state.collections.map((c) => ({
+        ...state.collections.filter((c) => !c.rules).map((c) => ({
           key: c.id,
           label: c.name,
           checked: ids.includes(c.id),
@@ -391,7 +384,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       {
         key: 'coll',
         label: 'Collections',
-        hint: state.collections.length ? `${game.collectionIds?.length ?? 0} / ${state.collections.length}` : 'Aucune',
+        hint: state.collections.some((c) => !c.rules) ? `${game.collectionIds?.length ?? 0} / ${state.collections.filter((c) => !c.rules).length}` : 'Aucune',
         run: () => setPanel({ index: 0, collections: true })
       },
       {
@@ -597,7 +590,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
             danger: true,
             run: confirmOr('shutdown', () => void run(window.api.power('shutdown')))
           },
-          { key: 'retour', label: 'Retour', run: () => setMenu({ index: runningGame ? 4 : 3, sub: 'main' }) }
+          { key: 'retour', label: 'Retour', run: () => setMenu({ index: runningGame ? 5 : 4, sub: 'main' }) }
         ]
       : [
           ...(runningGame
@@ -634,6 +627,14 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
             value: outputs.length ? (outputs.find((o) => o.isDefault)?.name ?? '—') : '…',
             adjust: changeOutput,
             run: () => changeOutput(1)
+          },
+          {
+            key: 'lottery',
+            label: 'Tirage au sort',
+            run: () => {
+              setMenu(null)
+              setLottery({ command: null })
+            }
           },
           { key: 'power', label: 'Alimentation', run: () => setMenu({ index: 0, sub: 'power' }) },
           {
@@ -708,6 +709,16 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         }
         return
       }
+      // Loterie : A tire puis lance le jeu tiré, X relance, LB RB changent de tirage, B ferme.
+      if (lottery) {
+        const keys: Partial<Record<PadAction, LotteryCommand['key']>> = { a: 'primary', x: 'spin', lb: 'prevPool', rb: 'nextPool', b: 'close', left: 'prevPool', right: 'nextPool' }
+        const k = keys[a]
+        if (k) {
+          play(k === 'close' ? 'back' : k === 'spin' || k === 'primary' ? 'select' : 'move')
+          sendLottery(k)
+        }
+        return
+      }
       // Menu rapide
       if (menu) {
         const items = menuItems
@@ -722,7 +733,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
           items[menu.index]?.run()
         } else if (a === 'b') {
           play('back')
-          if (menu.sub === 'power') setMenu({ index: runningGame ? 4 : 3, sub: 'main' })
+          if (menu.sub === 'power') setMenu({ index: runningGame ? 5 : 4, sub: 'main' })
           else setMenu(null)
         } else if (a === 'start') {
           play('back')
@@ -798,6 +809,66 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         } else if (a === 'a') {
           play('select')
           options[optIndex].run()
+        } else if (a === 'b') {
+          play('back')
+          setTab('home')
+        }
+        return
+      }
+      if (tab === 'discover') {
+        const n = discItems.length
+        const i = Math.min(discIndex, Math.max(0, n - 1))
+        const item = discItems[i]
+        const delta: Partial<Record<PadAction, number>> = { left: -1, right: 1, up: -cols, down: cols, lt: -cols * 3, rt: cols * 3 }
+        if (delta[a] != null && n) {
+          play('move')
+          setDiscIndex(Math.max(0, Math.min(n - 1, i + delta[a]!)))
+        } else if (a === 'select' || a === 'x') {
+          play('tab')
+          setDiscFilter((f) => cycle(PAD_DISCOVER_FILTERS.map(([k]) => k), f, 1))
+          setDiscIndex(0)
+        } else if (a === 'y' && item?.appId) {
+          play('select')
+          const on = (s.wishlist ?? []).includes(item.appId)
+          void run(toggleWish(item.appId, s.wishlist ?? [], s.wishlistSeen ?? {}, item.price?.discount ?? 0), on ? 'Retiré de ta liste de souhaits' : 'Ajouté à ta liste de souhaits')
+        } else if (a === 'a' && item?.appId) {
+          play('select')
+          const sources = sourcesOf(item)
+          const single = sources.length === 1 && sources[0].direct ? sources[0] : undefined
+          if (single) void run(window.api.downloadStart(single.id), `Téléchargement de ${item.name ?? item.title} lancé`).then(() => refreshDownloads())
+          else if (sources.length) toast('Plusieurs fichiers à choisir : lance ce téléchargement depuis le mode bureau', true)
+          else if (item.free) void run(window.api.openSteam(item.appId, 'install'), 'Steam s’ouvre pour installer le jeu')
+          else void run(window.api.openSteam(item.appId, 'store'))
+        } else if (a === 'b') {
+          play('back')
+          setTab('home')
+        }
+        return
+      }
+      if (tab === 'downloads') {
+        const n = dlTasks.length
+        const i = Math.min(dlIndex, Math.max(0, n - 1))
+        const t = dlTasks[i]
+        if ((a === 'up' || a === 'down') && n) {
+          play('move')
+          setDlConfirm(false)
+          setDlIndex(Math.max(0, Math.min(n - 1, i + (a === 'down' ? 1 : -1))))
+        } else if (a === 'a' && t && (t.status === 'downloading' || t.status === 'paused')) {
+          play('select')
+          void run(window.api.downloadAction(t.id, t.status === 'downloading' ? 'pause' : 'resume')).then(() => refreshDownloads())
+        } else if (a === 'a' && t?.importStatus === 'added' && t.gameId) {
+          const g = state.games.find((x) => x.id === t.gameId)
+          if (g) launch(g)
+        } else if (a === 'x' && t && (t.status === 'downloading' || t.status === 'paused')) {
+          // Second appui pour confirmer l'arrêt.
+          if (!dlConfirm) {
+            play('select')
+            setDlConfirm(true)
+          } else {
+            play('back')
+            setDlConfirm(false)
+            void run(window.api.downloadAction(t.id, 'cancel'), 'Téléchargement arrêté').then(() => refreshDownloads())
+          }
         } else if (a === 'b') {
           play('back')
           setTab('home')
@@ -919,7 +990,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [saver, kb, kbSubmit, menu, menuItems, panel, panelItems, fiche, tab, options, optIndex, libBar, chips, filter, query, game, launch, toggleFav, current, homeCol, rows.length, library, libIndex, libSort, cols, tops.length, toast, play, style, state.games, runningGame]
+    [saver, kb, kbSubmit, menu, menuItems, panel, panelItems, fiche, tab, options, optIndex, libBar, chips, filter, query, game, launch, toggleFav, current, homeCol, rows.length, library, libIndex, libSort, cols, tops.length, toast, play, style, state.games, runningGame, lottery, discItems, discIndex, dlTasks, dlIndex, dlConfirm, s.wishlist, s.wishlistSeen, sourcesOf]
   )
 
   const connected = useGamepad(act, !test)
@@ -1045,12 +1116,34 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   const clock = new Date(now).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 
   const settledId = useSettled(game?.id, 900)
-  const bg = game && tab !== 'stats' ? heroOf(game, settledId === game.id) : undefined
+  const bg = game && tab !== 'stats' && tab !== 'discover' && tab !== 'downloads' ? heroOf(game, settledId === game.id) : undefined
 
   /* ---------- Légende contextuelle ---------- */
   type L = [string, string, string]
   const legend: L[] = kb
     ? []
+    : lottery
+      ? [
+          ['a', 'A', 'Tirer / Jouer'],
+          ['x', 'X', 'Relancer'],
+          ['lr', 'LB RB', 'Tirage'],
+          ['b', 'B', 'Fermer']
+        ]
+    : !menu && !panel && !fiche && tab === 'discover'
+      ? [
+          ['a', 'A', 'Télécharger / Steam'],
+          ['y', 'Y', 'Liste de souhaits'],
+          ['x', 'X', 'Filtre'],
+          ['lr', 'LB RB', 'Onglets'],
+          ['b', 'B', 'Retour']
+        ]
+    : !menu && !panel && !fiche && tab === 'downloads'
+      ? [
+          ['a', 'A', 'Pause / Reprendre'],
+          ['x', 'X', 'Arrêter'],
+          ['lr', 'LB RB', 'Onglets'],
+          ['b', 'B', 'Retour']
+        ]
     : menu || panel
       ? [
           ['a', 'A', 'Valider'],
@@ -1102,8 +1195,8 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   return createPortal(
     <div className={'bp' + (style === 'ps' ? ' ps' : '')} role="application" aria-label="Mode manette">
       {bg && <img decoding="async" key={bg} className="bp-bg" src={bg} alt="" />}
-      {game && trailer && tab !== 'stats' && !game.fiche?.animated?.hero && <HeroVideo key={trailer.hls} trailer={trailer} controls={false} />}
-      <div className={'bp-shade' + (tab === 'library' || tab === 'stats' ? ' strong' : '')} />
+      {game && trailer && bg && !game.fiche?.animated?.hero && <HeroVideo key={trailer.hls} trailer={trailer} controls={false} />}
+      <div className={'bp-shade' + (tab !== 'home' ? ' strong' : '')} />
 
       <header className="bp-top">
         <span className="bp-brand">
@@ -1128,7 +1221,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         <span className="bp-clock">{clock}</span>
       </header>
 
-      {runningGame && (
+      {runningGame && !panel && (
         <div className="bp-running">
           <span className="dot" /> {displayName(runningGame)} <b>{hms}</b>
         </div>
@@ -1178,6 +1271,21 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
           query={liveQuery}
         />
       )}
+
+      {!fiche && tab === 'discover' && (
+        <PadDiscoverGrid
+          items={discItems}
+          index={Math.min(discIndex, Math.max(0, discItems.length - 1))}
+          cols={cols}
+          cardW={GRID_W}
+          rowH={GRID_ROW}
+          filter={discFilter}
+          wishlist={s.wishlist ?? []}
+          downloadable={(i) => sourcesOf(i).length > 0}
+        />
+      )}
+
+      {!fiche && tab === 'downloads' && <PadDownloads tasks={dlTasks} index={Math.min(dlIndex, Math.max(0, dlTasks.length - 1))} confirm={dlConfirm} />}
 
       {!fiche && tab === 'stats' && <StatsView games={state.games} index={Math.min(statIndex, tops.length - 1)} />}
 
@@ -1233,6 +1341,20 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
 
       {test && <PadTest style={style} deadzone={s.padDeadzone} onExit={() => setTest(false)} />}
 
+      {lottery && (
+        <Lottery
+          pools={lotteryPools(state.games.filter((g) => !g.missing), state.games, 'Toute la bibliothèque')}
+          command={lottery.command}
+          onClose={() => setLottery(null)}
+          onPrimary={(w) => {
+            const g = state.games.find((x) => x.id === w.id)
+            setLottery(null)
+            if (g) launch(g)
+          }}
+          actions={() => <span className="muted">{glyph('A', style)} pour jouer</span>}
+        />
+      )}
+
 
       <footer className="bp-legend">
         {legend.map(([cls, key, label]) => (
@@ -1245,306 +1367,5 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       {saver && <Screensaver games={state.games} />}
     </div>,
     document.body
-  )
-}
-
-function Card({ game: g, focus, width }: { game: Game; focus: boolean; width: number }) {
-  // La jaquette animée ne démarre que si la sélection reste dessus un instant.
-  const animate = useSettled(focus, 700) === true && focus
-  return (
-    <div className={'bp-card' + (focus ? ' focus' : '')} style={{ width }}>
-      <Cover src={visual(g, 'cover', animate)} title={displayName(g)} missing={g.missing} />
-      {g.favorite && <span className="bp-fav">♥</span>}
-      {focus && <span className="bp-card-name">{displayName(g)}</span>}
-    </div>
-  )
-}
-
-/** Le jeu sélectionné, en grand. */
-function Spotlight({ game: g, style, running }: { game: Game; style: PadStyle; running: boolean }) {
-  const [logoFailed, setLogoFailed] = useState(false)
-  useEffect(() => setLogoFailed(false), [g.id])
-  return (
-    <section className="bp-spot fade-in" key={g.id} style={{ ['--h' as string]: hue(displayName(g)) }}>
-      {g.fiche?.logo && !logoFailed ? (
-        <img decoding="async" className="bp-logo" src={g.fiche.logo} alt={displayName(g)} onError={() => setLogoFailed(true)} />
-      ) : (
-        <h1 className="bp-title">{displayName(g)}</h1>
-      )}
-      <div className="bp-meta">
-        {g.platform && <span className="bp-chip">{PLATFORM_NAMES[g.platform]}</span>}
-        <span>
-          {g.playtimeSec ? (
-            <>
-              <b>{playtime(g.playtimeSec)}</b> de jeu
-            </>
-          ) : (
-            <b>Jamais joué</b>
-          )}
-        </span>
-        {g.lastPlayedAt && <span>Dernière session {ago(g.lastPlayedAt).toLowerCase()}</span>}
-        {g.fiche?.controller === 'none' && <span className="pill warn" title="Ce jeu ne se joue pas à la manette">Clavier et souris</span>}
-        {g.fiche?.controller === 'partial' && <span className="pill" title="Manette prise en charge partiellement">Manette partielle</span>}
-        {g.missing && <span className="pill bad">Introuvable</span>}
-      </div>
-      {g.fiche?.summary && <p className="bp-summary">{g.fiche.summary}</p>}
-      <div className="bp-cta">
-        <span className="bp-cta-play">
-          <PadBtn k="a" label="A" style={style} /> {g.missing ? 'Introuvable' : running ? 'Reprendre' : 'Jouer'}
-        </span>
-        <span className="bp-cta-more">
-          <PadBtn k="y" label="Y" style={style} /> Actions
-        </span>
-      </div>
-    </section>
-  )
-}
-
-function LibraryGrid({
-  games,
-  index,
-  gridFocus,
-  cols,
-  sort,
-  chips,
-  bar,
-  filter,
-  query
-}: {
-  games: Game[]
-  index: number
-  gridFocus: boolean
-  cols: number
-  sort: string
-  chips: Chip[]
-  bar: number | null
-  filter: string
-  query: string
-}) {
-  const g = games[index]
-  const rowOf = Math.floor(index / cols)
-  const barRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (bar != null) barRef.current?.children[bar]?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' })
-  }, [bar])
-  return (
-    <section className="bp-lib fade-in">
-      <div className="bp-lib-head">
-        <h1>Bibliothèque</h1>
-        <span className="muted">
-          {games.length} jeu{games.length > 1 ? 'x' : ''} · tri : {sort}
-        </span>
-        {g && (
-          <span className="bp-lib-current">
-            <b>{displayName(g)}</b> · {playtime(g.playtimeSec)}
-            {g.platform ? ` · ${PLATFORM_NAMES[g.platform]}` : ''}
-            <span className="bp-letter">{letterOf(g)}</span>
-          </span>
-        )}
-      </div>
-      <div className={'bp-lib-bar' + (bar != null ? ' active' : '')} ref={barRef}>
-        {chips.map((c, i) => (
-          <span
-            key={c.key}
-            className={
-              'bp-lib-chip' +
-              (c.key === 'search' ? ' search' : '') +
-              ((c.key === 'search' ? !!query : c.key === filter) ? ' on' : '') +
-              (i === bar ? ' focus' : '')
-            }
-          >
-            {c.key === 'search' && <Icon name="search" size={16} />}
-            {c.key === 'search' && query ? `« ${query} »` : c.label}
-          </span>
-        ))}
-      </div>
-      <div className="bp-lib-viewport">
-        {games.length ? (
-          <div
-            className="bp-lib-grid"
-            style={{ gridTemplateColumns: `repeat(${cols}, ${GRID_W}px)`, transform: `translateY(${-Math.max(0, rowOf - 1) * GRID_ROW}px)` }}
-          >
-            {games.map((x, i) => (
-              <Card key={x.id} game={x} focus={gridFocus && i === index} width={GRID_W} />
-            ))}
-          </div>
-        ) : (
-          <p className="bp-help">Aucun jeu ne correspond à ce filtre.</p>
-        )}
-      </div>
-    </section>
-  )
-}
-
-function ActionPanel({ game: g, items, index, sub }: { game: Game; items: PanelItem[]; index: number; sub: boolean }) {
-  return (
-    <aside className="bp-details fade-in">
-      <div className="row" style={{ gap: 16, alignItems: 'flex-start' }}>
-        <Cover src={g.fiche?.cover} title={displayName(g)} missing={g.missing} />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
-          <h2>{displayName(g)}</h2>
-          <span className="muted">{g.platform ? PLATFORM_NAMES[g.platform] : 'Hors plateforme'}</span>
-        </div>
-      </div>
-      <dl>
-        <dt>Temps de jeu</dt>
-        <dd>{playtime(g.playtimeSec)}</dd>
-        <dt>Dernière session</dt>
-        <dd>{g.lastPlayedAt ? `${ago(g.lastPlayedAt)} · ${playtime(g.lastSessionSec ?? 0)}` : '—'}</dd>
-        <dt>Poids</dt>
-        <dd>{size(g.sizeBytes)}</dd>
-        {!!g.fiche?.genres.length && (
-          <>
-            <dt>Genres</dt>
-            <dd>{g.fiche.genres.slice(0, 3).join(', ')}</dd>
-          </>
-        )}
-      </dl>
-      {sub && <span className="label-up">Collections</span>}
-      <div className="bp-actions" role="menu">
-        {items.map((it, i) => (
-          <div key={it.key} className={'bp-action' + (i === index ? ' focus' : '')} role="menuitem">
-            {it.checked != null && <span className={'bp-check' + (it.checked ? ' on' : '')}>{it.checked ? '✓' : ''}</span>}
-            <span className="grow">{it.label}</span>
-            {it.value != null && (
-              <span className="bp-stepper">
-                <Icon name="back" size={16} />
-                <b>{it.value}</b>
-                <Icon name="forward" size={16} />
-              </span>
-            )}
-            {it.hint && <span className="bp-hint">{it.hint}</span>}
-          </div>
-        ))}
-      </div>
-    </aside>
-  )
-}
-
-const FICHE_TABS = ['Présentation', 'Médias', 'Config requise']
-
-/** Fiche complète d'un jeu, lisible et navigable à la manette. */
-function FicheView({
-  game: g,
-  tab,
-  shot,
-  bodyRef,
-  style
-}: {
-  game: Game
-  tab: number
-  shot: number
-  bodyRef: RefObject<HTMLDivElement | null>
-  style: PadStyle
-}) {
-  const desc = useDescription(g)
-  const [logoFailed, setLogoFailed] = useState(false)
-  const f = g.fiche
-  const shots = f?.screenshots ?? []
-  return (
-    <section className="bp-fiche fade-in">
-      <div className="bp-fiche-head">
-        {f?.logo && !logoFailed ? (
-          <img decoding="async" className="bp-fiche-logo" src={f.logo} alt={displayName(g)} onError={() => setLogoFailed(true)} />
-        ) : (
-          <h1 className="bp-title" style={{ fontSize: 44 }}>
-            {displayName(g)}
-          </h1>
-        )}
-        <div className="bp-meta">
-          {g.platform && <span className="bp-chip">{PLATFORM_NAMES[g.platform]}</span>}
-          <span>
-            {g.playtimeSec ? (
-              <>
-                <b>{playtime(g.playtimeSec)}</b> de jeu
-              </>
-            ) : (
-              <b>Jamais joué</b>
-            )}
-          </span>
-          <span>{size(g.sizeBytes)}</span>
-          {g.favorite && <span style={{ color: 'var(--heart)' }}>♥ Favori</span>}
-        </div>
-        <nav className="bp-fiche-tabs">
-          <i className="pad-btn lr">{glyph('LB', style)}</i>
-          {FICHE_TABS.map((t, i) => (
-            <span key={t} className={'bp-tab' + (i === tab ? ' on' : '')}>
-              {t}
-            </span>
-          ))}
-          <i className="pad-btn lr">{glyph('RB', style)}</i>
-        </nav>
-      </div>
-      <div className={'bp-fiche-body' + (tab === 1 && shots.length ? ' media' : '')} ref={bodyRef}>
-        {tab === 0 && (
-          <div className="bp-fiche-pres">
-            <Description full summary={f?.summary} html={desc.html} text={desc.text} empty="Aucune présentation pour ce jeu." />
-            <aside className="bp-fiche-aside">
-              {!!f?.developers.length && (
-                <div>
-                  <span className="label-up">Développeur</span>
-                  <b>{f.developers.join(', ')}</b>
-                </div>
-              )}
-              {!!f?.publishers.length && (
-                <div>
-                  <span className="label-up">Éditeur</span>
-                  <b>{f.publishers.join(', ')}</b>
-                </div>
-              )}
-              {f?.releaseDate && (
-                <div>
-                  <span className="label-up">Sortie</span>
-                  <b>{f.releaseDate}</b>
-                </div>
-              )}
-              {!!f?.genres.length && (
-                <div>
-                  <span className="label-up">Genres</span>
-                  <b>{f.genres.join(', ')}</b>
-                </div>
-              )}
-              <div>
-                <span className="label-up">Dernière session</span>
-                <b>{g.lastPlayedAt ? `${ago(g.lastPlayedAt)} · ${playtime(g.lastSessionSec ?? 0)}` : '—'}</b>
-              </div>
-            </aside>
-          </div>
-        )}
-        {tab === 1 &&
-          (shots.length ? (
-            <div className="bp-shots">
-              <img decoding="async" key={shots[shot]} className="bp-shot fade-in" src={shots[shot]} alt="" />
-              <ShotStrip shots={shots} index={shot} />
-            </div>
-          ) : (
-            <p className="bp-help">Aucune capture d'écran pour ce jeu.</p>
-          ))}
-        {tab === 2 &&
-          (f?.requirements ? (
-            <RequirementsTable req={f.requirements} drive={g.folder} installed openDetails />
-          ) : (
-            <p className="bp-help">Config requise non disponible pour ce jeu.</p>
-          ))}
-      </div>
-    </section>
-  )
-}
-
-/** Vignettes des captures sur une seule ligne, qui défile pour garder la capture choisie en vue. */
-function ShotStrip({ shots, index }: { shots: string[]; index: number }) {
-  const strip = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    strip.current?.children[index]?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
-  }, [index])
-  return (
-    <div className="bp-shot-strip" ref={strip}>
-      {shots.map((x, i) => (
-        <img decoding="async" loading="lazy" key={x} src={x} alt="" className={i === index ? 'on' : ''} />
-      ))}
-      <span className="bp-shot-count">
-        {index + 1} / {shots.length}
-      </span>
-    </div>
   )
 }

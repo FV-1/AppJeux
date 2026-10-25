@@ -1,7 +1,7 @@
 // Onglet Découvrir : une liste de titres rapprochée des pages Steam officielles (prix, promos, gratuits).
 import { app } from 'electron'
 import { existsSync, readFileSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
+import { rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { DiscoverDetails, DiscoverItem, DiscoverState, Settings } from '@shared/types'
 import titles from './decouvrir-titres.json'
@@ -97,7 +97,10 @@ export class Discover {
   }
 
   private async save(): Promise<void> {
-    await writeFile(cacheFile(), JSON.stringify({ items: this.items, pricesAt: this.pricesAt, matching: MATCHING }), 'utf8')
+    // Fichier temporaire puis renommage : une coupure pendant l'écriture ne laisse pas un cache tronqué.
+    const tmp = cacheFile() + '.tmp'
+    await writeFile(tmp, JSON.stringify({ items: this.items, pricesAt: this.pricesAt, matching: MATCHING }), 'utf8')
+    await rename(tmp, cacheFile())
   }
 
   /** Rapproche progressivement chaque titre de sa page Steam (une seule fois, résultat mis en cache). */

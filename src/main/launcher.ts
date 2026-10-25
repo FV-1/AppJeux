@@ -48,6 +48,19 @@ export class SessionTracker {
   private lastSeenAt = 0
   /** Appelé à chaque tour où un programme du jeu tourne (enregistrement régulier de la partie). */
   onAlive?: (at: number) => void
+  /**
+   * Partie coupée en deux (veille du PC, inactivité) : le temps entre `end` et `resumedAt` n'est pas compté.
+   * La partie continue à partir de `resumedAt`.
+   */
+  onPause?: (end: number, resumedAt: number) => void
+  /** Secondes depuis la dernière action au clavier ou à la souris (pause pour inactivité, voir idleLimitSec). */
+  idleSeconds?: () => number
+  /** Au-delà, le temps n'est plus compté (0 = jamais). */
+  idleLimitSec = 0
+  /** Mise en veille du PC signalée : heure de la mise en veille. */
+  private suspendedAt = 0
+  /** Inactivité en cours : heure de la dernière action. */
+  private idleSince = 0
 
   constructor(
     private game: Game,
@@ -60,6 +73,11 @@ export class SessionTracker {
 
   start(): void {
     this.timer = setInterval(() => void this.tick(), this.intervalMs)
+  }
+
+  /** Le PC se met en veille : la partie s'arrête là, et reprend au premier tour après le réveil si le jeu tourne encore. */
+  suspend(at = Date.now()): void {
+    if (this.seen && !this.suspendedAt) this.suspendedAt = at
   }
 
   stop(): void {
@@ -91,9 +109,30 @@ export class SessionTracker {
     }
     if (!this.timer) return // arrêté pendant la lecture
     if (running) {
+      const now = Date.now()
+      // Trou entre deux tours (veille signalée, ou réveil d'une veille non signalée) : le trou n'est pas compté.
+      const gapEnd = this.suspendedAt || (this.seen && now - this.lastSeenAt > Math.max(120_000, this.intervalMs * 6) ? this.lastSeenAt + this.intervalMs / 2 : 0)
+      this.suspendedAt = 0
+      if (gapEnd) {
+        this.idleSince = 0
+        this.onPause?.(gapEnd, now)
+      } else if (this.seen && this.idleLimitSec > 0 && this.idleSeconds) {
+        const idle = this.idleSeconds()
+        if (idle >= this.idleLimitSec) {
+          // Inactif : le temps cesse d'être compté depuis la dernière action.
+          if (!this.idleSince) this.idleSince = now - idle * 1000
+          this.misses = 0
+          return
+        }
+        if (this.idleSince) {
+          const since = this.idleSince
+          this.idleSince = 0
+          this.onPause?.(since, now - idle * 1000)
+        }
+      }
       this.seen = true
       this.misses = 0
-      this.lastSeenAt = Date.now()
+      this.lastSeenAt = now
       this.onAlive?.(this.lastSeenAt)
       return
     }
@@ -101,7 +140,9 @@ export class SessionTracker {
     if (++this.misses >= 2) {
       this.stop()
       // Le jeu s'est fermé entre le dernier tour où il tournait et le premier où il manquait : on compte le milieu.
-      this.onEnd(this.seen ? this.lastSeenAt + this.intervalMs / 2 : Date.now(), this.seen)
+      // Jeu fermé pendant une inactivité : la partie s'arrête à la dernière action.
+      const end = this.idleSince ? Math.min(this.idleSince, this.lastSeenAt + this.intervalMs / 2) : this.lastSeenAt + this.intervalMs / 2
+      this.onEnd(this.seen ? end : Date.now(), this.seen)
     }
   }
 }

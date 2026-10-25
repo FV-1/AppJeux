@@ -1,4 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import { Lottery } from '../components/Lottery'
+import { lotteryPools } from '../lib/lottery'
 import type { Game } from '@shared/types'
 import { useApp } from '../lib/app'
 import { remainingText, toFinish } from '../lib/finish'
@@ -140,9 +142,17 @@ export function Home() {
           <span>Poids total</span>
           <b>{size(totalBytes)}</b>
         </button>
-        <button className="kpi" onClick={() => go({ page: 'validate' })}>
-          <span>À valider</span>
-          <b>{state.candidates.length}</b>
+        {state.candidates.length > 0 && (
+          <button className="kpi" onClick={() => go({ page: 'validate' })}>
+            <span>À valider</span>
+            <b>{state.candidates.length}</b>
+          </button>
+        )}
+        <button className="kpi" onClick={() => go({ page: 'stats' })}>
+          <span>Statistiques</span>
+          <b style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Icon name="chart" size={22} /> Voir
+          </b>
         </button>
       </section>
     </div>
@@ -165,8 +175,9 @@ function Strip({ title, hint, children }: { title: string; hint?: string; childr
 
 /** Le même jeu toute la journée, choisi parmi les jeux à finir et jamais lancés. */
 function DailyPick({ games, finish, never }: { games: Game[]; finish: Game[]; never: Game[] }) {
-  const { go } = useApp()
+  const { state, go } = useApp()
   const [offset, setOffset] = useState(0)
+  const [lottery, setLottery] = useState(false)
   const pool = useMemo(() => {
     const ids = new Set<string>()
     return [...finish, ...never].filter((g) => !ids.has(g.id) && ids.add(g.id))
@@ -195,8 +206,35 @@ function DailyPick({ games, finish, never }: { games: Game[]; finish: Game[]; ne
           <button className="btn btn-ghost" style={{ height: 54, borderRadius: 13, padding: '0 20px' }} onClick={() => setOffset((o) => o + 1)}>
             <Icon name="refresh" size={16} /> Autre idée
           </button>
+          <button className="btn btn-ghost" style={{ height: 54, borderRadius: 13, padding: '0 20px' }} onClick={() => setLottery(true)} title="Tirer un jeu au sort">
+            <Icon name="dice" size={16} /> Tirage au sort
+          </button>
         </div>
       </div>
+      {lottery && (
+        <Lottery
+          pools={lotteryPools(pool, games, 'À finir et jamais lancés')}
+          onClose={() => setLottery(false)}
+          actions={(w) => (
+            <>
+              {state.games.some((x) => x.id === w.id) && (
+                <span onClickCapture={() => setLottery(false)}>
+                  <PlayButton game={state.games.find((x) => x.id === w.id)!} />
+                </span>
+              )}
+              <button
+                className="btn"
+                onClick={() => {
+                  setLottery(false)
+                  go({ page: 'game', id: w.id })
+                }}
+              >
+                Voir la fiche
+              </button>
+            </>
+          )}
+        />
+      )}
     </section>
   )
 }

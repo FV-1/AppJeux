@@ -7,8 +7,9 @@ import { Cover, CoverBadges } from './common'
 import { useGameMenu } from './GameMenu'
 import { Icon } from './Icon'
 import { heroOf, visual } from '../lib/visual'
+import { RatingText } from './GameStatus'
 
-export type Sort = 'recent' | 'az' | 'time' | 'size' | 'added' | 'platform'
+export type Sort = 'recent' | 'az' | 'time' | 'size' | 'added' | 'platform' | 'rating' | 'release'
 
 /** Lettre de rangement d'un jeu pour la barre A–Z (« # » pour les chiffres et symboles). */
 export function letterOf(g: Game): string {
@@ -41,6 +42,7 @@ const COLUMNS: { key: Sort | null; label: string; className?: string }[] = [
   { key: 'platform', label: 'Plateforme' },
   { key: 'time', label: 'Temps de jeu', className: 'num' },
   { key: 'recent', label: 'Dernière session' },
+  { key: 'rating', label: 'Note' },
   { key: 'size', label: 'Poids', className: 'num' }
 ]
 
@@ -48,12 +50,14 @@ export function ListView({
   games,
   sort,
   dir,
-  onSort
+  onSort,
+  picked
 }: {
   games: Game[]
   sort: Sort
   dir: 1 | -1
   onSort: (key: Sort) => void
+  picked?: Set<string>
 }) {
   const firsts = firstOfLetter(games)
   // Ordre naturel : croissant pour le nom et la plateforme, décroissant pour les autres colonnes.
@@ -81,19 +85,21 @@ export function ListView({
         )}
       </div>
       {games.map((g) => (
-        <ListRow key={g.id} game={g} letter={firsts.has(g.id) ? letterOf(g) : undefined} />
+        <ListRow key={g.id} game={g} letter={firsts.has(g.id) ? letterOf(g) : undefined} selected={picked?.has(g.id)} />
       ))}
     </div>
   )
 }
 
-const ListRow = memo(function ListRow({ game: g, letter }: { game: Game; letter?: string }) {
+const ListRow = memo(function ListRow({ game: g, letter, selected }: { game: Game; letter?: string; selected?: boolean }) {
   const { go } = useActions()
   const { onContextMenu, menu } = useGameMenu(g)
   return (
     <div
-      className={'lib-row' + (g.missing ? ' missing' : '')}
+      className={'lib-row' + (g.missing ? ' missing' : '') + (selected ? ' picked' : '')}
       role="row"
+      aria-selected={selected}
+      data-id={g.id}
       tabIndex={0}
       data-letter={letter}
       onClick={() => go({ page: 'game', id: g.id })}
@@ -117,6 +123,9 @@ const ListRow = memo(function ListRow({ game: g, letter }: { game: Game; letter?
       <span role="cell" className="muted">
         {g.lastPlayedAt ? ago(g.lastPlayedAt) : '—'}
       </span>
+      <span role="cell">
+        <RatingText rating={g.rating} />
+      </span>
       <span role="cell" className="num muted">
         {size(g.sizeBytes)}
       </span>
@@ -127,25 +136,25 @@ const ListRow = memo(function ListRow({ game: g, letter }: { game: Game; letter?
 
 /* ---------------- Bannières ---------------- */
 
-export function BannerView({ games }: { games: Game[] }) {
+export function BannerView({ games, picked }: { games: Game[]; picked?: Set<string> }) {
   const { state } = useApp()
   const firsts = firstOfLetter(games)
   return (
     <div className="lib-banners">
       {games.map((g) => (
-        <BannerCard key={g.id} game={g} letter={firsts.has(g.id) ? letterOf(g) : undefined} running={state.running?.gameId === g.id} busy={!!state.running} />
+        <BannerCard key={g.id} game={g} letter={firsts.has(g.id) ? letterOf(g) : undefined} running={state.running?.gameId === g.id} busy={!!state.running} selected={picked?.has(g.id)} />
       ))}
     </div>
   )
 }
 
-const BannerCard = memo(function BannerCard({ game: g, letter, running, busy }: { game: Game; letter?: string; running: boolean; busy: boolean }) {
+const BannerCard = memo(function BannerCard({ game: g, letter, running, busy, selected }: { game: Game; letter?: string; running: boolean; busy: boolean; selected?: boolean }) {
   const { go, run } = useActions()
   const { onContextMenu, menu } = useGameMenu(g)
   const [logoFailed, setLogoFailed] = useState(false)
   const bg = heroOf(g)
   return (
-    <div className={'banner' + (g.missing ? ' missing' : '')} data-letter={letter} onContextMenu={onContextMenu} style={{ ['--h' as string]: hue(displayName(g)) }}>
+    <div className={'banner' + (g.missing ? ' missing' : '') + (selected ? ' picked' : '')} data-id={g.id} aria-selected={selected} data-letter={letter} onContextMenu={onContextMenu} style={{ ['--h' as string]: hue(displayName(g)) }}>
       <button className="banner-open" onClick={() => go({ page: 'game', id: g.id })} aria-label={displayName(g)}>
         {bg && <img decoding="async" className="banner-img" src={bg} alt="" loading="lazy" />}
         <span className="banner-fade" />
@@ -167,7 +176,11 @@ const BannerCard = memo(function BannerCard({ game: g, letter, running, busy }: 
             {g.platform ? ` · ${PLATFORM_NAMES[g.platform]}` : ''}
           </span>
         </span>
-        {g.missing ? (
+        {g.missing && g.platform ? (
+          <button className="btn btn-sm" onClick={() => run(window.api.reinstallGame(g.id), 'Installation demandée à la Plateforme')}>
+            <Icon name="download" size={15} /> Réinstaller
+          </button>
+        ) : g.missing ? (
           <button className="btn btn-sm" onClick={() => run(window.api.relocateGame(g.id))}>
             <Icon name="folder" size={15} /> Localiser
           </button>

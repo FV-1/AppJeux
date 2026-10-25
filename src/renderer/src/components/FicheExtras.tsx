@@ -3,11 +3,11 @@ import { useEffect, useRef, useState } from 'react'
 import type { Game } from '@shared/types'
 import { useApp } from '../lib/app'
 import { playtime } from '../lib/format'
-import { remaining } from '../lib/finish'
+import { finishTotal, isEndless, remaining } from '../lib/finish'
 
 /** `progress` : barre d'avancement sous les durées (inutile quand la bannière l'affiche déjà). */
 export function TimeToBeatCard({ game: g, progress = true }: { game: Game; progress?: boolean }) {
-  const { state, run, go } = useApp()
+  const { state, go } = useApp()
   const [busy, setBusy] = useState(false)
   const hasKey = !!(state.settings.igdbClientId && state.settings.igdbClientSecret)
   useEffect(() => {
@@ -17,7 +17,7 @@ export function TimeToBeatCard({ game: g, progress = true }: { game: Game; progr
   }, [g.id, hasKey, g.ttbCheckedAt])
 
   const t = g.timeToBeat
-  const total = t?.normally ?? t?.hastily
+  const total = finishTotal(g)
   const left = remaining(g)
   const rows: [string, number | undefined][] = [
     ['En ligne droite', t?.hastily],
@@ -37,6 +37,10 @@ export function TimeToBeatCard({ game: g, progress = true }: { game: Game; progr
         </span>
       ) : busy && !t ? (
         <span className="muted">Recherche sur IGDB…</span>
+      ) : isEndless(g) ? (
+        <span className="muted" style={{ fontSize: 13 }}>
+          Jeu multijoueur sans fin : pas de durée pour le finir.
+        </span>
       ) : !t ? (
         <span className="muted" style={{ fontSize: 13 }}>
           IGDB ne connaît pas encore de durée pour ce jeu.
@@ -69,13 +73,6 @@ export function TimeToBeatCard({ game: g, progress = true }: { game: Game; progr
           )}
         </>
       )}
-      <button
-        className={'btn btn-sm' + (g.finished ? ' btn-primary' : '')}
-        style={{ alignSelf: 'flex-start', marginTop: 4 }}
-        onClick={() => run(window.api.updateGame(g.id, { finished: !g.finished }), g.finished ? 'Remis dans « À finir »' : 'Marqué comme terminé')}
-      >
-        {g.finished ? '✓ Terminé' : 'Marquer comme terminé'}
-      </button>
     </div>
   )
 }

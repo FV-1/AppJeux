@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AppState, Game } from '@shared/types'
 import { errorMessage } from './format'
 import { readableOn } from '@shared/color'
@@ -16,11 +16,19 @@ export type Route =
   /** Jeu Steam possédé mais pas installé (Bibliothèque › Sur Steam, non installés). */
   | { page: 'steamGame'; appId: number; title: string }
   | { page: 'settings'; section?: string }
+  | { page: 'stats' }
+
+/** Bouton d'action d'un message (ex. « Annuler » après un retrait). */
+export interface ToastAction {
+  label: string
+  onClick: () => void
+}
 
 interface Toast {
   id: number
   text: string
   error?: boolean
+  action?: ToastAction
 }
 
 interface Ctx {
@@ -32,7 +40,10 @@ interface Ctx {
   forward(): void
   canBack: boolean
   canForward: boolean
-  toast(text: string, error?: boolean): void
+  /** Page d'avant dans l'historique (pour revenir exactement d'où l'on vient). */
+  previous?: Route
+  /** `action` : bouton dans le message ; le message reste alors 8 s. */
+  toast(text: string, error?: boolean, action?: ToastAction): void
   /** Exécute une action de l'API et affiche l'erreur éventuelle. */
   run<T>(p: Promise<T>, success?: string): Promise<T | undefined>
   game(id: string): Game | undefined
@@ -97,17 +108,39 @@ export function AppProvider({ initial, children }: { initial: AppState; children
     document.documentElement.style.setProperty('--cover-min', min)
   }, [state.settings.accent, state.settings.coverSize])
 
-  const toast = useCallback((text: string, error = false) => {
+  const toast = useCallback((text: string, error = false, action?: ToastAction) => {
     const id = nextId.current++
     // Une erreur reste affichée jusqu'à sa fermeture ; les plus anciennes cèdent la place au-delà de 4.
     // Un message déjà affiché n'est pas répété (ex. batterie faible à chaque entrée en mode manette).
-    setToasts((t) => (t.some((x) => x.text === text) ? t : [...t, { id, text, error }].slice(-4)))
-    // Mode manette : pas de souris pour fermer, l'erreur s'efface après 12 s.
-    if (!error || padModeRef.current) setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), error ? 12_000 : 3200)
+    setToasts((t) => (t.some((x) => x.text === text && !action) ? t : [...t, { id, text, error, action }].slice(-4)))
+    // Mode manette : pas de souris pour fermer, l'erreur s'efface après 12 s. Un message avec bouton reste 8 s.
+    if (!error || padModeRef.current) setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), error ? 12_000 : action ? 8000 : 3200)
   }, [])
   const dismiss = (id: number) => setToasts((t) => t.filter((x) => x.id !== id))
   // Messages du processus principal (préparation de la manette au lancement…).
   useEffect(() => window.api.onNotice((n) => toast(n.text, n.error)), [toast])
+
+  // Boutons Précédent / Suivant de la souris, et Alt + ← / → (hors mode manette, qui a sa propre navigation).
+  useEffect(() => {
+    const onMouse = (e: MouseEvent) => {
+      if (padModeRef.current || (e.button !== 3 && e.button !== 4)) return
+      e.preventDefault()
+      if (e.type === 'mouseup') (e.button === 3 ? actionsRef.current.back : actionsRef.current.forward)()
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (padModeRef.current || !e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return
+      e.preventDefault()
+      ;(e.key === 'ArrowLeft' ? actionsRef.current.back : actionsRef.current.forward)()
+    }
+    window.addEventListener('mousedown', onMouse)
+    window.addEventListener('mouseup', onMouse)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('mousedown', onMouse)
+      window.removeEventListener('mouseup', onMouse)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [])
 
   const [bigPicture, setBigPictureState] = useState(false)
   padModeRef.current = bigPicture
@@ -115,6 +148,28 @@ export function AppProvider({ initial, children }: { initial: AppState; children
     setBigPictureState(on)
     void window.api.setFullScreen(on)
   }, [])
+
+  // Position de défilement de chaque page de l'historique : Précédent / Suivant y ramène.
+  const scrolls = useRef<number[]>([])
+  const restoring = useRef(false)
+  const historyRef = useRef(history)
+  historyRef.current = history
+  const saveScroll = () => {
+    scrolls.current[historyRef.current.i] = document.querySelector('.main')?.scrollTop ?? 0
+  }
+  useLayoutEffect(() => {
+    const main = document.querySelector('.main')
+    if (!main) return
+    const target = restoring.current ? (scrolls.current[history.i] ?? 0) : 0
+    restoring.current = false
+    // La page peut s'afficher en plusieurs temps (écran chargé à la demande, images) : quelques essais.
+    let tries = 0
+    const apply = () => {
+      main.scrollTop = target
+      if (Math.abs(main.scrollTop - target) > 2 && ++tries < 20) requestAnimationFrame(apply)
+    }
+    apply()
+  }, [history.i])
 
   const actions = useMemo<Actions>(
     () => ({
@@ -124,11 +179,22 @@ export function AppProvider({ initial, children }: { initial: AppState; children
           setHistory((h) => ({ stack: [...h.stack.slice(0, h.i), r], i: h.i }))
           return
         }
+        saveScroll()
+        scrolls.current = scrolls.current.slice(0, historyRef.current.i + 1)
         setHistory((h) => ({ stack: [...h.stack.slice(0, h.i + 1), r], i: h.i + 1 }))
-        document.querySelector('.main')?.scrollTo({ top: 0 })
       },
-      back: () => setHistory((h) => ({ ...h, i: Math.max(0, h.i - 1) })),
-      forward: () => setHistory((h) => ({ ...h, i: Math.min(h.stack.length - 1, h.i + 1) })),
+      back: () => {
+        if (historyRef.current.i === 0) return
+        saveScroll()
+        restoring.current = true
+        setHistory((h) => ({ ...h, i: Math.max(0, h.i - 1) }))
+      },
+      forward: () => {
+        if (historyRef.current.i >= historyRef.current.stack.length - 1) return
+        saveScroll()
+        restoring.current = true
+        setHistory((h) => ({ ...h, i: Math.min(h.stack.length - 1, h.i + 1) }))
+      },
       toast,
       run: async (p, success) => {
         try {
@@ -143,6 +209,8 @@ export function AppProvider({ initial, children }: { initial: AppState; children
     }),
     [toast, setBigPicture]
   )
+  const actionsRef = useRef(actions)
+  actionsRef.current = actions
 
   const value = useMemo<Ctx>(
     () => ({
@@ -152,6 +220,7 @@ export function AppProvider({ initial, children }: { initial: AppState; children
       route: history.stack[history.i],
       canBack: history.i > 0,
       canForward: history.i < history.stack.length - 1,
+      previous: history.i > 0 ? history.stack[history.i - 1] : undefined,
       game: (id) => state.games.find((g) => g.id === id)
     }),
     [actions, state, history, bigPicture]
@@ -164,7 +233,18 @@ export function AppProvider({ initial, children }: { initial: AppState; children
       <div className={'toasts' + (bigPicture ? ' tv' : '')} role="status" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={'toast' + (t.error ? ' error' : '')} role={t.error ? 'alert' : undefined}>
-            {t.text}
+            <span className="grow">{t.text}</span>
+            {t.action && (
+              <button
+                className="toast-action"
+                onClick={() => {
+                  dismiss(t.id)
+                  t.action!.onClick()
+                }}
+              >
+                {t.action.label}
+              </button>
+            )}
             {t.error && (
               <button className="toast-close" aria-label="Fermer le message" onClick={() => dismiss(t.id)}>
                 ×

@@ -98,8 +98,8 @@ function GameMenu({ game: g, x, y, onClose }: { game: Game; x: number; y: number
       </button>
       {collections && (
         <div className="ctx-sub">
-          {state.collections.length === 0 && <span className="dim" style={{ padding: '6px 10px', fontSize: 12.5 }}>Aucune collection</span>}
-          {state.collections.map((c) => (
+          {!state.collections.some((c) => !c.rules) && <span className="dim" style={{ padding: '6px 10px', fontSize: 12.5 }}>Aucune collection</span>}
+          {state.collections.filter((c) => !c.rules).map((c) => (
             <label key={c.id} className="ctx-check">
               <input
                 type="checkbox"

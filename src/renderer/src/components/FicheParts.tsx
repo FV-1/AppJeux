@@ -8,14 +8,32 @@ let hwCache: Promise<HardwareInfo> | null = null
 let hwValue: HardwareInfo | null = null
 
 /** Matériel du PC, détecté une seule fois par session. */
-export function useHardware(): HardwareInfo | null {
+const hwListeners = new Set<(h: HardwareInfo) => void>()
+
+/** Relit l'espace libre des disques (après un téléchargement, une désinstallation) et prévient les écrans ouverts. */
+export function refreshDisks(): Promise<HardwareInfo> {
+  return window.api.hardware(true).then((h) => {
+    hwValue = h
+    for (const fn of hwListeners) fn(h)
+    return h
+  })
+}
+
+/** Matériel du PC ; `fresh` : relit l'espace libre des disques à l'ouverture (page Stockage). */
+export function useHardware(fresh = false): HardwareInfo | null {
   // Déjà connu : affiché dès le premier rendu, sans second passage.
   const [hw, setHw] = useState<HardwareInfo | null>(hwValue)
   useEffect(() => {
-    if (hwValue) return
-    hwCache ??= window.api.hardware().then((h) => (hwValue = h))
-    void hwCache.then(setHw)
-  }, [])
+    hwListeners.add(setHw)
+    if (fresh) void refreshDisks().catch(() => undefined)
+    else if (!hwValue) {
+      hwCache ??= window.api.hardware().then((h) => (hwValue = h))
+      void hwCache.then(setHw)
+    }
+    return () => {
+      hwListeners.delete(setHw)
+    }
+  }, [fresh])
   return hw
 }
 

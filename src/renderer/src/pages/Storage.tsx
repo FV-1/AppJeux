@@ -18,7 +18,7 @@ const idle = (g: Game) => !g.lastPlayedAt || Date.now() - g.lastPlayedAt > SIX_M
 
 export function Storage() {
   const { state, go, run, toast } = useApp()
-  const hw = useHardware()
+  const hw = useHardware(true)
   const [filter, setFilter] = useState<Filter>('idle')
   const games = state.games.filter((g) => !g.missing)
   const total = games.reduce((n, g) => n + (g.sizeBytes ?? 0), 0)

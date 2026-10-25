@@ -105,14 +105,14 @@ export function CoverLegend() {
 }
 
 /** Mémorisée : redessinée seulement quand son jeu change (voir `reconcile`). */
-export const GameTile = memo(function GameTile({ game, maxPlaytime, letter, meta }: { game: Game; maxPlaytime?: number; letter?: string; meta?: string }) {
+export const GameTile = memo(function GameTile({ game, maxPlaytime, letter, meta, selected }: { game: Game; maxPlaytime?: number; letter?: string; meta?: string; selected?: boolean }) {
   const { go, run } = useActions()
   // Jaquette animée : fixe au repos, animée seulement au survol.
   const [hover, setHover] = useState(false)
   const { onContextMenu, menu } = useGameMenu(game)
   const name = displayName(game)
   return (
-    <div className="tile" onContextMenu={onContextMenu} data-letter={letter} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+    <div className={'tile' + (selected ? ' picked' : '')} data-id={game.id} aria-selected={selected} onContextMenu={onContextMenu} data-letter={letter} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       <button
         className={'fav' + (game.favorite ? ' on' : '')}
         aria-label={game.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
@@ -140,6 +140,13 @@ export const GameTile = memo(function GameTile({ game, maxPlaytime, letter, meta
 
 export function PlayButton({ game, label = 'Jouer' }: { game: Game; label?: string }) {
   const { state, run } = useApp()
+  // Jeu de Plateforme désinstallé : c'est elle qui le réinstalle (Localiser n'aurait pas de sens).
+  if (game.missing && game.platform)
+    return (
+      <button className="btn btn-play" onClick={() => run(window.api.reinstallGame(game.id), 'Installation demandée à la Plateforme')}>
+        <Icon name="download" /> Réinstaller
+      </button>
+    )
   if (game.missing)
     return (
       <button className="btn btn-play" onClick={() => run(window.api.relocateGame(game.id))}>

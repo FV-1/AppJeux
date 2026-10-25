@@ -1,6 +1,6 @@
 import { app } from 'electron'
-import { existsSync, readFileSync } from 'node:fs'
-import { rename, writeFile } from 'node:fs/promises'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { copyFile, mkdir, readdir, rename, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Candidate, Collection, Game, Settings } from '@shared/types'
 import { ACCENT_MIGRATIONS } from '@shared/color'
@@ -42,6 +42,11 @@ export const DEFAULT_SETTINGS: Settings = {
   padUiScale: 0,
   heroVideo: true,
   coverTheme: null,
+  minSessionSec: 60,
+  idlePauseMin: 0,
+  countSteamPlaytime: true,
+  wishlist: [],
+  wishlistSeen: {},
   padSounds: true,
   padSoundTheme: 'doux',
   padRumble: true,
@@ -77,6 +82,8 @@ export const DEFAULT_SETTINGS: Settings = {
 }
 
 const file = () => join(app.getPath('userData'), 'bibliotheque.json')
+/** Version d'avant le dernier enregistrement : la copie la plus récente, reprise en premier si le fichier est illisible. */
+const previousFile = () => join(app.getPath('userData'), 'bibliotheque.precedente.json')
 
 /** Réglages d'anciennes versions : accents remplacés par une teinte plus contrastée. */
 function migrateSettings(s: Settings): Settings {
@@ -84,32 +91,93 @@ function migrateSettings(s: Settings): Settings {
   return accent ? { ...s, accent } : s
 }
 
+/** Copies de secours : une par jour, les 7 dernières sont gardées. */
+export const backupDir = () => join(app.getPath('userData'), 'sauvegardes')
+const BACKUPS_KEPT = 7
+
+/** Données lues d'un fichier (bibliothèque, copie de secours ou export) ; erreur si ce n'est pas une bibliothèque. */
+export function fromRaw(raw: Partial<PersistedData>): PersistedData {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.games)) throw new Error("Ce fichier n'est pas une bibliothèque AppJeux")
+  return {
+    version: 1,
+    collections: raw.collections ?? [],
+    games: raw.games,
+    candidates: raw.candidates ?? [],
+    activeSession: raw.activeSession,
+    // Plateformes ajoutées depuis : activées par défaut, les choix déjà faits sont gardés.
+    // Éléments d'overlay ajoutés depuis : valeurs par défaut, les choix déjà faits sont gardés.
+    settings: migrateSettings({
+      ...DEFAULT_SETTINGS,
+      ...raw.settings,
+      importPlatforms: { ...DEFAULT_SETTINGS.importPlatforms, ...raw.settings?.importPlatforms },
+      overlayItems: { ...DEFAULT_SETTINGS.overlayItems, ...raw.settings?.overlayItems }
+    })
+  }
+}
+
+/** Date de la copie de secours reprise au démarrage (bibliothèque illisible), sinon null. */
+export let restoredFrom: string | null = null
+
 export function loadData(): PersistedData {
   const path = file()
   if (existsSync(path)) {
     try {
-      const raw = JSON.parse(readFileSync(path, 'utf8')) as Partial<PersistedData>
-      return {
-        version: 1,
-        collections: raw.collections ?? [],
-        games: raw.games ?? [],
-        candidates: raw.candidates ?? [],
-        activeSession: raw.activeSession,
-        // Plateformes ajoutées depuis : activées par défaut, les choix déjà faits sont gardés.
-        // Éléments d'overlay ajoutés depuis : valeurs par défaut, les choix déjà faits sont gardés.
-        settings: migrateSettings({
-          ...DEFAULT_SETTINGS,
-          ...raw.settings,
-          importPlatforms: { ...DEFAULT_SETTINGS.importPlatforms, ...raw.settings?.importPlatforms },
-          overlayItems: { ...DEFAULT_SETTINGS.overlayItems, ...raw.settings?.overlayItems }
-        })
-      }
+      return fromRaw(JSON.parse(readFileSync(path, 'utf8')))
     } catch (err) {
       console.error('Bibliothèque illisible, une copie est conservée', err)
       void rename(path, path + '.corrompu-' + Date.now())
+      // La copie lisible la plus récente prend le relais : la version précédente, puis les copies du jour.
+      const candidates: [string, string][] = [[previousFile(), new Date(statMtime(previousFile())).toISOString()], ...backupNames().reverse().map((n): [string, string] => [join(backupDir(), n), n.slice('bibliotheque-'.length, -'.json'.length)])]
+      for (const [path, date] of candidates) {
+        try {
+          const data = fromRaw(JSON.parse(readFileSync(path, 'utf8')))
+          restoredFrom = date
+          saveData(data)
+          return data
+        } catch {
+          /* copie illisible aussi : la suivante */
+        }
+      }
     }
   }
   return { version: 1, collections: [], games: [], candidates: [], settings: { ...DEFAULT_SETTINGS } }
+}
+
+const statMtime = (path: string) => {
+  try {
+    return statSync(path).mtimeMs
+  } catch {
+    return Date.now()
+  }
+}
+
+/** Noms des copies de secours, de la plus ancienne à la plus récente. */
+function backupNames(): string[] {
+  try {
+    return readdirSync(backupDir()).filter((n) => /^bibliotheque-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort()
+  } catch {
+    return []
+  }
+}
+
+let backupDay = ''
+
+/** Avant la première sauvegarde du jour, le fichier actuel (état de la veille) est copié dans les sauvegardes. */
+async function dailyBackup(path: string): Promise<void> {
+  const d = new Date()
+  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  if (day === backupDay || !existsSync(path)) return
+  backupDay = day
+  try {
+    const target = join(backupDir(), `bibliotheque-${day}.json`)
+    if (existsSync(target)) return
+    await mkdir(backupDir(), { recursive: true })
+    await copyFile(path, target)
+    const names = (await readdir(backupDir())).filter((n) => /^bibliotheque-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort()
+    for (const old of names.slice(0, Math.max(0, names.length - BACKUPS_KEPT))) await unlink(join(backupDir(), old)).catch(() => undefined)
+  } catch (err) {
+    console.warn('Copie de secours impossible', err)
+  }
 }
 
 let pending: PersistedData | null = null
@@ -122,9 +190,11 @@ async function flush(): Promise<void> {
   pending = null
   const path = file()
   const tmp = path + '.tmp'
-  const clean = { ...data, games: data.games.map(({ missing: _missing, ...g }) => g) }
+  await dailyBackup(path)
   try {
-    await writeFile(tmp, JSON.stringify(clean, null, 2), 'utf8')
+    await writeFile(tmp, serialize(data), 'utf8')
+    // L'ancienne version est gardée à part avant d'être remplacée (le fichier actuel est lisible : il vient d'être écrit par nous).
+    if (existsSync(path)) await copyFile(path, previousFile()).catch(() => undefined)
     // Un antivirus ou l'indexation de Windows peut tenir le fichier un instant : quelques nouvelles tentatives.
     for (let attempt = 0; ; attempt++) {
       try {
@@ -141,6 +211,9 @@ async function flush(): Promise<void> {
     throw err
   }
 }
+
+/** Contenu enregistrable (sans les champs calculés au chargement). */
+export const serialize = (data: PersistedData) => JSON.stringify({ ...data, games: data.games.map(({ missing: _missing, ...g }) => g) }, null, 2)
 
 /** Sauvegarde différée et atomique (fichier temporaire puis renommage). */
 export function saveData(data: PersistedData): void {

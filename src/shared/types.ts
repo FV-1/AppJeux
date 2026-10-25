@@ -217,8 +217,20 @@ export interface Game {
   fiche?: Fiche
   /** Notes personnelles (progression, codes, mods…). */
   notes?: string
-  /** Marqué comme terminé : sort de la rangée « À finir ». */
+  /** Marqué comme terminé : sort de la rangée « À finir ». Suit le statut (terminé ou 100 %). */
   finished?: boolean
+  /** Statut choisi par l'utilisateur ; absent : déduit du temps de jeu (voir statusOf). */
+  status?: GameStatus
+  /** Note personnelle, de 1 à 5. */
+  rating?: number
+  /** Date à laquelle le jeu a été marqué terminé (ms). */
+  finishedAt?: number
+  /** Dernier calcul du Poids (ms) : recalculé au plus une fois par jour après une Session. */
+  sizeAt?: number
+  /** Temps de jeu relevé par Steam (calculé à l'envoi, jamais enregistré). */
+  steamPlaytimeSec?: number
+  /** Temps compté par AppJeux seul, quand celui de Steam est plus grand et sert de total (calculé à l'envoi). */
+  appPlaytimeSec?: number
   /** Durée pour finir, en secondes, selon IGDB (absente si inconnue). */
   timeToBeat?: TimeToBeat
   /** Dernière recherche de la durée pour finir (ms). */
@@ -227,6 +239,21 @@ export interface Game {
   missing?: boolean
   /** Compatibilité manette choisie pour ce jeu (absente : automatique). */
   controllerMode?: ControllerMode
+}
+
+export type GameStatus = 'todo' | 'playing' | 'finished' | 'completed' | 'dropped'
+
+export const STATUS_NAMES: Record<GameStatus, string> = {
+  todo: 'À jouer',
+  playing: 'En cours',
+  finished: 'Terminé',
+  completed: '100 %',
+  dropped: 'Abandonné'
+}
+
+/** Statut d'un jeu : celui choisi, sinon « Terminé » s'il est marqué fini, « En cours » s'il a été lancé, « À jouer » sinon. */
+export function statusOf(g: Pick<Game, 'status' | 'finished' | 'playtimeSec'>): GameStatus {
+  return g.status ?? (g.finished ? 'finished' : g.playtimeSec > 0 ? 'playing' : 'todo')
 }
 
 /** Temps moyens pour finir un jeu (IGDB) : en ligne droite, normalement, à 100 %. */
@@ -293,6 +320,16 @@ export interface Settings {
   coverTheme: string | null
   /** Visuels enregistrés avant la réduction automatique des images : déjà réduits une fois pour toutes. */
   imagesShrunk?: boolean
+  /** Sessions plus courtes ignorées (secondes) : lanceur refermé aussitôt, plantage au démarrage. */
+  minSessionSec: number
+  /** Temps de jeu non compté après autant de minutes sans clavier ni souris (0 = toujours compté). */
+  idlePauseMin: number
+  /** Temps de jeu Steam pris comme total quand il dépasse celui d'AppJeux (jeux Steam joués hors AppJeux). */
+  countSteamPlaytime: boolean
+  /** Liste de souhaits de Découvrir (numéros d'app Steam). */
+  wishlist: number[]
+  /** Dernière réduction annoncée pour chaque jeu de la liste de souhaits (pas de nouvelle alerte pour la même promo). */
+  wishlistSeen: Record<string, number>
   /** Mode manette : sons de navigation et vibrations. */
   padSounds: boolean
   /** Timbre des sons de navigation. */
@@ -390,6 +427,21 @@ export interface UpdateStatus {
 export interface Collection {
   id: string
   name: string
+  /** Collection automatique : ses jeux sont ceux qui passent ces filtres (familles de la Bibliothèque) et cette recherche. */
+  rules?: CollectionRules
+}
+
+export interface CollectionRules {
+  sel: Record<string, string[]>
+  q?: string
+}
+
+/** Modification groupée de plusieurs jeux (sélection multiple de la Bibliothèque). */
+export interface BatchOp {
+  favorite?: boolean
+  status?: GameStatus | null
+  addCollection?: string
+  removeCollection?: string
 }
 
 /** Question posée à l'utilisateur dans une fenêtre de l'appli (à la place d'une fenêtre de Windows). */
@@ -404,6 +456,10 @@ export type PopupEvent =
   /** Fin d'un Scan : jeux de Plateforme ajoutés et dossiers à valider. */
   | { kind: 'scan'; added: number; candidates: number }
   | { kind: 'update'; version: string }
+  /** Jeu de la liste de souhaits en promotion. */
+  | { kind: 'wishlist-sale'; appId: number; title: string; discount: number; price?: number }
+  /** Bibliothèque illisible au démarrage : la dernière copie de secours a été reprise. */
+  | { kind: 'library-restored'; date: string }
 
 export interface AskOptions {
   title: string
@@ -455,8 +511,8 @@ export interface AppState {
 }
 
 export type GamePatch = Partial<
-  Pick<Game, 'customName' | 'exe' | 'args' | 'cwd' | 'runAsAdmin' | 'watchProcess' | 'actions' | 'favorite' | 'folder' | 'collectionIds' | 'notes' | 'finished' | 'controllerMode'>
-> & { fiche?: Partial<Fiche> }
+  Pick<Game, 'customName' | 'exe' | 'args' | 'cwd' | 'runAsAdmin' | 'watchProcess' | 'actions' | 'favorite' | 'folder' | 'collectionIds' | 'notes' | 'finished' | 'controllerMode' | 'rating'>
+> & { fiche?: Partial<Fiche>; status?: GameStatus | null }
 
 /** Un jeu de l'onglet Découvrir, rapproché de sa page Steam officielle. */
 export interface DiscoverItem {
@@ -570,6 +626,17 @@ export interface Api {
   updateGame(id: string, patch: GamePatch): Promise<void>
   rematch(id: string, match: MatchResult): Promise<void>
   removeGame(id: string): Promise<void>
+  /** Retire plusieurs jeux d'un coup (annulable comme removeGame). */
+  removeGames(ids: string[]): Promise<void>
+  /** Remet les jeux retirés en dernier (quelques secondes après) ; renvoie leur nombre. */
+  restoreRemoved(): Promise<number>
+  batchGames(ids: string[], op: BatchOp): Promise<void>
+  /** Jeu de Plateforme désinstallé : relance son installation par la Plateforme. */
+  reinstallGame(id: string): Promise<void>
+  /** Enregistre toute la bibliothèque dans un fichier choisi ; renvoie son chemin. */
+  exportLibrary(): Promise<string | null>
+  /** Remplace la bibliothèque par un fichier exporté (après confirmation) ; renvoie vrai si c'est fait. */
+  importLibrary(): Promise<boolean>
   relocateGame(id: string): Promise<void>
   recomputeSize(id: string): Promise<void>
   launch(id: string, actionId?: string): Promise<void>
@@ -580,7 +647,8 @@ export interface Api {
   setRemoteImage(id: string, kind: VisualKind, url: string, animated?: boolean): Promise<void>
   /** Enregistre l'aperçu fixe d'un visuel animé (image WebP fabriquée par l'interface). */
   savePoster(id: string, kind: VisualKind, data: Uint8Array): Promise<void>
-  hardware(): Promise<HardwareInfo>
+  /** `freshDisks` : relit l'espace libre des disques (rapide) au lieu de le reprendre du cache. */
+  hardware(freshDisks?: boolean): Promise<HardwareInfo>
   openExternal(url: string): Promise<void>
   testKeys(): Promise<{ igdb: boolean | null; steamGridDb: boolean | null; steam: boolean | null }>
   /** Relit la liste des jeux Steam possédés ; renvoie leur nombre. */
@@ -647,7 +715,8 @@ export interface Api {
   onPopup(cb: (e: PopupEvent) => void): () => void
   /** Fenêtre affichée (true) ou masquée / réduite (false) : l'interface suspend alors ses mises à jour. */
   onVisibility(cb: (visible: boolean) => void): () => void
-  createCollection(name: string): Promise<string>
+  createCollection(name: string, rules?: CollectionRules): Promise<string>
+  setCollectionRules(id: string, rules: CollectionRules): Promise<void>
   renameCollection(id: string, name: string): Promise<void>
   deleteCollection(id: string): Promise<void>
   checkUpdates(): Promise<UpdateStatus>

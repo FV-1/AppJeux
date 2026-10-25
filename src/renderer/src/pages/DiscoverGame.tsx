@@ -1,3 +1,4 @@
+import { formatReleaseDate } from '@shared/dates'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { DiscoverDetails } from '@shared/types'
@@ -9,6 +10,7 @@ import { HeroVideo, MediaSection } from '../components/Media'
 import { Description } from '../components/Description'
 import { Icon } from '../components/Icon'
 import { PriceTag } from './Discover'
+import { toggleWish } from '../lib/wishlist'
 import { DownloadButton, DownloadHeroButton } from '../components/Downloads'
 
 type Tab = 'pres' | 'med' | 'cfg'
@@ -150,6 +152,22 @@ function Hero({ d, title }: { d: DiscoverDetails; title: string }) {
           ) : (
             <>
               <DownloadHeroButton title={title} />
+              {appId && !d.free && (
+                <button
+                  className={'btn btn-ghost wish-btn' + (state.settings.wishlist?.includes(appId) ? ' on' : '')}
+                  style={{ height: 54, borderRadius: 13, padding: '0 18px' }}
+                  aria-pressed={!!state.settings.wishlist?.includes(appId)}
+                  title="Une alerte te prévient quand il passe en promo"
+                  onClick={() =>
+                    run(
+                      toggleWish(appId, state.settings.wishlist ?? [], state.settings.wishlistSeen ?? {}, d.price?.discount ?? 0),
+                      state.settings.wishlist?.includes(appId) ? 'Retiré de ta liste de souhaits' : 'Ajouté à ta liste de souhaits'
+                    )
+                  }
+                >
+                  <Icon name="heart" size={17} /> {state.settings.wishlist?.includes(appId) ? 'Dans ta liste' : 'Liste de souhaits'}
+                </button>
+              )}
               <MoreMenu label={d.name}>
                 {(act) => (
                   <>
@@ -209,7 +227,7 @@ function Hero({ d, title }: { d: DiscoverDetails; title: string }) {
             <div className="stat">
               <dt className="label-up">Sortie</dt>
               <dd style={{ margin: 0 }}>
-                <b>{d.releaseDate}</b>
+                <b>{formatReleaseDate(d.releaseDate)}</b>
               </dd>
             </div>
           )}
@@ -332,7 +350,7 @@ function SteamHero({ d }: { d: DiscoverDetails }) {
             <div className="stat">
               <dt className="label-up">Sortie</dt>
               <dd style={{ margin: 0 }}>
-                <b>{d.releaseDate}</b>
+                <b>{formatReleaseDate(d.releaseDate)}</b>
               </dd>
             </div>
           )}
@@ -453,7 +471,7 @@ function Presentation({ d }: { d: DiscoverDetails }) {
       <aside className="card aside">
         {item('Développeur', d.developers.join(', '))}
         {item('Éditeur', d.publishers.join(', '))}
-        {item('Sortie', d.releaseDate)}
+        {item('Sortie', formatReleaseDate(d.releaseDate))}
         {tags('Genres', d.genres)}
         {tags('Fonctionnalités', d.categories)}
         {tags('Plateformes', d.platforms, 12)}

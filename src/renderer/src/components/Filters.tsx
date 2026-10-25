@@ -1,7 +1,7 @@
 // Filtres regroupés derrière un seul bouton : chaque famille (Plateforme, Genre, Mode de jeu…) se choisit
 // en pastilles. Plusieurs valeurs d'une même famille s'additionnent (l'une OU l'autre), les familles se
 // combinent entre elles (l'une ET l'autre). Les compteurs tiennent compte des autres familles choisies.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icon'
 
 export interface Facet<T> {
@@ -30,7 +30,23 @@ export function passes<T>(item: T, facets: Facet<T>[], sel: Selection, except?: 
 export function FiltersButton<T>({ items, facets, sel, onChange }: { items: T[]; facets: Facet<T>[]; sel: Selection; onChange: (s: Selection) => void }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  const pop = useRef<HTMLDivElement>(null)
+  // Décalage horizontal de la fenêtre pour qu'elle reste entière dans la fenêtre d'AppJeux (marge de 16 px).
+  const [left, setLeft] = useState(0)
   const n = activeCount(sel)
+
+  useLayoutEffect(() => {
+    if (!open) return
+    const place = () => {
+      const b = box.current?.getBoundingClientRect()
+      const w = pop.current?.offsetWidth ?? 0
+      if (!b) return
+      setLeft(Math.max(16 - b.left, Math.min(0, window.innerWidth - 16 - b.left - w)))
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -77,7 +93,7 @@ export function FiltersButton<T>({ items, facets, sel, onChange }: { items: T[];
         {n > 0 && <span className="count-badge">{n}</span>}
       </button>
       {open && (
-        <div className="filters-pop fade-in" role="dialog" aria-label="Filtres">
+        <div ref={pop} className="filters-pop fade-in" role="dialog" aria-label="Filtres" style={{ left }}>
           {sections.map(({ facet, values }) => (
             <section key={facet.key} aria-label={facet.label}>
               <h3 className="label-up">{facet.label}</h3>

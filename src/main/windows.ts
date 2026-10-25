@@ -1,6 +1,7 @@
 // Accès aux informations Windows sans module natif : via PowerShell, sortie JSON.
 import { execFile } from 'node:child_process'
 import { cpus, totalmem } from 'node:os'
+import { statfs } from 'node:fs/promises'
 import type { HardwareInfo } from '@shared/types'
 
 export function powershell(command: string, timeout = 15000): Promise<string> {
@@ -67,11 +68,24 @@ const IGNORED_GPU = /basic|virtual|remote|parsec|meta|microsoft/i
 
 let hardwarePending: Promise<HardwareInfo> | null = null
 
-/** Matériel du PC : une seule détection PowerShell, partagée par les demandes simultanées du démarrage. */
-export function hardware(): Promise<HardwareInfo> {
-  if (hardwareCache) return Promise.resolve(hardwareCache)
-  hardwarePending ??= detectHardware().finally(() => (hardwarePending = null))
-  return hardwarePending
+/**
+ * Matériel du PC : une seule détection PowerShell, partagée par les demandes simultanées du démarrage.
+ * `freshDisks` relit l'espace libre des disques (rapide, sans PowerShell) : il change avec les téléchargements.
+ */
+export async function hardware(freshDisks = false): Promise<HardwareInfo> {
+  if (!hardwareCache) {
+    hardwarePending ??= detectHardware().finally(() => (hardwarePending = null))
+    return hardwarePending
+  }
+  if (!freshDisks) return hardwareCache
+  const disks = await Promise.all(
+    hardwareCache.disks.map(async (d) => {
+      const s = await statfs(d.mount + '\\').catch(() => null)
+      return s ? { ...d, freeGb: Math.round((s.bavail * s.bsize) / 1024 ** 3) } : d
+    })
+  )
+  hardwareCache = { ...hardwareCache, disks }
+  return hardwareCache
 }
 
 async function detectHardware(): Promise<HardwareInfo> {

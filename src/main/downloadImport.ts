@@ -28,7 +28,7 @@ export function stopExtractions(): void { for (const child of extractions) child
 
 function runExtractor(executable: string, args: string[], encoding: BufferEncoding = 'utf8'): Promise<string> {
   return new Promise((resolveResult, reject) => {
-    const child = execFile(executable, args, { encoding, windowsHide: true, timeout: 2 * 60 * 60 * 1000, maxBuffer: 32 * 1024 * 1024 }, (error, stdout, stderr) => {
+    const child = execFile(executable, args, { encoding, windowsHide: true, timeout: 2 * 60 * 60 * 1000, maxBuffer: 256 * 1024 * 1024 }, (error, stdout, stderr) => {
       extractions.delete(child)
       if (error) {
         const detail = (stderr || stdout || error.message).trim().slice(0, 600)

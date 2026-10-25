@@ -1,6 +1,6 @@
 import { useApp } from '../lib/app'
 import { Icon } from '../components/Icon'
-import { Keys } from './Settings'
+import { Keys } from '../components/settings/KeysSettings'
 
 export function Welcome() {
   const { state, run } = useApp()

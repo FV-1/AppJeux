@@ -51,4 +51,59 @@ describe('SessionTracker', () => {
     // Vu pour la dernière fois à +3 s, absent à +4 s : fin comptée à +3,5 s.
     expect(onEnd).toHaveBeenCalledWith(start + 3500, true)
   })
+
+  it('ne compte pas la mise en veille signalée du PC', async () => {
+    vi.useFakeTimers()
+    const start = Date.now()
+    list.mockResolvedValue([raft])
+    const t = new SessionTracker(game, start, vi.fn(), 0, 1000)
+    const pause = vi.fn()
+    t.onPause = pause
+    t.start()
+    await vi.advanceTimersByTimeAsync(3000)
+    t.suspend(start + 3200)
+    // Huit heures de veille : les minuteries ne tournent pas, l'horloge avance.
+    vi.setSystemTime(start + 8 * 3600_000)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(pause).toHaveBeenCalledTimes(1)
+    expect(pause.mock.calls[0][0]).toBe(start + 3200)
+    expect(pause.mock.calls[0][1]).toBeGreaterThanOrEqual(start + 8 * 3600_000)
+  })
+
+  it('repère un réveil de veille non signalée (trou entre deux tours)', async () => {
+    vi.useFakeTimers()
+    const start = Date.now()
+    list.mockResolvedValue([raft])
+    const t = new SessionTracker(game, start, vi.fn(), 0, 1000)
+    const pause = vi.fn()
+    t.onPause = pause
+    t.start()
+    await vi.advanceTimersByTimeAsync(2000)
+    vi.setSystemTime(start + 3600_000)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(pause).toHaveBeenCalledTimes(1)
+    expect(pause.mock.calls[0][0]).toBe(start + 2500)
+  })
+
+  it('cesse de compter pendant une inactivité, puis reprend', async () => {
+    vi.useFakeTimers()
+    const start = Date.now()
+    list.mockResolvedValue([raft])
+    let idle = 0
+    const t = new SessionTracker(game, start, vi.fn(), 0, 1000)
+    t.idleLimitSec = 60
+    t.idleSeconds = () => idle
+    const pause = vi.fn()
+    t.onPause = pause
+    t.start()
+    await vi.advanceTimersByTimeAsync(2000)
+    idle = 120
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(pause).not.toHaveBeenCalled()
+    idle = 0
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(pause).toHaveBeenCalledTimes(1)
+    // Dernière action vue 120 s avant le tour de +3 s.
+    expect(pause.mock.calls[0][0]).toBe(start + 3000 - 120_000)
+  })
 })

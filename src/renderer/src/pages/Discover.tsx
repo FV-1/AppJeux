@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DiscoverItem, DiscoverState } from '@shared/types'
 import { useApp } from '../lib/app'
 import { ago } from '../lib/format'
@@ -10,11 +10,12 @@ import { Select } from '../components/Select'
 import { ActiveFilters, activeCount, FiltersButton, passes, type Facet, type Selection } from '../components/Filters'
 import { normalizeGenres } from '@shared/genres'
 import { Lottery, type LotteryEntry, type LotteryPool } from '../components/Lottery'
+import { toggleWish } from '../lib/wishlist'
 
 const STEAM_CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
 const euros = (cents: number) => (cents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })
 
-type Filter = 'Tous' | 'Gratuits' | 'En promo' | 'Payants' | 'À venir' | 'Pas sur Steam'
+type Filter = 'Tous' | 'Liste de souhaits' | 'Gratuits' | 'En promo' | 'Payants' | 'À venir' | 'Pas sur Steam'
 type Sort = 'az' | 'prix' | 'prix-desc' | 'promo'
 
 function kindOf(i: DiscoverItem): Filter {
@@ -25,7 +26,10 @@ function kindOf(i: DiscoverItem): Filter {
   return 'Payants'
 }
 
-let remembered: { q: string; filter: Filter; sort: Sort; scroll: number; sel: Selection } = { q: '', filter: 'Tous', sort: 'az', scroll: 0, sel: {} }
+/** Jeux de la grille affichés d'abord, puis par paquets en descendant (858 jaquettes d'un coup alourdissaient la page). */
+const PAGE = 60
+
+let remembered: { q: string; filter: Filter; sort: Sort; scroll: number; sel: Selection; shown: number } = { q: '', filter: 'Tous', sort: 'az', scroll: 0, sel: {}, shown: PAGE }
 
 /** Filtres par genre (genres Steam, lus en arrière-plan). */
 const FACETS: Facet<DiscoverItem>[] = [{ key: 'genre', label: 'Genre', values: (i) => normalizeGenres(i.genres) }]
@@ -39,10 +43,12 @@ export function Discover() {
   const [sort, setSort] = useState<Sort>(remembered.sort)
   const [sel, setSel] = useState<Selection>(remembered.sel)
   const [lottery, setLottery] = useState(false)
+  const [shown, setShown] = useState(remembered.shown)
   // Retrouver la même recherche et le même défilement en revenant d'une page de jeu.
   useEffect(() => {
-    remembered = { ...remembered, q, filter, sort, sel }
-  }, [q, filter, sort, sel])
+    remembered = { ...remembered, q, filter, sort, sel, shown }
+  }, [q, filter, sort, sel, shown])
+  const wishlist = useMemo(() => new Set(app.settings.wishlist ?? []), [app.settings.wishlist])
   useEffect(() => {
     const main = document.querySelector('.main')
     if (main && remembered.scroll) requestAnimationFrame(() => main.scrollTo({ top: remembered.scroll }))
@@ -68,24 +74,40 @@ export function Discover() {
     return m
   }, [d, hw])
 
-  // Tes genres : ceux de ta bibliothèque, pondérés par le temps passé à y jouer.
-  const myGenres = useMemo(() => {
+  // Tes genres : ceux de ta bibliothèque, pondérés par le temps passé à y jouer (racine : un jeu de 300 h ne
+  // doit pas écraser tous les autres) et par leur rareté dans le catalogue (« Action » est partout, « Rogue-like » non).
+  const genreWeights = useMemo(() => {
+    const mine = new Map<string, number>()
+    for (const g of app.games) for (const x of normalizeGenres(g.fiche?.genres)) mine.set(x, (mine.get(x) ?? 0) + 1 + Math.sqrt(g.playtimeSec / 3600))
+    const freq = new Map<string, number>()
+    const items = d?.items ?? []
+    for (const i of items) for (const x of normalizeGenres(i.genres)) freq.set(x, (freq.get(x) ?? 0) + 1)
+    const n = Math.max(1, items.length)
     const w = new Map<string, number>()
-    for (const g of app.games) for (const x of normalizeGenres(g.fiche?.genres)) w.set(x, (w.get(x) ?? 0) + 1 + g.playtimeSec / 3600)
+    for (const [x, v] of mine) w.set(x, v * Math.log(1 + n / (freq.get(x) ?? 1)))
     return w
-  }, [app.games])
+  }, [app.games, d])
 
   const rows = useMemo(() => {
     const items = (d?.items ?? []).filter((i) => i.appId && !i.delisted && !owned.has(i.appId))
-    const genreScore = (i: DiscoverItem) => normalizeGenres(i.genres).reduce((n, x) => n + (myGenres.get(x) ?? 0), 0)
-    const top = [...myGenres.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([x]) => x)
+    const genreScore = (i: DiscoverItem) => {
+      const gs = normalizeGenres(i.genres)
+      return gs.length ? gs.reduce((n, x) => n + (genreWeights.get(x) ?? 0), 0) / Math.sqrt(gs.length) : 0
+    }
+    const top = [...genreWeights.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([x]) => x)
+    const wished = (d?.items ?? []).filter((i) => i.appId && wishlist.has(i.appId))
     return [
+      { key: 'wish', title: 'Ta liste de souhaits', hint: 'Une alerte te prévient quand un de ces jeux passe en promo', items: wished.sort((a, b) => (b.price?.discount ?? 0) - (a.price?.discount ?? 0)) },
       { key: 'promo', title: 'En promo', hint: 'Les plus grosses réductions', items: items.filter((i) => i.price && i.price.discount > 0).sort((a, b) => b.price!.discount - a.price!.discount) },
       {
         key: 'genres',
-        title: 'Dans tes genres',
-        hint: top.length ? top.join(' · ') : undefined,
-        items: items.filter((i) => genreScore(i) > 0 && !i.comingSoon).sort((a, b) => genreScore(b) - genreScore(a))
+        title: 'Pour toi',
+        hint: top.length ? `D'après tes genres : ${top.join(' · ')}` : undefined,
+        // Les 30 jeux qui collent le mieux, pas tous ceux qui partagent un genre.
+        items: items
+          .filter((i) => !i.comingSoon && genreScore(i) > 0)
+          .sort((a, b) => genreScore(b) - genreScore(a))
+          .slice(0, 30)
       },
       {
         key: 'compat',
@@ -95,15 +117,16 @@ export function Discover() {
       },
       { key: 'free', title: 'Gratuits', hint: undefined, items: items.filter((i) => i.free) }
     ].filter((r) => r.items.length)
-  }, [d, owned, myGenres, levels])
+  }, [d, owned, genreWeights, levels, wishlist])
   const home = filter === 'Tous' && !q.trim() && sort === 'az' && !activeCount(sel)
 
   const counts = useMemo(() => {
     const c: Record<string, number> = {}
     for (const i of d?.items ?? []) if (i.appId || i.notFound) c[kindOf(i)] = (c[kindOf(i)] ?? 0) + 1
     if (c['En promo']) c['Payants'] = (c['Payants'] ?? 0) + c['En promo']
+    c['Liste de souhaits'] = (d?.items ?? []).filter((i) => i.appId && wishlist.has(i.appId)).length
     return c
-  }, [d])
+  }, [d, wishlist])
 
   const list = useMemo(() => {
     const term = q.trim().toLowerCase()
@@ -111,6 +134,7 @@ export function Discover() {
       if (term && !(i.name ?? i.title).toLowerCase().includes(term)) return false
       if (!passes(i, FACETS, sel)) return false
       if (filter === 'Tous') return true
+      if (filter === 'Liste de souhaits') return !!i.appId && wishlist.has(i.appId)
       if (filter === 'Payants') return !!i.price && !i.free
       return kindOf(i) === filter
     })
@@ -122,7 +146,26 @@ export function Discover() {
       promo: (a, b) => (b.price?.discount ?? 0) - (a.price?.discount ?? 0)
     }
     return l.sort(by[sort])
-  }, [d, q, filter, sort, sel])
+  }, [d, q, filter, sort, sel, wishlist])
+
+  // Nouvelle recherche ou nouveau filtre : on repart du premier paquet.
+  const firstFilter = useRef(true)
+  useEffect(() => {
+    if (firstFilter.current) {
+      firstFilter.current = false
+      return
+    }
+    setShown(PAGE)
+  }, [q, filter, sort, sel])
+  // Paquet suivant quand le bas de la grille approche.
+  const sentinel = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = sentinel.current
+    if (!el) return
+    const io = new IntersectionObserver((e) => e[0]?.isIntersecting && setShown((n) => n + PAGE), { root: document.querySelector('.main'), rootMargin: '900px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [list.length, shown])
 
   if (!d) return <div className="page muted">Chargement…</div>
   const resolving = d.busy && d.resolved < d.total
@@ -193,7 +236,7 @@ export function Discover() {
       </div>
 
       <div className="row wrap" role="group" aria-label="Filtres" style={{ gap: 8 }}>
-        {(['Tous', 'Gratuits', 'En promo', 'Payants', 'À venir', 'Pas sur Steam'] as Filter[]).map((f) => (
+        {(['Tous', 'Liste de souhaits', 'Gratuits', 'En promo', 'Payants', 'À venir', 'Pas sur Steam'] as Filter[]).filter((f) => f !== 'Liste de souhaits' || counts[f] || filter === f).map((f) => (
           <button key={f} className={'chip' + (filter === f ? ' on' : '')} aria-pressed={filter === f} onClick={() => setFilter(f)}>
             {f}
             {f !== 'Tous' && counts[f] ? <span className="dim"> {counts[f]}</span> : null}
@@ -218,7 +261,7 @@ export function Discover() {
             </div>
             <div className="strip">
               {r.items.slice(0, 16).map((i) => (
-                <DiscoverTile key={i.title} item={i} owned={false} level={levels.get(i.title)} />
+                <DiscoverTile key={i.title} item={i} owned={false} level={levels.get(i.title)} wished={!!i.appId && wishlist.has(i.appId)} />
               ))}
             </div>
           </section>
@@ -226,11 +269,20 @@ export function Discover() {
       {home && <h2 className="sec">Tous les jeux</h2>}
 
       {list.length ? (
-        <div className="grid">
-          {list.map((i) => (
-            <DiscoverTile key={i.title} item={i} owned={!!i.appId && owned.has(i.appId)} level={levels.get(i.title)} />
-          ))}
-        </div>
+        <>
+          <div className="grid">
+            {list.slice(0, shown).map((i) => (
+              <DiscoverTile key={i.title} item={i} owned={!!i.appId && owned.has(i.appId)} level={levels.get(i.title)} wished={!!i.appId && wishlist.has(i.appId)} />
+            ))}
+          </div>
+          {shown < list.length && (
+            <div ref={sentinel} className="row" style={{ justifyContent: 'center' }}>
+              <button className="btn btn-sm" onClick={() => setShown((n) => n + PAGE)}>
+                Afficher plus ({list.length - shown} restants)
+              </button>
+            </div>
+          )}
+        </>
       ) : (
         <div className="empty">
           <strong>Aucun jeu ne correspond</strong>
@@ -297,11 +349,22 @@ export function PriceTag({ item: i, withPrice = true }: { item: DiscoverItem; wi
   return <span style={{ fontWeight: 700, color: 'var(--soft)' }}>{euros(i.price.final)}</span>
 }
 
-function DiscoverTile({ item: i, owned, level }: { item: DiscoverItem; owned: boolean; level?: Level }) {
-  const { go } = useApp()
+function DiscoverTile({ item: i, owned, level, wished }: { item: DiscoverItem; owned: boolean; level?: Level; wished: boolean }) {
+  const { state, go, run } = useApp()
   const open = !!(i.appId || i.notFound)
   return (
     <article className="tile tile-open discover-download-tile">
+      {i.appId && !owned && (
+        <button
+          className={'fav' + (wished ? ' on' : '')}
+          aria-label={wished ? 'Retirer de la liste de souhaits' : 'Ajouter à la liste de souhaits'}
+          title={wished ? 'Retirer de la liste de souhaits' : 'Ajouter à la liste de souhaits (alerte en cas de promo)'}
+          aria-pressed={wished}
+          onClick={() => run(toggleWish(i.appId!, state.settings.wishlist ?? [], state.settings.wishlistSeen ?? {}, i.price?.discount ?? 0), wished ? undefined : 'Ajouté à ta liste de souhaits')}
+        >
+          <Icon name="heart" size={16} />
+        </button>
+      )}
     <button
       className="discover-open"
       disabled={!open}

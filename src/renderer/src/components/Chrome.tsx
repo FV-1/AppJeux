@@ -1,14 +1,49 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp, type Route } from '../lib/app'
 import { displayName, playtime, size } from '../lib/format'
-import { useHardware } from './FicheParts'
+import { refreshDisks, useHardware } from './FicheParts'
 import { Icon, type IconName } from './Icon'
+import { collectionGames, matchesSearch } from '../lib/libraryFacets'
+import { visual } from '../lib/visual'
+import { Cover } from './common'
 
 export function TitleBar() {
-  const { state, route, go, back, forward, canBack, canForward, game, setBigPicture } = useApp()
+  const { state, go, back, forward, canBack, canForward, game, setBigPicture, run } = useApp()
   const [q, setQ] = useState('')
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
   const input = useRef<HTMLInputElement>(null)
   const running = state.running ? game(state.running.gameId) : undefined
+
+  // Recherche rapide : les jeux qui correspondent (nom d'abord, puis genres, studios, collections, notes).
+  const term = q.trim().toLowerCase()
+  const results = useMemo(() => {
+    if (!term) return []
+    const name = (n: string) => (n.startsWith(term) ? 0 : n.includes(term) ? 1 : 2)
+    return state.games
+      .filter((g) => matchesSearch(g, term, state.collections))
+      .sort((a, b) => name(displayName(a).toLowerCase()) - name(displayName(b).toLowerCase()) || (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0))
+      .slice(0, 7)
+  }, [term, state.games, state.collections])
+  useEffect(() => setActive(0), [term])
+
+  const close = () => {
+    setOpen(false)
+    setQ('')
+    input.current?.blur()
+  }
+  /** Entrée : ouvre la Fiche choisie ; Ctrl + Entrée : lance le jeu ; dernière ligne : tous les résultats. */
+  const choose = (i: number, launch = false) => {
+    const g = results[i]
+    if (!g) {
+      go({ page: 'library', query: q })
+      close()
+      return
+    }
+    if (launch && !g.missing && !state.running) void run(window.api.launch(g.id))
+    else go({ page: 'game', id: g.id })
+    close()
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -22,9 +57,6 @@ export function TitleBar() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // Le champ suit la recherche de la page affichée, y compris après Précédent / Suivant.
-  const routeQuery = route.page === 'library' ? (route.query ?? '') : ''
-  useEffect(() => setQ(routeQuery), [routeQuery])
 
   return (
     <header className="titlebar">
@@ -34,27 +66,72 @@ export function TitleBar() {
       <button className="nav-btn" aria-label="Suivant" disabled={!canForward} onClick={forward}>
         <Icon name="forward" size={16} />
       </button>
-      <label className="search">
-        <Icon name="search" size={15} />
-        <input
-          ref={input}
-          aria-label="Rechercher un jeu"
-          placeholder="Rechercher un jeu…"
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value)
-            // Une seule entrée d'historique pour toute la frappe : Précédent ramène à la page d'avant la recherche.
-            go({ page: 'library', query: e.target.value }, { replace: route.page === 'library' && route.query !== undefined })
-          }}
-          onKeyDown={(e) => {
-            if (e.key !== 'Escape') return
-            setQ('')
-            if (route.page === 'library' && route.query) go({ page: 'library', query: '' }, { replace: true })
-            input.current?.blur()
-          }}
-        />
-        <kbd>Ctrl K</kbd>
-      </label>
+      <div className="search-wrap">
+        <label className="search">
+          <Icon name="search" size={15} />
+          <input
+            ref={input}
+            role="combobox"
+            aria-expanded={open && !!term}
+            aria-controls="quick-results"
+            aria-activedescendant={open && term ? `quick-${active}` : undefined}
+            aria-label="Rechercher un jeu"
+            placeholder="Aller à un jeu…"
+            value={q}
+            onFocus={() => setOpen(true)}
+            onBlur={() => setTimeout(() => setOpen(false), 150)}
+            onChange={(e) => {
+              setQ(e.target.value)
+              setOpen(true)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') close()
+              else if (e.key === 'ArrowDown') {
+                e.preventDefault()
+                setActive((a) => Math.min(results.length, a + 1))
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault()
+                setActive((a) => Math.max(0, a - 1))
+              } else if (e.key === 'Enter' && term) choose(active, e.ctrlKey)
+            }}
+          />
+          <kbd>Ctrl K</kbd>
+        </label>
+        {open && term && (
+          <div className="quick-results fade-in" id="quick-results" role="listbox" aria-label="Jeux trouvés">
+            {results.map((g, i) => (
+              <button
+                key={g.id}
+                id={`quick-${i}`}
+                role="option"
+                aria-selected={i === active}
+                className={'quick-item' + (i === active ? ' on' : '')}
+                onMouseEnter={() => setActive(i)}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={(e) => choose(i, e.ctrlKey)}
+              >
+                <Cover src={visual(g, 'cover')} title={displayName(g)} missing={g.missing} />
+                <span className="grow">
+                  <b>{displayName(g)}</b>
+                  <small className="muted">{g.playtimeSec ? playtime(g.playtimeSec) : 'Jamais joué'}</small>
+                </span>
+                {i === active && !g.missing && <kbd title="Ctrl + Entrée pour lancer">Ctrl ↵ Jouer</kbd>}
+              </button>
+            ))}
+            <button
+              id={`quick-${results.length}`}
+              role="option"
+              aria-selected={active === results.length}
+              className={'quick-item all' + (active === results.length ? ' on' : '')}
+              onMouseEnter={() => setActive(results.length)}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => choose(results.length)}
+            >
+              <Icon name="search" size={15} /> {results.length ? 'Tous les résultats' : 'Aucun jeu trouvé · chercher'} dans la bibliothèque pour « {q.trim()} »
+            </button>
+          </div>
+        )}
+      </div>
       {running && (
         <button className="running-pill" style={{ border: 0 }} onClick={() => go({ page: 'game', id: running.id })}>
           <span className="dot" /> {displayName(running)}
@@ -72,6 +149,7 @@ const NAV: { page: Route['page']; label: string; icon: IconName }[] = [
   { page: 'library', label: 'Bibliothèque', icon: 'grid' },
   { page: 'discover', label: 'Découvrir', icon: 'compass' },
   { page: 'downloads', label: 'Téléchargements', icon: 'download' },
+  { page: 'stats', label: 'Statistiques', icon: 'chart' },
   // Affiché seulement quand des dossiers attendent une validation.
   { page: 'validate', label: 'À valider', icon: 'inbox' },
   { page: 'settings', label: 'Paramètres', icon: 'sliders' }
@@ -80,7 +158,10 @@ const NAV: { page: Route['page']; label: string; icon: IconName }[] = [
 function Collections({ active }: { active?: string }) {
   const { state, go, run } = useApp()
   const [adding, setAdding] = useState(false)
-  const count = (id: string) => state.games.filter((g) => g.collectionIds?.includes(id)).length
+  const count = (id: string) => {
+    const c = state.collections.find((x) => x.id === id)
+    return c ? collectionGames(c, state.games, state.collections).length : 0
+  }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <div className="row between" style={{ paddingRight: 6 }}>
@@ -101,6 +182,11 @@ function Collections({ active }: { active?: string }) {
           <span className="grow" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {c.name}
           </span>
+          {c.rules && (
+            <span className="dim" title="Collection automatique" style={{ display: 'grid' }}>
+              <Icon name="sliders" size={12} />
+            </span>
+          )}
           <span className="dim" style={{ fontWeight: 600 }}>
             {count(c.id)}
           </span>
@@ -154,6 +240,16 @@ export function Sidebar() {
         ? 'discover'
         : route.page
   const libBytes = state.games.reduce((a, g) => a + (g.sizeBytes ?? 0), 0)
+  // Jeu ajouté, retiré ou dont le Poids change (extraction, désinstallation) : l'espace libre est relu.
+  const firstRender = useRef(true)
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false
+      return
+    }
+    const t = setTimeout(() => void refreshDisks().catch(() => undefined), 1500)
+    return () => clearTimeout(t)
+  }, [libBytes, state.games.length])
   const firstDrive = state.settings.libraryFolders[0]?.path.slice(0, 2).toUpperCase()
   const disk = hw?.disks.find((d) => d.mount.toUpperCase() === firstDrive) ?? hw?.disks[0]
 

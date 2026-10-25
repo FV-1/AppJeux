@@ -110,6 +110,21 @@ export function PopupHost() {
             text: latest.current.update.available?.notes || 'Une nouvelle version est prête à être installée.',
             actions: [{ label: 'Installer et redémarrer', run: () => void run(window.api.installUpdate()) }]
           }
+        case 'wishlist-sale':
+          return {
+            tone: 'ok', icon: 'heart', kicker: `Liste de souhaits · -${e.discount} %`, title: e.title,
+            text: e.price != null ? `En promo sur Steam à ${(e.price / 100).toFixed(2).replace('.', ',')} €` : 'En promo sur Steam',
+            actions: [
+              { label: 'Voir la fiche', run: () => go({ page: 'discoverGame', appId: e.appId, title: e.title }), desktopOnly: true },
+              { label: 'Page Steam', run: () => void run(window.api.openSteam(e.appId, 'store')) }
+            ]
+          }
+        case 'library-restored':
+          return {
+            tone: 'error', icon: 'warn', kicker: 'Bibliothèque récupérée', title: `Copie du ${new Date(e.date).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: e.date.length > 10 ? '2-digit' : undefined, minute: e.date.length > 10 ? '2-digit' : undefined })}`,
+            text: 'Le fichier de la bibliothèque était illisible : la dernière copie de secours a été reprise. Il est gardé à part (.corrompu).',
+            actions: []
+          }
       }
     },
     [go, run]

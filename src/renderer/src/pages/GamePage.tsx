@@ -1,3 +1,4 @@
+import { formatReleaseDate } from '@shared/dates'
 import { useEffect, useState } from 'react'
 import { PLATFORM_NAMES, type Game, type RequirementRow, type SecondaryAction, type Trailer, type VisualKind } from '@shared/types'
 import { CollectionMenu } from '../components/CollectionMenu'
@@ -13,7 +14,9 @@ import { Icon } from '../components/Icon'
 import { ControllerCompatCard } from '../components/ControllerCompat'
 import { NotesCard, TimeToBeatCard } from '../components/FicheExtras'
 import { uninstallGame, uninstallPrompt } from '../lib/uninstall'
-import { remaining } from '../lib/finish'
+import { finishTotal, remaining } from '../lib/finish'
+import { removeWithUndo } from '../lib/remove'
+import { RatingStars, StatusPicker } from '../components/GameStatus'
 import { useDescription } from '../lib/description'
 import { confirmAction } from '../components/Dialog'
 import { normalizeGenres } from '@shared/genres'
@@ -65,6 +68,18 @@ export function GamePage({ id }: { id: string }) {
     }
   }, [id])
   useEffect(() => setTab('pres'), [id])
+  // Raccourci F : ajouter ou retirer des favoris (hors champ de saisie).
+  const favorite = g?.favorite
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'f' || e.ctrlKey || e.altKey || e.metaKey) return
+      const t = e.target as HTMLElement
+      if (t.closest('input, textarea, select, [contenteditable="true"]') || document.querySelector('.overlay, .bp')) return
+      void run(window.api.updateGame(id, { favorite: !favorite }), favorite ? 'Retiré des favoris' : 'Ajouté aux favoris')
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [id, favorite, run])
   if (!g)
     return (
       <div className="page">
@@ -108,7 +123,10 @@ export function GamePage({ id }: { id: string }) {
 }
 
 function Hero({ game: g, trailer }: { game: Game; trailer?: Trailer }) {
-  const { state, go, run, toast } = useApp()
+  const { state, go, back, previous, run, toast } = useApp()
+  // Retour à la vue exacte d'où l'on vient (Collection, recherche, filtres) si c'était la Bibliothèque.
+  const fromLibrary = previous?.page === 'library' ? previous : undefined
+  const backLabel = (fromLibrary?.collectionId && state.collections.find((c) => c.id === fromLibrary.collectionId)?.name) || 'Bibliothèque'
   const [menu, setMenu] = useState(false)
   const hero = g.fiche?.hero ?? g.fiche?.cover
   useEffect(() => {
@@ -123,8 +141,8 @@ function Hero({ game: g, trailer }: { game: Game; trailer?: Trailer }) {
       {hero && <img decoding="async" className="hero-img" src={hero} alt="" style={g.missing ? { filter: 'grayscale(1)' } : undefined} />}
       {!g.missing && !g.fiche?.animated?.hero && <HeroVideo trailer={trailer} />}
       <div className="fade" />
-      <button className="btn hero-pill back" onClick={() => go({ page: 'library' })}>
-        <Icon name="back" size={16} /> Bibliothèque
+      <button className="btn hero-pill back" onClick={() => (fromLibrary ? back() : go({ page: 'library' }))}>
+        <Icon name="back" size={16} /> {backLabel}
       </button>
       <div className="in">
         <div className="hero-main">
@@ -214,7 +232,7 @@ function Hero({ game: g, trailer }: { game: Game; trailer?: Trailer }) {
 function HeroMeta({ game: g }: { game: Game }) {
   const f = g.fiche
   const v = usePcVerdict(f?.requirements, { drive: g.folder, installed: true })
-  const parts = [f?.developers[0], f?.releaseDate, normalizeGenres(f?.genres).slice(0, 2).join(' · ')].filter(Boolean)
+  const parts = [f?.developers[0], formatReleaseDate(f?.releaseDate), normalizeGenres(f?.genres).slice(0, 2).join(' · ')].filter(Boolean)
   if (!parts.length && (!v || v.level === 'unknown')) return null
   return (
     <div className="hero-meta">
@@ -235,7 +253,7 @@ function HeroMeta({ game: g }: { game: Game }) {
 
 /** Panneau de la bannière : Temps de jeu et avancement vers la durée moyenne, Plateforme et Poids. */
 function HeroProgress({ game: g }: { game: Game }) {
-  const total = g.timeToBeat?.normally ?? g.timeToBeat?.hastily
+  const total = finishTotal(g)
   const left = remaining(g)
   return (
     <aside className="hero-progress" aria-label="Progression">
@@ -244,6 +262,14 @@ function HeroProgress({ game: g }: { game: Game }) {
         <span className="hero-big">{playtime(g.playtimeSec)}</span>
         {!!total && !!g.playtimeSec && <span className="muted" style={{ fontSize: 13 }}>sur ≈ {playtime(total)}</span>}
       </div>
+      {/* Jeu Steam joué aussi hors AppJeux : le total vient de Steam. */}
+      {g.steamPlaytimeSec != null && (
+        <span className="muted" style={{ fontSize: 12.5 }}>
+          {g.appPlaytimeSec != null
+            ? `Relevé par Steam · ${playtime(g.appPlaytimeSec)} via AppJeux`
+            : `Steam : ${playtime(g.steamPlaytimeSec)}`}
+        </span>
+      )}
       {!!total && (
         <>
           <div className="bar" title={`${playtime(g.playtimeSec)} sur ≈ ${playtime(total)}`}>
@@ -260,6 +286,9 @@ function HeroProgress({ game: g }: { game: Game }) {
           </span>
         </>
       )}
+      <hr />
+      <StatusPicker game={g} compact />
+      <RatingStars game={g} />
       <hr />
       <dl>
         <div>
@@ -356,7 +385,7 @@ function Presentation({ game: g, trailer, mediaCount, onMedia }: { game: Game; t
               {f?.releaseDate && (
                 <>
                   <dt>Sortie</dt>
-                  <dd>{f.releaseDate}</dd>
+                  <dd>{formatReleaseDate(f.releaseDate)}</dd>
                 </>
               )}
               {!!f?.modes?.length && (
@@ -612,8 +641,7 @@ function Reglages({ game: g }: { game: Game }) {
                 className="btn btn-sm btn-danger"
                 onClick={async () => {
                   if (!(await confirmAction({ title: 'Retirer de la bibliothèque', message: `Retirer « ${displayName(g)} » de la bibliothèque ?`, detail: 'Les fichiers du jeu ne sont pas supprimés.', confirm: 'Retirer', tone: 'danger' }))) return
-                  await run(window.api.removeGame(g.id), 'Jeu retiré de la bibliothèque')
-                  go({ page: 'library' })
+                  if (await removeWithUndo([g.id], run, toast)) go({ page: 'library' })
                 }}
               >
                 Retirer de la bibliothèque

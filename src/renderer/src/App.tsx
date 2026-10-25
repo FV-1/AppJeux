@@ -25,6 +25,7 @@ const Storage = page(() => import('./pages/Storage'), 'Storage')
 const Validate = page(() => import('./pages/Validate'), 'Validate')
 const Welcome = page(() => import('./pages/Welcome'), 'Welcome')
 const DebugPage = page(() => import('./pages/Debug'), 'DebugPage')
+const Stats = page(() => import('./pages/Stats'), 'Stats')
 
 export function App() {
   const { state, route, bigPicture, setBigPicture, toast } = useApp()
@@ -92,6 +93,7 @@ export function App() {
                 {route.page === 'discover' && <Discover />}
                 {route.page === 'downloads' && <DownloadsPage />}
                 {route.page === 'debug' && <DebugPage />}
+                {route.page === 'stats' && <Stats />}
                 {route.page === 'discoverGame' && <DiscoverGame key={route.appId ?? route.title} appId={route.appId} title={route.title} />}
                 {route.page === 'steamGame' && <DiscoverGame key={'steam-' + route.appId} appId={route.appId} title={route.title} owned />}
                 {route.page === 'settings' && <Settings section={route.section} />}

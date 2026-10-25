@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
-import { CONTROLLER_MODES, type AppState, type Candidate, type ControllerSupport, type Game, type GamePatch, type MatchResult, type Settings, type SgdbImage, type TimeToBeat, type VisualKind } from '@shared/types'
+import { CONTROLLER_MODES, STATUS_NAMES, type AppState, type BatchOp, type CollectionRules, type GameStatus, type Candidate, type ControllerSupport, type Game, type GamePatch, type MatchResult, type Settings, type SgdbImage, type TimeToBeat, type VisualKind } from '@shared/types'
 import { dirSize, findExes, listSubfolders } from './files'
 import { detectPlatforms } from './platforms'
 import { colorScore, hexToOklab } from '@shared/color'
@@ -10,7 +10,7 @@ import { fetchBuffer, forgetAnalysis, loadAnalysis, samplesOf, saveAnalysis } fr
 import { cacheFicheImages, localPathOf, pruneGameImages, removeGameImages, savePoster, setLocalImage, setRemoteImage, shrinkCached } from './images'
 import { cleanName, rankExes } from './naming'
 import { buildFiche, findMatch, gameCategories, igdbTimeToBeat, sgdbAssets, steamAboutHtml, steamController } from './sources'
-import { loadData, saveData, saveNow, type PersistedData } from './store'
+import { fromRaw, loadData, saveData, saveNow, serialize, type PersistedData } from './store'
 
 /** Dossiers courants dans une bibliothèque qui ne sont pas des jeux : on ne leur cherche pas de Fiche. */
 const NOT_A_GAME = /^(_.*|redist|commonredist|redistributables?|mods?|saves?|sauvegardes?|backups?|tools?|outils|utils?|crack|patch(es)?|updates?|dlcs?)$/i
@@ -352,8 +352,13 @@ export class Library {
   updateGame(id: string, patch: GamePatch): void {
     const g = this.game(id)
     if (patch.controllerMode !== undefined && !CONTROLLER_MODES.includes(patch.controllerMode)) throw new Error('Mode de manette inconnu')
-    const { fiche, ...rest } = patch
+    if (patch.rating != null && !(Number.isInteger(patch.rating) && patch.rating >= 0 && patch.rating <= 5)) throw new Error('Note invalide')
+    const { fiche, status, ...rest } = patch
     Object.assign(g, rest)
+    if (rest.rating === 0) g.rating = undefined
+    // Ancien bouton « Marquer comme terminé » : il fixe le statut correspondant.
+    if (status === undefined && rest.finished !== undefined) this.setStatus(g, rest.finished ? 'finished' : null)
+    if (status !== undefined) this.setStatus(g, status)
     if (fiche) {
       g.fiche = {
         source: 'manual',
@@ -368,6 +373,27 @@ export class Library {
       }
     }
     if (patch.folder) g.missing = !existsSync(patch.folder)
+    this.changed()
+  }
+
+  /** Statut choisi (null : revenir au statut déduit du temps de jeu) ; « Terminé » et « 100 % » valent « fini ». */
+  private setStatus(g: Game, status: GameStatus | null): void {
+    if (status !== null && !(status in STATUS_NAMES)) throw new Error('Statut inconnu')
+    g.status = status ?? undefined
+    g.finished = status === 'finished' || status === 'completed' ? true : undefined
+    g.finishedAt = g.finished ? (g.finishedAt ?? Date.now()) : undefined
+  }
+
+  /** Modification groupée (sélection multiple) : un seul enregistrement et un seul envoi à l'interface. */
+  batchGames(ids: string[], op: BatchOp): void {
+    const set = new Set(ids)
+    for (const g of this.data.games) {
+      if (!set.has(g.id)) continue
+      if (op.favorite !== undefined) g.favorite = op.favorite
+      if (op.status !== undefined) this.setStatus(g, op.status)
+      if (op.addCollection && !g.collectionIds?.includes(op.addCollection)) g.collectionIds = [...(g.collectionIds ?? []), op.addCollection]
+      if (op.removeCollection) g.collectionIds = g.collectionIds?.filter((c) => c !== op.removeCollection)
+    }
     this.changed()
   }
 
@@ -467,13 +493,72 @@ export class Library {
     return sgdbAssets(this.settings, kind, title, g.fiche?.steamAppId, animated)
   }
 
-  async removeGame(id: string): Promise<void> {
-    const g = this.data.games.find((x) => x.id === id)
-    this.data.games = this.data.games.filter((x) => x.id !== id)
+  /** Derniers jeux retirés, encore récupérables : leurs images ne sont supprimées qu'après ce délai. */
+  private removed: { games: { game: Game; index: number }[]; timer: NodeJS.Timeout } | null = null
+  static readonly UNDO_MS = 15_000
+
+  removeGame(id: string): void {
+    this.removeGames([id])
+  }
+
+  /** Retire des jeux de la Bibliothèque ; restoreRemoved les remet pendant UNDO_MS, ensuite leurs images sont supprimées. */
+  removeGames(ids: string[]): void {
+    this.purgeRemoved()
+    const set = new Set(ids)
+    const games = this.data.games.map((game, index) => ({ game, index })).filter(({ game }) => set.has(game.id))
+    if (!games.length) return
+    this.data.games = this.data.games.filter((x) => !set.has(x.id))
     // Un jeu de Plateforme retiré à la main ne doit pas revenir au prochain import.
-    if (g?.platform) this.data.settings.ignored = [...this.settings.ignored, g.folder]
+    const platformFolders = games.filter(({ game }) => game.platform).map(({ game }) => game.folder)
+    if (platformFolders.length) this.data.settings.ignored = [...this.settings.ignored, ...platformFolders]
+    this.removed = { games, timer: setTimeout(() => this.purgeRemoved(), Library.UNDO_MS) }
     this.changed()
-    await Promise.all([removeGameImages(id), forgetAnalysis(id).catch(() => undefined)])
+  }
+
+  /** Remet les derniers jeux retirés à leur place ; renvoie leur nombre (0 si le délai est passé). */
+  restoreRemoved(): number {
+    const r = this.removed
+    if (!r) return 0
+    clearTimeout(r.timer)
+    this.removed = null
+    for (const { game, index } of [...r.games].sort((a, b) => a.index - b.index)) {
+      if (this.data.games.some((g) => g.id === game.id)) continue
+      this.data.games.splice(Math.min(index, this.data.games.length), 0, game)
+      if (game.platform) this.data.settings.ignored = this.settings.ignored.filter((p) => !samePath(p, game.folder))
+    }
+    this.refreshMissing()
+    this.changed()
+    return r.games.length
+  }
+
+  /** Suppression définitive des images des jeux retirés (délai d'annulation passé). */
+  private purgeRemoved(): void {
+    const r = this.removed
+    if (!r) return
+    clearTimeout(r.timer)
+    this.removed = null
+    for (const { game } of r.games) void Promise.all([removeGameImages(game.id), forgetAnalysis(game.id).catch(() => undefined)]).catch(() => undefined)
+  }
+
+  /* ---------- Export / import ---------- */
+
+  /** Toute la bibliothèque, telle qu'enregistrée sur le disque (sans la partie en cours). */
+  exportData(): string {
+    return serialize({ ...this.data, activeSession: undefined })
+  }
+
+  /** Remplace la bibliothèque par un export ; les clés et dossiers propres à ce PC restent s'ils manquent dans l'export. */
+  importData(json: string): number {
+    const next = fromRaw(JSON.parse(json))
+    next.activeSession = undefined
+    for (const key of ['igdbClientId', 'igdbClientSecret', 'steamGridDbKey', 'steamApiKey', 'downloadFolder', 'updatesFolder'] as const) {
+      if (!next.settings[key]) next.settings[key] = this.settings[key]
+    }
+    next.settings.onboarded = true
+    this.data = next
+    this.refreshMissing()
+    this.changed()
+    return next.games.length
   }
 
   /** Ajoute à la Bibliothèque les jeux installés par les Plateformes activées. Renvoie le nombre d'ajouts. */
@@ -544,6 +629,7 @@ export class Library {
     const g = this.game(id)
     if (!existsSync(g.folder)) return
     g.sizeBytes = await dirSize(g.folder)
+    g.sizeAt = Date.now()
     this.changed()
   }
 
@@ -580,13 +666,13 @@ export class Library {
 
   /* ---------- Collections ---------- */
 
-  createCollection(name: string): string {
+  createCollection(name: string, rules?: CollectionRules): string {
     const clean = name.trim()
     if (!clean) throw new Error('Donne un nom à la collection')
     const existing = this.data.collections.find((c) => c.name.toLowerCase() === clean.toLowerCase())
     if (existing) return existing.id
     const id = randomUUID()
-    this.data.collections.push({ id, name: clean })
+    this.data.collections.push(rules ? { id, name: clean, rules: cleanRules(rules) } : { id, name: clean })
     this.changed()
     return id
   }
@@ -595,6 +681,14 @@ export class Library {
     const c = this.data.collections.find((x) => x.id === id)
     if (!c || !name.trim()) return
     c.name = name.trim()
+    this.changed()
+  }
+
+  /** Règles d'une collection automatique. */
+  setCollectionRules(id: string, rules: CollectionRules): void {
+    const c = this.data.collections.find((x) => x.id === id)
+    if (!c?.rules) return
+    c.rules = cleanRules(rules)
     this.changed()
   }
 
@@ -672,11 +766,31 @@ export class Library {
   /* ---------- Sessions de jeu ---------- */
 
   private heartbeatSavedAt = 0
+  /** Début de la portion de partie en cours (après une veille ou une inactivité, la partie repart de là). */
+  private segmentStart: number | null = null
+  /** Portions déjà enregistrées de la partie en cours (la durée minimale ne vaut que pour une partie entière). */
+  private segments = 0
 
   sessionStarted(gameId: string, startedAt: number): void {
     this.running = { gameId, startedAt }
+    this.segmentStart = startedAt
+    this.segments = 0
     this.data.activeSession = { gameId, startedAt, lastSeenAt: startedAt }
     this.heartbeatSavedAt = startedAt
+    this.changed()
+  }
+
+  /**
+   * Partie interrompue (veille du PC, inactivité) : la portion jouée est enregistrée, la pause n'est pas comptée.
+   * Le chronomètre affiché est décalé d'autant pour ne montrer que le temps joué.
+   */
+  sessionPaused(end: number, resumedAt: number): void {
+    const r = this.running
+    if (!r || this.segmentStart == null || resumedAt <= end) return
+    if (this.recordSession(r.gameId, this.segmentStart, end, false)) this.segments++
+    this.segmentStart = resumedAt
+    this.running = { gameId: r.gameId, startedAt: r.startedAt + (resumedAt - end) }
+    this.data.activeSession = { gameId: r.gameId, startedAt: resumedAt, lastSeenAt: resumedAt }
     this.changed()
   }
 
@@ -690,21 +804,33 @@ export class Library {
     saveData(this.data)
   }
 
-  sessionEnded(gameId: string, start: number, end: number): void {
+  /** Fin de partie ; renvoie vrai si du temps de jeu a été compté (faux pour une partie trop courte). */
+  sessionEnded(gameId: string, start: number, end: number): boolean {
+    const from = this.segmentStart ?? start
+    const whole = this.segments === 0
     this.running = null
+    this.segmentStart = null
+    this.segments = 0
     this.data.activeSession = undefined
-    this.recordSession(gameId, start, end)
+    const counted = this.recordSession(gameId, from, end, whole) || !whole
     this.changed()
+    // Le Poids change avec les mises à jour du jeu : recalculé au plus une fois par jour, en arrière-plan.
+    const g = this.data.games.find((x) => x.id === gameId)
+    if (counted && g && Date.now() - (g.sizeAt ?? 0) > 86_400_000) void this.recomputeSize(gameId).catch(() => undefined)
+    return counted
   }
 
-  private recordSession(gameId: string, start: number, end: number): void {
+  /** Enregistre une Session ; une partie entière plus courte que la durée minimale n'est pas comptée. */
+  private recordSession(gameId: string, start: number, end: number, applyMin = true): boolean {
     const g = this.data.games.find((x) => x.id === gameId)
-    if (!g || end <= start) return
+    if (!g || end <= start) return false
     const sec = Math.round((end - start) / 1000)
+    if (applyMin && sec < (this.settings.minSessionSec ?? 0)) return false
     g.sessions.push({ start, end })
     g.playtimeSec += sec
     g.lastPlayedAt = end
     g.lastSessionSec = sec
+    return true
   }
 
   /** Partie restée ouverte (PC éteint ou AppJeux arrêté en pleine partie) : comptée jusqu'au dernier passage enregistré. */
@@ -715,4 +841,12 @@ export class Library {
     this.recordSession(s.gameId, s.startedAt, s.lastSeenAt)
     saveData(this.data)
   }
+}
+
+/** Règles d'une collection automatique, débarrassées des familles vides. */
+function cleanRules(rules: CollectionRules): CollectionRules {
+  const sel: Record<string, string[]> = {}
+  for (const [k, v] of Object.entries(rules?.sel ?? {})) if (Array.isArray(v) && v.length) sel[k] = v.filter((x) => typeof x === 'string')
+  const q = typeof rules?.q === 'string' ? rules.q.trim() : ''
+  return q ? { sel, q } : { sel }
 }

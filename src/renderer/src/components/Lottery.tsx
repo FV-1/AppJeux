@@ -122,10 +122,28 @@ function makeConfetti(n = 42): CSSProperties[] {
   })
 }
 
+/** Commande du mode manette : chaque nouvel envoi (n différent) est exécuté une fois. */
+export type LotteryCommand = { key: 'spin' | 'primary' | 'prevPool' | 'nextPool' | 'close'; n: number }
+
 /**
  * Fenêtre de la loterie. `actions` affiche les boutons proposés pour le jeu tiré (Jouer, Voir la fiche…).
+ * Mode manette (`command`) : le mode manette envoie les commandes ; la loterie n'écoute plus le clavier, et
+ * `onPrimary` reçoit le gagnant quand A est pressé après le tirage.
  */
-export function Lottery({ pools, onClose, actions }: { pools: LotteryPool[]; onClose: () => void; actions: (winner: LotteryEntry) => ReactNode }) {
+export function Lottery({
+  pools,
+  onClose,
+  actions,
+  command,
+  onPrimary
+}: {
+  pools: LotteryPool[]
+  onClose: () => void
+  actions: (winner: LotteryEntry) => ReactNode
+  command?: LotteryCommand | null
+  onPrimary?: (winner: LotteryEntry) => void
+}) {
+  const pad = command !== undefined
   const { state } = useApp()
   const usable = pools.filter((p) => p.entries.length > 0)
   const [poolKey, setPoolKey] = useState(usable[0]?.key)
@@ -247,7 +265,30 @@ export function Lottery({ pools, onClose, actions }: { pools: LotteryPool[]; onC
     if (soundOn) sfx('launch', true, theme)
   }
 
+  // Commandes du mode manette.
+  const lastCommand = useRef(0)
   useEffect(() => {
+    if (!command || command.n === lastCommand.current) return
+    lastCommand.current = command.n
+    const busy = phase === 'spinning' || phase === 'loading'
+    if (command.key === 'close') {
+      if (!busy) onClose()
+    } else if (command.key === 'spin') void spin()
+    else if (command.key === 'primary') {
+      if (phase === 'done' && winner) onPrimary?.(winner)
+      else void spin()
+    } else if (!busy && usable.length > 1) {
+      const i = usable.findIndex((x) => x.key === pool?.key)
+      const next = usable[(i + (command.key === 'nextPool' ? 1 : -1) + usable.length) % usable.length]
+      setPoolKey(next.key)
+      setPhase('idle')
+      setWinner(null)
+      setConfetti([])
+    }
+  })
+
+  useEffect(() => {
+    if (pad) return
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
       // Espace / Entrée relancent, sauf sur un bouton (qui a son propre comportement).
@@ -261,7 +302,7 @@ export function Lottery({ pools, onClose, actions }: { pools: LotteryPool[]; onC
   })
 
   return createPortal(
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && phase !== 'spinning' && onClose()}>
+    <div className={'overlay' + (pad ? ' lottery-pad' : '')} onMouseDown={(e) => e.target === e.currentTarget && phase !== 'spinning' && onClose()}>
       <div className={'modal lottery fade-in ' + phase} role="dialog" aria-modal="true" aria-label="Loterie">
         <div className="row between">
           <div className="row" style={{ gap: 12 }}>
@@ -368,7 +409,7 @@ export function Lottery({ pools, onClose, actions }: { pools: LotteryPool[]; onC
                     <Icon name="dice" size={18} /> {phase === 'spinning' ? 'Tirage en cours…' : phase === 'loading' ? 'Préparation…' : 'Tirer au sort'}
                   </button>
                   <span className="dim" style={{ fontSize: 12.5 }}>
-                    Espace pour lancer · Échap pour fermer
+                    {pad ? 'A pour tirer · LB RB pour changer de tirage · B pour fermer' : 'Espace pour lancer · Échap pour fermer'}
                   </span>
                 </>
               )}

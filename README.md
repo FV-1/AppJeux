@@ -84,6 +84,14 @@ $env:APPJEUX_TEST_DS4 = '1'; npx vitest run src/main/controllerCompat.manual.tes
 
 Essais manuels conseillés : DualSense en USB puis en Bluetooth ; un jeu Steam ; un jeu hors Steam en mode Manette Xbox ; DS4Windows déjà ouvert avant le lancement ; un autre remappeur ouvert ; débrancher puis rebrancher la manette en cours de partie ; retour au mode manette en fin de partie.
 
+## Temps de jeu, statuts et sauvegardes
+
+- **Temps de jeu** : la mise en veille du PC n'est jamais comptée (la partie s'arrête à la veille et reprend au réveil). Les parties de moins d'une minute sont ignorées et l'inactivité peut être exclue (Paramètres › Général › Temps de jeu). Avec une clé Steam, le temps relevé par Steam sert de total pour un jeu Steam s'il est plus grand.
+- **Statut et note** : chaque jeu a un statut (À jouer, En cours, Terminé, 100 %, Abandonné ; déduit du temps de jeu tant qu'il n'est pas choisi) et une note sur 5, utilisés par les filtres, le tri, « À finir » et la loterie.
+- **Collections automatiques** : depuis des filtres de la Bibliothèque, « Collection automatique » enregistre une collection qui se remplit seule.
+- **Sauvegardes** : la version précédente de `bibliotheque.json` est gardée à chaque enregistrement (`bibliotheque.precedente.json`), et une copie par jour dans `sauvegardes` (7 gardées). Si le fichier est illisible au démarrage, la copie lisible la plus récente est reprise et un popup le signale. Paramètres › Général › Sauvegardes : exporter ou importer toute la bibliothèque.
+- **Liste de souhaits** : le cœur d'un jeu de Découvrir le suit ; les prix sont relus chaque jour et une notification annonce chaque nouvelle promo.
+
 ## Debug
 
 **Paramètres › Développeur › Ouvrir** donne accès à l’espace **Debug**, en cinq vues : vue d’ensemble, Données / SQL, Images, Réseau et Journal. Le diagnostic est disponible dans l’application installée comme en développement ; il ne requiert pas d’ouvrir les DevTools.
