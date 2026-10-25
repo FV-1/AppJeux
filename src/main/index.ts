@@ -1,35 +1,34 @@
-import { Downloads } from './downloads'
-import { GoFileBrowser } from './gofile'
-import { importCompletedDownload, stopExtractions } from './downloadImport'
-import { VirusTotal } from './virusTotal'
-import { virusTotalKey, virusTotalConfigured, setVirusTotalKey } from './virusTotalKey'
-import { DebugService, debugCsv } from './debugService'
-import { captureConsole, captureNodeNetwork, debugLog } from './debugLog'
-import { captureChromiumNetwork } from './debugElectron'
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, net, Notification, powerMonitor, protocol, session, shell, Tray } from 'electron'
-import { basename, join, normalize, sep } from 'node:path'
-import { Overlay } from './overlay'
-import { allowFps, cleanPresentMon, FpsMeter, fpsStatus, installPresentMon, presentMonPath } from './fps'
-import { pathToFileURL } from 'node:url'
-import type { Api, AppState, AskOptions, BatchOp, CollectionRules, DownloadTask, Game, GamePatch, MatchResult, PopupEvent, Settings, Trailer, VisualKind } from '@shared/types'
-import { Discover } from './discover'
-import { SteamLibrary } from './steamLibrary'
-import { Updater } from './updater'
-import { audioOutputs, focusProcesses, helperProcesses, muteProcesses, unmuteProcesses, onGuideButton, setAudioOutput, startPadHelper, stopXInput, systemVolume, xinputBattery, xinputRumble } from './xinput'
-import { fetchBuffer, vividColor } from './coverTheme'
-import { localPathOf } from './images'
+import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, net, Notification, powerMonitor, protocol, session, shell, Tray } from 'electron'
+import { execFile } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { imagesRoot } from './images'
+import { readFile } from 'node:fs/promises'
+import { basename, join, normalize, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import type { AppState, AskOptions, DownloadTask, Game, PopupEvent, Settings } from '@shared/types'
+import { ControllerCompat, systemDeps, type CompatLease } from './controllerCompat'
+import { fetchBuffer, vividColor } from './coverTheme'
+import { captureChromiumNetwork } from './debugElectron'
+import { captureConsole, captureNodeNetwork, debugLog } from './debugLog'
+import { DebugService } from './debugService'
+import { Discover } from './discover'
+import { importCompletedDownload, stopExtractions } from './downloadImport'
+import { Downloads } from './downloads'
+import { cleanPresentMon, FpsMeter, fpsStatus, presentMonPath } from './fps'
+import { GoFileBrowser } from './gofile'
+import { imagesRoot, localPathOf } from './images'
+import { registerIpc, type MainContext } from './ipc'
 import { launchExe, SessionTracker } from './launcher'
 import { Library } from './library'
-import { backupDir, restoredFrom } from './store'
-import { igdbTrailers, searchMatches, steamTrailers, testKeys } from './sources'
-import { ControllerCompat, systemDeps, type CompatLease } from './controllerCompat'
-import { hardware, listProcesses, powershell, setFastProcessList } from './windows'
-import { unmaskPatch } from '@shared/secrets'
-import { execFile, spawn } from 'node:child_process'
-import { readdir, stat } from 'node:fs/promises'
+import { Overlay } from './overlay'
+import { downloadPopupEvent, systemNotice } from './popups'
+import { SteamLibrary } from './steamLibrary'
+import { withSteamPlaytime } from './steamPlaytime'
+import { restoredFrom } from './store'
+import { Updater } from './updater'
+import { VirusTotal } from './virusTotal'
+import { virusTotalConfigured, virusTotalKey } from './virusTotalKey'
+import { listProcesses, setFastProcessList } from './windows'
+import { focusProcesses, helperProcesses, muteProcesses, onGuideButton, startPadHelper, stopXInput, unmuteProcesses, xinputBattery } from './xinput'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'appjeux', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }
@@ -210,9 +209,6 @@ async function stopGame(): Promise<number> {
   return pids.length
 }
 
-/** Bandes-annonces déjà lues, par Fiche (numéro Steam et titre). */
-const trailerCache = new Map<string, { trailers: Trailer[]; at: number }>()
-
 const colorCache = new Map<string, [number, number, number] | null>()
 async function coverColor(id: string): Promise<[number, number, number] | null> {
   const url = library.game(id).fiche?.cover
@@ -320,27 +316,9 @@ function createTray(): void {
   tray.on('click', showWindow)
 }
 
-/**
- * Temps de jeu relevé par Steam ajouté aux jeux Steam de la Bibliothèque. S'il dépasse celui d'AppJeux (jeu joué
- * hors AppJeux), il sert de total et de date de dernière partie ; le temps d'AppJeux reste dans appPlaytimeSec.
- */
-function withSteamPlaytime(games: Game[]): Game[] {
-  const owned = steamLibrary.state.games
-  if (!owned.length) return games
-  const byId = new Map(owned.map((o) => [String(o.appId), o]))
-  const count = library.settings.countSteamPlaytime !== false
-  return games.map((g) => {
-    const o = g.platform === 'steam' && g.platformId ? byId.get(g.platformId) : undefined
-    if (!o?.playtimeMin) return g
-    const steamSec = o.playtimeMin * 60
-    if (!count || steamSec <= g.playtimeSec) return { ...g, steamPlaytimeSec: steamSec }
-    return { ...g, steamPlaytimeSec: steamSec, appPlaytimeSec: g.playtimeSec, playtimeSec: steamSec, lastPlayedAt: Math.max(g.lastPlayedAt ?? 0, o.lastPlayed ?? 0) || undefined }
-  })
-}
-
 const fullState = (): AppState => {
   const snap = library.snapshot()
-  return { ...snap, games: withSteamPlaytime(snap.games), update: updater.status, steam: steamLibrary.state }
+  return { ...snap, games: withSteamPlaytime(snap.games, steamLibrary.state.games, library.settings.countSteamPlaytime !== false), update: updater.status, steam: steamLibrary.state }
 }
 
 let broadcastQueued = false
@@ -358,17 +336,6 @@ function broadcast(): void {
 }
 
 const notice = (text: string, error = false) => win?.webContents.send('notice', { text, error })
-
-/** Texte de la notification Windows d'un popup (seulement ceux qui valent d'interrompre l'utilisateur). */
-function systemNotice(e: PopupEvent): { title: string; body: string } | null {
-  if (e.kind === 'download-ready') return { title: 'Prêt à jouer', body: `${e.title} est téléchargé et ajouté à ta bibliothèque.` }
-  if (e.kind === 'download-done') return { title: 'Téléchargement terminé', body: e.title }
-  if (e.kind === 'download-failed') return { title: 'Téléchargement interrompu', body: `${e.title}${e.text ? ` : ${e.text}` : ''}` }
-  if (e.kind === 'import-failed') return { title: 'Extraction impossible', body: e.title }
-  if (e.kind === 'update') return { title: 'Mise à jour disponible', body: `AppJeux ${e.version} est prêt à être installé.` }
-  if (e.kind === 'wishlist-sale') return { title: `${e.title} : -${e.discount} %`, body: e.price != null ? `En promo sur Steam à ${(e.price / 100).toFixed(2).replace('.', ',')} €` : 'En promo sur Steam' }
-  return null
-}
 
 /**
  * Popup dans l'appli (mode bureau et mode manette). Si AppJeux est caché (partie en cours, zone de notification),
@@ -391,10 +358,8 @@ function popup(e: PopupEvent): void {
 
 /** Téléchargement fini : popup selon son issue. */
 function downloadPopup(task: DownloadTask): void {
-  if (task.status === 'error') popup({ kind: 'download-failed', title: task.title, text: task.error })
-  else if (task.importStatus === 'added' && task.gameId) popup({ kind: 'download-ready', gameId: task.gameId, title: task.title })
-  else if (task.importStatus === 'manual') popup({ kind: 'download-done', title: task.title, text: task.importMessage })
-  else if (task.importStatus === 'error') popup({ kind: 'import-failed', title: task.title, text: task.importMessage })
+  const e = downloadPopupEvent(task)
+  if (e) popup(e)
 }
 
 /** Scan suivi d'un popup s'il a trouvé quelque chose (jeux de Plateforme ajoutés, dossiers à valider). */
@@ -513,393 +478,44 @@ async function releaseCompat(): Promise<void> {
   await compat.release(lease)
 }
 
-type Handlers = { [K in keyof Api]: Api[K] extends (...a: infer A) => infer R ? (...a: A) => R | Awaited<R> : never }
-
-function registerIpc(): void {
-  const pickFolder = async (title: string): Promise<string | null> => {
-    const r = await dialog.showOpenDialog(win!, { title, properties: ['openDirectory'] })
-    return r.canceled ? null : r.filePaths[0]
-  }
-  const chooseDownloadFolder = async (): Promise<boolean> => {
-    const result = await dialog.showOpenDialog(win!, { title: 'Choisir le dossier des téléchargements et des jeux extraits', defaultPath: library.settings.downloadFolder || app.getPath('downloads'), properties: ['openDirectory', 'createDirectory'] })
-    if (result.canceled || !result.filePaths[0]) return false
-    library.updateSettings({ downloadFolder: result.filePaths[0] })
-    library.addLibraryFolder(result.filePaths[0])
-    return true
-  }
-
-  const handlers: Omit<Handlers, 'onState' | 'onDiscover' | 'onPadGuide' | 'onSessionEnded' | 'onPopup' | 'onVisibility' | 'onNotice' | 'onAsk' | 'setZoom' | 'getZoom'> = {
-    debugState: force => debug.state(!!force),
-    debugImages: () => debug.imageList(),
-    debugQuery: sql => debug.query(sql),
-    debugCapture: enabled => { debugLog.capturing = !!enabled },
-    debugClear: kind => { if (!['network', 'events', 'all'].includes(kind)) throw new Error('Journal inconnu'); debugLog.clear(kind) },
-    debugOpen: async (location, imageId) => {
-      if (location === 'image') {
-        const image = (await debug.imageList()).find(i => i.id === imageId)
-        if (!image?.path || !image.path.startsWith(imagesRoot() + sep)) throw new Error('Image locale introuvable')
-        shell.showItemInFolder(image.path); return
-      }
-      if (location !== 'data' && location !== 'images') throw new Error('Emplacement inconnu')
-      const error = await shell.openPath(location === 'images' ? imagesRoot() : app.getPath('userData'))
-      if (error) throw new Error(error)
-    },
-    debugExport: async options => {
-      if (!['snapshot', 'network', 'events', 'images', 'query'].includes(options.kind)) throw new Error('Export inconnu')
-      const value = options.kind === 'query' ? await debug.query(options.sql || '') : options.kind === 'images' ? await debug.imageList() : options.kind === 'snapshot' ? { ...await debug.state(), images: await debug.imageList() } : debugLog.snapshot()[options.kind]
-      const csv = options.format === 'csv' && options.kind !== 'snapshot'
-      const rows = options.kind === 'query' ? (value as Awaited<ReturnType<DebugService['query']>>).rows : value
-      const text = csv ? debugCsv(rows as Record<string, unknown>[], options.kind === 'query' ? (value as Awaited<ReturnType<DebugService['query']>>).columns : undefined) : JSON.stringify(debugLog.redact(value), null, 2)
-      const result = await dialog.showSaveDialog(win!, { title: 'Exporter le diagnostic', defaultPath: join(app.getPath('documents'), `AppJeux-debug-${options.kind}-${new Date().toISOString().slice(0, 10)}.${csv ? 'csv' : 'json'}`), filters: [{ name: csv ? 'CSV' : 'JSON', extensions: [csv ? 'csv' : 'json'] }] })
-      if (result.canceled || !result.filePath) return null
-      await writeFile(result.filePath, text, 'utf8')
-      return result.filePath
-    },
-    chooseDownloadFolder: async () => { await chooseDownloadFolder() },
-    downloadsFolder: () => library.settings.downloadFolder,
-    downloadSources: () => downloads.listSources(),
-    downloadList: () => downloads.list(),
-    downloadStart: async (id) => {
-      if (!library.settings.downloadFolder && !await chooseDownloadFolder()) return
-      await downloads.start(id)
-    },
-    downloadAction: (id, action) => downloads.action(id, action),
-    virusTotalConfigured: () => virusTotalConfigured(),
-    virusTotalSetKey: (key) => { debugLog.protect(key); setVirusTotalKey(key) },
-    getState: () => fullState(),
-    importPlatforms: () => library.importPlatforms(),
-    gameDescription: (id: string) => library.description(id),
-    gameTrailers: async (id: string) => {
-      const g = library.game(id)
-      // Même Fiche revue dans les 6 h : pas de nouvel appel à Steam ou IGDB.
-      const key = `${g.fiche?.steamAppId ?? ''}|${g.fiche?.title ?? g.customName ?? ''}`
-      const hit = trailerCache.get(key)
-      if (hit && Date.now() - hit.at < 6 * 3600_000) return hit.trailers
-      let trailers: Trailer[] = []
-      if (g.fiche?.steamAppId) trailers = await steamTrailers(g.fiche.steamAppId)
-      if (!trailers.length) trailers = await igdbTrailers(library.settings, g.fiche?.title ?? g.customName ?? '')
-      trailerCache.set(key, { trailers, at: Date.now() })
-      return trailers
-    },
-    setCoverTheme: (color: string | null) => library.setCoverTheme(color),
-    xinputRumble: (ms: number, strength: number) => xinputRumble(ms, strength),
-    setFullScreen: (on: boolean) => {
-      padMode = !!on
-      if (!on) void unmuteGame()
-      win?.setFullScreen(!!on)
-    },
-    startupPadMode: () => startInPadMode,
-    focusApp: () => showWindow(),
-    backToGame: async () => {
-      if (!win) return
-      const pids = await gamePids()
-      await unmuteGame()
-      if (library.settings.minimizeToTray) win.hide()
-      else win.minimize()
-      // Le jeu repasse devant, même si d'autres fenêtres s'étaient ouvertes entre-temps.
-      if (pids.length) await focusProcesses(pids)
-    },
-    answerAsk: (id: number, response: number) => {
-      const pending = asks.get(id)
-      if (!pending) return
-      asks.delete(id)
-      pending.resolve(Number.isInteger(response) ? response : pending.cancelId)
-    },
-    audioOutputs: () => audioOutputs(),
-    setAudioOutput: (id: string) => {
-      if (typeof id !== 'string') throw new Error('Sortie audio inconnue')
-      return setAudioOutput(id)
-    },
-    stopGame: () => stopGame(),
-    padBattery: () => xinputBattery(),
-    volume: (cmd: 'get' | 'set' | 'mute', value?: number) => systemVolume(cmd, value),
-    coverColor: (id: string) => coverColor(id),
-    gameTimeToBeat: (id: string) => library.timeToBeat(id),
-    gameController: (id: string) => library.controller(id),
-    controllerStatus: (force?: boolean) => compat.status(force === true),
-    controllerPlan: (gameId: string, force?: boolean) => {
-      if (typeof gameId !== 'string') throw new Error('Jeu inconnu')
-      return compat.plan(library.game(gameId), force === true)
-    },
-    uninstallGame: async (id: string) => {
-      const g = library.game(id)
-      // Jeux de Plateforme : c'est elle qui désinstalle proprement.
-      const uri =
-        g.platform === 'steam' && g.platformId
-          ? `steam://uninstall/${g.platformId}`
-          : g.platform === 'gog' && g.platformId
-            ? `goggalaxy://openGameView/${g.platformId}`
-            : g.platform === 'epic'
-              ? 'com.epicgames.launcher://store/library'
-              : g.platform === 'ubisoft'
-                ? 'uplay://'
-                : g.platform === 'battlenet'
-                  ? 'battlenet://'
-                  // EA app et Xbox : désinstallation depuis les applications installées de Windows.
-                  : g.platform === 'ea' || g.platform === 'xbox'
-                    ? 'ms-settings:appsfeatures'
-                    : null
-      if (uri) {
-        await shell.openExternal(uri)
-        return 'platform' as const
-      }
-      // Jeu hors plateforme : son propre désinstalleur s'il en a un.
-      const unins = (await readdir(g.folder).catch(() => [] as string[])).find((f) => /^(unins\d*|uninstall[^\/]*)\.exe$/i.test(f))
-      if (unins) {
-        // Désinstalleur qui exige les droits administrateur : spawn échoue (événement « error »), Windows
-        // demande alors l'élévation via le Shell.
-        const started = await new Promise<boolean>((resolve) => {
-          const child = spawn(join(g.folder, unins), [], { cwd: g.folder, detached: true, stdio: 'ignore' })
-          child.once('error', () => resolve(false))
-          child.once('spawn', () => {
-            child.unref()
-            resolve(true)
-          })
-        })
-        if (!started) {
-          const err = await shell.openPath(join(g.folder, unins))
-          if (err) throw new Error(`Désinstalleur impossible à lancer : ${err}`)
-        }
-        return 'uninstaller' as const
-      }
-      await shell.openPath(g.folder)
-      return 'folder' as const
-    },
-    power: async (kind: 'sleep' | 'restart' | 'shutdown') => {
-      if (kind === 'sleep') {
-        await library.flush()
-        await powershell("Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.Application]::SetSuspendState('Suspend', $false, $false)")
-        return
-      }
-      await library.flush()
-      execFile('shutdown.exe', [kind === 'restart' ? '/r' : '/s', '/t', '0'], { windowsHide: true })
-    },
-    createCollection: (name: string, rules?: CollectionRules) => library.createCollection(name, rules),
-    setCollectionRules: (id: string, rules: CollectionRules) => library.setCollectionRules(id, rules),
-    renameCollection: (id: string, name: string) => library.renameCollection(id, name),
-    deleteCollection: (id: string) => library.deleteCollection(id),
-    checkUpdates: () => updater.check(),
-    installUpdate: async () => {
-      // Quitter arrête les transferts (ceux de MEGA ne reprennent pas) et les extractions en cours.
-      if (downloads.hasActive()) {
-        const answer = await askUser({
-          tone: 'warning',
-          title: 'Mise à jour',
-          message: 'Des téléchargements ou extractions sont en cours. Installer la mise à jour maintenant ?',
-          detail: 'AppJeux va se fermer : les transferts en cours seront arrêtés et devront être relancés.',
-          buttons: ['Annuler', 'Installer quand même'],
-          defaultId: 0,
-          cancelId: 0
-        })
-        if (answer !== 1) return
-      }
-      await updater.install(() => {
-        quitting = true
-        app.quit()
-      })
-    },
-    updatesFolder: () => updater.resolvedFolder(),
-    updateSettings: (raw: Partial<Settings>) => {
-      const patch = unmaskPatch(raw)
-      debugLog.protect(patch.igdbClientSecret || '', patch.steamGridDbKey || '', patch.igdbClientId || '', patch.steamApiKey || '')
-      const steamChanged = (patch.steamApiKey !== undefined && patch.steamApiKey !== library.settings.steamApiKey) || (patch.steamId !== undefined && patch.steamId !== library.settings.steamId)
-      library.updateSettings(patch)
-      if (steamChanged) void steamLibrary.refresh(true).catch(() => undefined)
-      if (patch.autoStart !== undefined || patch.padStartup !== undefined) applyLoginItem(library.settings)
-      if (patch.overlayHotkey !== undefined) applyOverlayHotkey()
-      if (Object.keys(patch).some((k) => k.startsWith('overlay') && k !== 'overlayHotkey')) overlay.refresh()
-    },
-    overlayToggle: () => overlay.toggle(),
-    fpsStatus: () => fpsStatus(app.getPath('userData')),
-    fpsInstall: async () => {
-      await installPresentMon(app.getPath('userData'), (input, init) => net.fetch(String(input), init))
-      overlay.refresh()
-      return fpsStatus(app.getPath('userData'))
-    },
-    fpsAllow: async () => {
-      await allowFps()
-      overlay.refresh()
-      return fpsStatus(app.getPath('userData'))
-    },
-    addLibraryFolder: async () => {
-      const path = await pickFolder('Ajouter un Dossier de bibliothèque')
-      if (!path) return
-      library.addLibraryFolder(path)
-      void scan()
-    },
-    removeLibraryFolder: (path: string) => library.removeLibraryFolder(path),
-    scan: () => scan(),
-    acceptCandidate: (id: string, exe: string, match?: MatchResult) => library.acceptCandidate(id, exe, match),
-    ignoreCandidate: (id: string) => library.ignoreCandidate(id),
-    unignore: (path: string) => library.unignore(path),
-    search: (q: string) => searchMatches(library.settings, q),
-    addGameManually: async () => {
-      const r = await dialog.showOpenDialog(win!, {
-        title: "Choisir l'exécutable du jeu",
-        properties: ['openFile'],
-        filters: [{ name: 'Programmes', extensions: ['exe', 'bat', 'lnk'] }]
-      })
-      return r.canceled ? null : library.addManual(r.filePaths[0])
-    },
-    updateGame: (id: string, patch: GamePatch) => library.updateGame(id, patch),
-    rematch: (id: string, match: MatchResult) => library.applyMatch(id, match),
-    removeGame: (id: string) => library.removeGame(id),
-    removeGames: (ids: string[]) => {
-      if (!Array.isArray(ids)) throw new Error('Jeux inconnus')
-      library.removeGames(ids)
-    },
-    restoreRemoved: () => library.restoreRemoved(),
-    batchGames: (ids: string[], op: BatchOp) => {
-      if (!Array.isArray(ids)) throw new Error('Jeux inconnus')
-      library.batchGames(ids, op)
-    },
-    reinstallGame: async (id: string) => {
-      const g = library.game(id)
-      const uri =
-        g.platform === 'steam' && g.platformId
-          ? `steam://install/${g.platformId}`
-          : g.platform === 'gog' && g.platformId
-            ? `goggalaxy://openGameView/${g.platformId}`
-            : g.platform === 'epic'
-              ? 'com.epicgames.launcher://store/library'
-              : g.platform === 'ubisoft'
-                ? 'uplay://'
-                : g.platform === 'battlenet'
-                  ? 'battlenet://'
-                  : g.platform === 'riot'
-                    ? 'riotclient://'
-                    : g.platform === 'ea'
-                      ? 'origin2://library/open'
-                      : g.platform === 'xbox'
-                        ? 'msxbox://'
-                        : null
-      if (!uri) throw new Error('Ce jeu ne vient pas d’une Plateforme')
-      await shell.openExternal(uri)
-    },
-    exportLibrary: async () => {
-      const d = new Date()
-      const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-      const r = await dialog.showSaveDialog(win!, { title: 'Exporter ma bibliothèque', defaultPath: join(app.getPath('documents'), `AppJeux-bibliotheque-${day}.json`), filters: [{ name: 'Bibliothèque AppJeux', extensions: ['json'] }] })
-      if (r.canceled || !r.filePath) return null
-      await writeFile(r.filePath, library.exportData(), 'utf8')
-      return r.filePath
-    },
-    importLibrary: async () => {
-      const r = await dialog.showOpenDialog(win!, { title: 'Importer une bibliothèque', properties: ['openFile'], filters: [{ name: 'Bibliothèque AppJeux', extensions: ['json'] }] })
-      if (r.canceled || !r.filePaths[0]) return false
-      const text = await readFile(r.filePaths[0], 'utf8')
-      let count = 0
-      try {
-        const parsed = JSON.parse(text) as { games?: unknown[] }
-        if (!Array.isArray(parsed.games)) throw new Error()
-        count = parsed.games.length
-      } catch {
-        throw new Error("Ce fichier n'est pas une bibliothèque AppJeux")
-      }
-      if (library.running) throw new Error('Termine la partie en cours avant d’importer une bibliothèque')
-      const answer = await askUser({
-        tone: 'danger',
-        title: 'Importer une bibliothèque',
-        message: `Remplacer ta bibliothèque actuelle (${library.games.length} jeux) par celle du fichier (${count} jeux) ?`,
-        detail: 'Ta bibliothèque actuelle est d’abord copiée dans le dossier des sauvegardes.',
-        buttons: ['Annuler', 'Remplacer'],
-        defaultId: 0,
-        cancelId: 0
-      })
-      if (answer !== 1) return false
-      await library.flush()
-      await mkdir(backupDir(), { recursive: true })
-      await writeFile(join(backupDir(), `bibliotheque-avant-import-${Date.now()}.json`), library.exportData(), 'utf8')
-      library.importData(text)
-      return true
-    },
-    relocateGame: async (id: string) => {
-      const path = await pickFolder("Nouvel emplacement du Dossier d'installation")
-      if (path) library.relocate(id, path)
-    },
-    recomputeSize: (id: string) => library.recomputeSize(id),
-    launch: (id: string, actionId?: string) => launch(id, actionId),
-    openFolder: async (path: string) => {
-      // Dossiers seulement : shell.openPath lancerait un programme s'il recevait un fichier.
-      const info = typeof path === 'string' ? await stat(path).catch(() => null) : null
-      if (!info?.isDirectory()) throw new Error('Dossier introuvable')
-      const err = await shell.openPath(path)
-      if (err) throw new Error(err)
-    },
-    pickFile: async (kind: 'exe' | 'image', defaultPath?: string) => {
-      const r = await dialog.showOpenDialog(win!, {
-        defaultPath,
-        properties: ['openFile'],
-        filters:
-          kind === 'exe'
-            ? [{ name: 'Programmes', extensions: ['exe', 'bat', 'lnk'] }]
-            : [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }]
-      })
-      return r.canceled ? null : r.filePaths[0]
-    },
-    setCustomImage: (id: string, kind: VisualKind, file: string) => library.setCustomImage(id, kind, file),
-    savePoster: (id: string, kind: VisualKind, data: Uint8Array) => library.savePoster(id, kind, data),
-    sgdbAssets: (id: string, kind: VisualKind, animated?: boolean) => library.sgdbAssets(id, kind, !!animated),
-    setRemoteImage: (id: string, kind: VisualKind, url: string, animated?: boolean) => {
-      if (!/^https:\/\//.test(url)) throw new Error('Lien refusé')
-      return library.setRemoteImage(id, kind, url, !!animated)
-    },
-    hardware: (freshDisks?: boolean) => hardware(freshDisks === true),
-    openExternal: (url: string) => {
-      if (!/^https:\/\//.test(url)) throw new Error('Lien refusé')
-      return shell.openExternal(url)
-    },
-    testKeys: async () => {
-      const [keys, steam] = await Promise.all([
-        testKeys(library.settings),
-        library.settings.steamApiKey ? steamLibrary.refresh(true).then(() => true, () => false) : Promise.resolve(null)
-      ])
-      return { ...keys, steam }
-    },
-    refreshSteamLibrary: () => steamLibrary.refresh(true),
-    discoverState: () => {
-      void discover.resolveAll() // ne fait rien si tout est déjà en cache
-      return discover.state()
-    },
-    discoverRefreshPrices: async () => {
-      await discover.refreshPrices()
-      checkWishlist()
-    },
-    discoverDetails: async (appId: number) => {
-      const d = await discover.fetchDetails(appId)
-      if (!d) throw new Error('Fiche Steam indisponible pour ce jeu')
-      return d
-    },
-    discoverOther: (title: string) => discover.fetchOther(title),
-    openSteam: (appId: number, action: 'store' | 'install' | 'reviews') => {
-      if (!Number.isInteger(appId)) throw new Error('Jeu inconnu')
-      const url = {
-        store: `https://store.steampowered.com/app/${appId}`,
-        install: `steam://install/${appId}`,
-        reviews: `https://steamcommunity.com/app/${appId}/reviews/`
-      }[action]
-      return shell.openExternal(url)
-    }
-  }
-
-  // Seule la page d'AppJeux peut appeler l'API (pas une page externe, ex. la fenêtre GoFile).
-  for (const [name, fn] of Object.entries(handlers)) {
-    ipcMain.handle(name, async (e, ...args: unknown[]) => {
-      if (!trustedPage(e.senderFrame?.url ?? '')) {
-        debugLog.event('warn', 'IPC', `Appel refusé : ${name}`, { url: e.senderFrame?.url })
-        throw new Error('Appel refusé')
-      }
-      const started = Date.now()
-      const record = !name.startsWith('debug') && !['getState', 'downloadList', 'downloadSources', 'discoverState', 'startupPadMode', 'downloadsFolder', 'padBattery', 'coverColor', 'controllerStatus', 'controllerPlan', 'gameController'].includes(name) && !(name === 'volume' && args[0] === 'get')
-      try {
-        const result = await (fn as (...a: unknown[]) => unknown)(...args)
-        if (record) debugLog.event('info', 'IPC', name, undefined, Date.now() - started)
-        return result
-      } catch (error) {
-        if (record) debugLog.event('error', 'IPC', name, error, Date.now() - started)
-        throw error
-      }
-    })
+/** Ce que les appels de l'interface (ipc/) utilisent du processus principal. */
+const ctx: MainContext = {
+  get win() { return win },
+  get library() { return library },
+  get downloads() { return downloads },
+  get debug() { return debug },
+  get discover() { return discover },
+  get steamLibrary() { return steamLibrary },
+  get updater() { return updater },
+  get overlay() { return overlay },
+  get compat() { return compat },
+  startInPadMode,
+  fullState,
+  askUser,
+  answerAsk: (id, response) => {
+    const pending = asks.get(id)
+    if (!pending) return
+    asks.delete(id)
+    pending.resolve(Number.isInteger(response) ? response : pending.cancelId)
+  },
+  scan,
+  launch,
+  stopGame,
+  showWindow,
+  setPadMode: (on) => {
+    padMode = on
+    if (!on) void unmuteGame()
+    win?.setFullScreen(on)
+  },
+  gamePids,
+  unmuteGame,
+  coverColor,
+  checkWishlist,
+  applyLoginItem,
+  applyOverlayHotkey,
+  quit: () => {
+    quitting = true
+    app.quit()
   }
 }
 
@@ -978,7 +594,7 @@ app.whenReady().then(() => {
   })
   applyOverlayHotkey()
   debug = new DebugService(() => ({ library: { ...library.snapshot(), steam: steamLibrary.state }, discover: discover.state().items, downloads: downloads.list() }), { data: app.getPath('userData'), images: imagesRoot(), version: app.getVersion() })
-  registerIpc()
+  registerIpc(ctx, trustedPage)
   createWindow()
   // Bouton Xbox : ramène AppJeux devant le jeu et ouvre le menu rapide.
   startPadHelper()
