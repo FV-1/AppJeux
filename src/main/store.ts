@@ -1,9 +1,11 @@
 import { app } from 'electron'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { copyFile, mkdir, readdir, rename, unlink, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Candidate, Collection, Game, Settings } from '@shared/types'
 import { ACCENT_MIGRATIONS } from '@shared/color'
+import { apiKeysOf, hasApiKeys, withoutApiKeys } from '@shared/secrets'
+import { readApiKeys, storeApiKeys } from './apiKeys'
 
 export interface PersistedData {
   version: 1
@@ -118,7 +120,21 @@ export function fromRaw(raw: Partial<PersistedData>): PersistedData {
 /** Date de la copie de secours reprise au démarrage (bibliothèque illisible), sinon null. */
 export let restoredFrom: string | null = null
 
+/** Bibliothèque lue, avec les clés API du stockage sécurisé. */
 export function loadData(): PersistedData {
+  const data = readData()
+  const inFile = hasApiKeys(data.settings)
+  const keys = readApiKeys()
+  if (keys) for (const [k, v] of Object.entries(keys)) if (v) data.settings = { ...data.settings, [k]: v }
+  // Clés encore en clair (versions d'avant 0.8.35) : déplacées dans le stockage sécurisé, copies nettoyées après l'enregistrement.
+  if (inFile && storeApiKeys(apiKeysOf(data.settings))) {
+    scrubPending = true
+    saveData(data)
+  }
+  return data
+}
+
+function readData(): PersistedData {
   const path = file()
   if (existsSync(path)) {
     try {
@@ -180,6 +196,21 @@ async function dailyBackup(path: string): Promise<void> {
   }
 }
 
+/** Retire les clés API restées en clair dans la version précédente et les copies de secours. */
+let scrubPending = false
+async function scrubCopies(): Promise<void> {
+  scrubPending = false
+  for (const path of [previousFile(), ...backupNames().map((n) => join(backupDir(), n))]) {
+    try {
+      const raw = JSON.parse(await readFile(path, 'utf8')) as Partial<PersistedData>
+      if (!raw.settings || !hasApiKeys(raw.settings)) continue
+      await writeFile(path, JSON.stringify({ ...raw, settings: withoutApiKeys(raw.settings) }, null, 2), 'utf8')
+    } catch {
+      /* copie illisible : laissée telle quelle */
+    }
+  }
+}
+
 let pending: PersistedData | null = null
 let timer: NodeJS.Timeout | null = null
 let writing: Promise<void> = Promise.resolve()
@@ -192,7 +223,9 @@ async function flush(): Promise<void> {
   const tmp = path + '.tmp'
   await dailyBackup(path)
   try {
-    await writeFile(tmp, serialize(data), 'utf8')
+    // Clés API chiffrées à part ; gardées dans le fichier seulement si le stockage sécurisé est indisponible.
+    const keysStored = storeApiKeys(apiKeysOf(data.settings))
+    await writeFile(tmp, serialize(data, !keysStored), 'utf8')
     // L'ancienne version est gardée à part avant d'être remplacée (le fichier actuel est lisible : il vient d'être écrit par nous).
     if (existsSync(path)) await copyFile(path, previousFile()).catch(() => undefined)
     // Un antivirus ou l'indexation de Windows peut tenir le fichier un instant : quelques nouvelles tentatives.
@@ -205,6 +238,7 @@ async function flush(): Promise<void> {
         await new Promise((r) => setTimeout(r, 100 * (attempt + 1)))
       }
     }
+    if (scrubPending && keysStored) await scrubCopies()
   } catch (err) {
     // Données gardées pour la sauvegarde suivante, sauf si une plus récente attend déjà.
     pending ??= data
@@ -212,8 +246,9 @@ async function flush(): Promise<void> {
   }
 }
 
-/** Contenu enregistrable (sans les champs calculés au chargement). */
-export const serialize = (data: PersistedData) => JSON.stringify({ ...data, games: data.games.map(({ missing: _missing, ...g }) => g) }, null, 2)
+/** Contenu enregistrable (sans les champs calculés au chargement ni, sauf demande, les clés API). */
+export const serialize = (data: PersistedData, keepApiKeys = false) =>
+  JSON.stringify({ ...data, settings: keepApiKeys ? data.settings : withoutApiKeys(data.settings), games: data.games.map(({ missing: _missing, ...g }) => g) }, null, 2)
 
 /** Sauvegarde différée et atomique (fichier temporaire puis renommage). */
 export function saveData(data: PersistedData): void {

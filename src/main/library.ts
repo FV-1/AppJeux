@@ -10,6 +10,7 @@ import { fetchBuffer, forgetAnalysis, loadAnalysis, samplesOf, saveAnalysis } fr
 import { cacheFicheImages, localPathOf, pruneGameImages, removeGameImages, savePoster, setLocalImage, setRemoteImage, shrinkCached } from './images'
 import { cleanName, rankExes } from './naming'
 import { buildFiche, findMatch, gameCategories, igdbTimeToBeat, sgdbAssets, steamAboutHtml, steamController } from './sources'
+import { API_KEY_FIELDS, maskSecrets, unmaskPatch } from '@shared/secrets'
 import { fromRaw, loadData, saveData, saveNow, serialize, type PersistedData } from './store'
 
 /** Dossiers courants dans une bibliothèque qui ne sont pas des jeux : on ne leur cherche pas de Fiche. */
@@ -57,7 +58,8 @@ export class Library {
         return { ...g, fiche }
       }),
       candidates: this.data.candidates,
-      settings: this.data.settings,
+      // Clés API masquées : l'interface sait seulement qu'elles sont enregistrées.
+      settings: maskSecrets(this.data.settings),
       running: this.running,
       scanning: this.scanning,
       themeProgress: this.themeProgress
@@ -82,7 +84,7 @@ export class Library {
   }
 
   updateSettings(patch: Partial<Settings>): void {
-    this.data.settings = { ...this.data.settings, ...patch }
+    this.data.settings = { ...this.data.settings, ...unmaskPatch(patch) }
     this.changed()
   }
 
@@ -542,7 +544,7 @@ export class Library {
 
   /* ---------- Export / import ---------- */
 
-  /** Toute la bibliothèque, telle qu'enregistrée sur le disque (sans la partie en cours). */
+  /** Toute la bibliothèque, telle qu'enregistrée sur le disque (sans la partie en cours ni les clés API). */
   exportData(): string {
     return serialize({ ...this.data, activeSession: undefined })
   }
@@ -551,7 +553,7 @@ export class Library {
   importData(json: string): number {
     const next = fromRaw(JSON.parse(json))
     next.activeSession = undefined
-    for (const key of ['igdbClientId', 'igdbClientSecret', 'steamGridDbKey', 'steamApiKey', 'downloadFolder', 'updatesFolder'] as const) {
+    for (const key of [...API_KEY_FIELDS, 'downloadFolder', 'updatesFolder'] as const) {
       if (!next.settings[key]) next.settings[key] = this.settings[key]
     }
     next.settings.onboarded = true

@@ -1,7 +1,14 @@
 // Paramètres : Keys (extrait de pages/Settings.tsx).
-import { useState } from 'react'
+import { useState, type ChangeEvent, type FocusEvent } from 'react'
 import { useApp } from '../../lib/app'
 import { ago } from '../../lib/format'
+import { SECRET_MASK } from '@shared/secrets'
+
+/** Clé enregistrée : affichée masquée (le processus principal ne la renvoie pas) ; la saisie remplace le masque. */
+const keyInput = (set: (v: string) => void) => ({
+  onFocus: (e: FocusEvent<HTMLInputElement>) => e.target.select(),
+  onChange: (e: ChangeEvent<HTMLInputElement>) => set(e.target.value === SECRET_MASK ? SECRET_MASK : e.target.value.replaceAll('•', '').trim())
+})
 
 export function Keys({ compact = false }: { compact?: boolean }) {
   const { state, run } = useApp()
@@ -54,7 +61,7 @@ export function Keys({ compact = false }: { compact?: boolean }) {
         </label>
         <label className="field grow">
           Client Secret
-          <input className="input mono" type="password" value={secret} onChange={(e) => setSecret(e.target.value.trim())} />
+          <input className="input mono" type="password" value={secret} {...keyInput(setSecret)} />
         </label>
       </div>
       </div>
@@ -76,7 +83,7 @@ export function Keys({ compact = false }: { compact?: boolean }) {
       </details>
       <label className="field">
         Clé API
-        <input className="input mono" value={sgdb} onChange={(e) => setSgdb(e.target.value.trim())} />
+        <input className="input mono" type="password" value={sgdb} {...keyInput(setSgdb)} />
       </label>
       </div>
       <div className="key-block">
@@ -98,7 +105,7 @@ export function Keys({ compact = false }: { compact?: boolean }) {
       <div className="field-row">
         <label className="field grow">
           Clé Steam Web API
-          <input className="input mono" type="password" value={steamKey} onChange={(e) => setSteamKey(e.target.value.trim())} />
+          <input className="input mono" type="password" value={steamKey} {...keyInput(setSteamKey)} />
         </label>
         <label className="field grow">
           SteamID64 (facultatif)

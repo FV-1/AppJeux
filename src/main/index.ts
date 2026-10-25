@@ -27,6 +27,7 @@ import { backupDir, restoredFrom } from './store'
 import { igdbTrailers, searchMatches, steamTrailers, testKeys } from './sources'
 import { ControllerCompat, systemDeps, type CompatLease } from './controllerCompat'
 import { hardware, listProcesses, powershell, setFastProcessList } from './windows'
+import { unmaskPatch } from '@shared/secrets'
 import { execFile, spawn } from 'node:child_process'
 import { readdir, stat } from 'node:fs/promises'
 
@@ -238,8 +239,10 @@ function createWindow(): void {
     titleBarOverlay: { color: '#0B0D12', symbolColor: '#9AA3B5', height: 44 },
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false,
+      // Le preload n'utilise que contextBridge, ipcRenderer et webFrame : il tourne dans le bac à sable.
+      sandbox: true,
       contextIsolation: true,
+      nodeIntegration: false,
       // Le bouton PS / Xbox doit être entendu pendant qu'un jeu est au premier plan.
       backgroundThrottling: false
     }
@@ -275,12 +278,27 @@ function createWindow(): void {
   })
   // L'utilisateur revient au jeu par lui-même (Alt+Tab, clic) : le son du jeu est rétabli.
   win.on('blur', () => void unmuteGame())
+  // Liens d'une Fiche ou du catalogue : ouverts dans le navigateur, seulement en https (pas file:, ms-…, etc.).
   win.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url)
+    if (/^https:\/\//i.test(url)) void shell.openExternal(url)
+    else debugLog.event('warn', 'Interface', 'Lien refusé', { url })
     return { action: 'deny' }
+  })
+  // La fenêtre ne quitte jamais l'interface d'AppJeux (lien sans target, glisser-déposer d'une URL…).
+  win.webContents.on('will-navigate', (event, url) => {
+    if (trustedPage(url)) return
+    event.preventDefault()
+    if (/^https:\/\//i.test(url)) void shell.openExternal(url)
   })
   if (process.env['ELECTRON_RENDERER_URL']) void win.loadURL(process.env['ELECTRON_RENDERER_URL'])
   else void win.loadFile(join(__dirname, '../renderer/index.html'))
+}
+
+/** Vrai pour la page de l'interface d'AppJeux (fichier compilé ou serveur de développement). */
+function trustedPage(url: string): boolean {
+  const dev = process.env['ELECTRON_RENDERER_URL']
+  if (dev && url.startsWith(dev)) return true
+  return url.split('#')[0].split('?')[0].toLowerCase() === pathToFileURL(join(__dirname, '../renderer/index.html')).href.toLowerCase()
 }
 
 function createTray(): void {
@@ -681,7 +699,8 @@ function registerIpc(): void {
       })
     },
     updatesFolder: () => updater.resolvedFolder(),
-    updateSettings: (patch: Partial<Settings>) => {
+    updateSettings: (raw: Partial<Settings>) => {
+      const patch = unmaskPatch(raw)
       debugLog.protect(patch.igdbClientSecret || '', patch.steamGridDbKey || '', patch.igdbClientId || '', patch.steamApiKey || '')
       const steamChanged = (patch.steamApiKey !== undefined && patch.steamApiKey !== library.settings.steamApiKey) || (patch.steamId !== undefined && patch.steamId !== library.settings.steamId)
       library.updateSettings(patch)
@@ -864,14 +883,9 @@ function registerIpc(): void {
   }
 
   // Seule la page d'AppJeux peut appeler l'API (pas une page externe, ex. la fenêtre GoFile).
-  const trusted = (url: string) => {
-    const dev = process.env['ELECTRON_RENDERER_URL']
-    if (dev && url.startsWith(dev)) return true
-    return url.split('#')[0].split('?')[0].toLowerCase() === pathToFileURL(join(__dirname, '../renderer/index.html')).href.toLowerCase()
-  }
   for (const [name, fn] of Object.entries(handlers)) {
     ipcMain.handle(name, async (e, ...args: unknown[]) => {
-      if (!trusted(e.senderFrame?.url ?? '')) {
+      if (!trustedPage(e.senderFrame?.url ?? '')) {
         debugLog.event('warn', 'IPC', `Appel refusé : ${name}`, { url: e.senderFrame?.url })
         throw new Error('Appel refusé')
       }
