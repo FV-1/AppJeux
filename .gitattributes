@@ -1,0 +1,5 @@
+# Fins de ligne LF dans le dépôt et la copie de travail : des diffs lisibles quel que soit l'éditeur.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.rar binary
