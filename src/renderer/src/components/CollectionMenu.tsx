@@ -7,8 +7,8 @@ import { visual } from '../lib/visual'
 import { Cover } from './common'
 import { Icon } from './Icon'
 
-/** Bouton « Collections » d'une page de jeu : cocher les Collections, ou en créer une. */
-export function CollectionMenu({ game }: { game: Game }) {
+/** Bouton « Collections » d'une page de jeu : cocher les Collections, ou en créer une. `compact` : icône seule (barre de la bannière). */
+export function CollectionMenu({ game, compact = false }: { game: Game; compact?: boolean }) {
   const { state, run } = useApp()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
@@ -27,15 +27,28 @@ export function CollectionMenu({ game }: { game: Game }) {
 
   return (
     <div ref={box} style={{ position: 'relative' }}>
-      <button
-        className="btn btn-ghost"
-        style={{ height: 54, borderRadius: 13, padding: '0 18px' }}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <Icon name="plus" size={16} />
-        {ids.length ? `${ids.length} collection${ids.length > 1 ? 's' : ''}` : 'Collection'}
-      </button>
+      {compact ? (
+        <button
+          className="btn hero-tool"
+          aria-label={ids.length ? `Collections (${ids.length})` : 'Ajouter à une Collection'}
+          title={ids.length ? `${ids.length} collection${ids.length > 1 ? 's' : ''}` : 'Ajouter à une Collection'}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <Icon name="list" size={19} />
+          {ids.length > 0 && <span className="hero-tool-count">{ids.length}</span>}
+        </button>
+      ) : (
+        <button
+          className="btn btn-ghost"
+          style={{ height: 54, borderRadius: 13, padding: '0 18px' }}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <Icon name="plus" size={16} />
+          {ids.length ? `${ids.length} collection${ids.length > 1 ? 's' : ''}` : 'Collection'}
+        </button>
+      )}
       {open && (
         <div className="menu" style={{ width: 280 }}>
           {state.collections.map((c) => (

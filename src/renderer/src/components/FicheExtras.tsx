@@ -5,7 +5,8 @@ import { useApp } from '../lib/app'
 import { playtime } from '../lib/format'
 import { remaining } from '../lib/finish'
 
-export function TimeToBeatCard({ game: g }: { game: Game }) {
+/** `progress` : barre d'avancement sous les durées (inutile quand la bannière l'affiche déjà). */
+export function TimeToBeatCard({ game: g, progress = true }: { game: Game; progress?: boolean }) {
   const { state, run, go } = useApp()
   const [busy, setBusy] = useState(false)
   const hasKey = !!(state.settings.igdbClientId && state.settings.igdbClientSecret)
@@ -52,7 +53,7 @@ export function TimeToBeatCard({ game: g }: { game: Game }) {
                 </span>
               ))}
           </div>
-          {total && !g.finished && (
+          {progress && total && !g.finished && (
             <>
               <div className="bar" title={`${playtime(g.playtimeSec)} sur ≈ ${playtime(total)}`}>
                 <i style={{ width: `${Math.min(100, (g.playtimeSec / total) * 100)}%` }} />

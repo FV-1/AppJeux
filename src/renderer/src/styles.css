@@ -587,7 +587,8 @@ button.kpi span { color: var(--accent-text); }
 .aside { flex: 1 1 300px; max-width: 380px; }
 .aside .item { display: flex; flex-direction: column; gap: 4px; }
 .aside .item b { font-size: 15px; }
-.medias { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+/* Vignettes de largeur bornée : une grande fenêtre ajoute des colonnes au lieu d'agrandir les images. */
+.medias { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 300px)); gap: 14px; }
 .medias img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; cursor: zoom-in; }
 .req-box { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; }
 .req { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 14px; }
@@ -674,9 +675,10 @@ button.kpi span { color: var(--accent-text); }
 .sgdb-busy { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(11, 13, 18, .7); }
 .sgdb-meta { font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* ---------- Bandes-annonces et galerie ---------- */
-.trailers { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
-.trailers:has(.trailer-list) { grid-template-columns: minmax(0, 1fr) 300px; }
-.trailers:not(:has(.trailer-list)) { grid-template-columns: minmax(0, 1fr); max-width: 1100px; }
+/* Lecteur plafonné à ~900 px : en plein écran, il ne s'étale plus sur toute la largeur. */
+.trailers { display: grid; grid-template-columns: minmax(0, 900px) 300px; gap: 16px; align-items: start; }
+.trailers:has(.trailer-list) { grid-template-columns: minmax(0, 900px) 300px; }
+.trailers:not(:has(.trailer-list)) { grid-template-columns: minmax(0, 1fr); max-width: 900px; }
 .trailer-list { display: flex; flex-direction: column; gap: 8px; max-height: 520px; overflow-y: auto; }
 .trailer-thumb { display: flex; gap: 10px; align-items: center; padding: 6px; border: 1px solid transparent; border-radius: 12px; background: var(--panel); color: var(--soft); text-align: left; font-size: 13px; font-weight: 600; }
 .trailer-thumb img { width: 112px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; flex: none; }
@@ -1081,6 +1083,72 @@ button.kpi span { color: var(--accent-text); }
 .link { border: 0; background: none; padding: 0; color: var(--accent-text); font: inherit; font-weight: 700; cursor: pointer; }
 .link:hover { text-decoration: underline; }
 @media (max-width: 1100px) { .split { grid-template-columns: 1fr; } .aside { position: static; } }
+
+/* ---------- Fiche d'un jeu installé : bannière « cinéma » ---------- */
+.fiche-hero.cine { min-height: clamp(460px, 64vh, 620px); }
+.fiche-hero.cine .fade { background: linear-gradient(0deg, var(--bg) 0%, rgba(11, 13, 18, .72) 30%, rgba(11, 13, 18, 0) 62%), linear-gradient(90deg, rgba(11, 13, 18, .85) 0%, rgba(11, 13, 18, .35) 45%, rgba(11, 13, 18, 0) 70%); }
+.fiche-hero.cine .back { top: 24px; left: 32px; }
+.fiche-hero.cine .in { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 40px; padding: 96px 48px 40px; }
+.hero-pill { height: 40px; padding: 0 16px 0 12px; border-radius: 999px; border-color: rgba(255, 255, 255, .14); background: rgba(11, 13, 18, .45); backdrop-filter: blur(14px); font-size: 13.5px; }
+.hero-pill:hover:not(:disabled) { background: rgba(11, 13, 18, .7); }
+.hero-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; max-width: 640px; }
+.hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 14px; font-weight: 600; color: var(--soft); }
+.hero-meta .sep { width: 4px; height: 4px; border-radius: 50%; background: var(--dim); }
+.hero-meta .pill { margin-left: 4px; padding: 4px 10px; border-radius: 999px; font-size: 12.5px; }
+.hero-launch { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.hero-launch > .menu { bottom: 72px; }
+.fiche-hero.cine .btn-play { height: 62px; padding: 0 38px 0 30px; gap: 14px; border-radius: 16px; font-family: var(--display); font-size: 19px; }
+.hero-tools { display: flex; height: 62px; border-radius: 16px; background: rgba(255, 255, 255, .1); backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, .12); }
+.hero-tools > * + * { border-left: 1px solid rgba(255, 255, 255, .1); }
+.hero-tools > div { position: relative; display: flex; }
+.hero-tool { position: relative; width: 58px; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.hero-tool:hover:not(:disabled) { background: rgba(255, 255, 255, .1); }
+.hero-tools > :first-child, .hero-tools > :first-child .hero-tool { border-radius: 15px 0 0 15px; }
+.hero-tools > :last-child, .hero-tools > :last-child .hero-tool { border-radius: 0 15px 15px 0; }
+.hero-tool.fav-on { color: var(--heart); }
+.hero-tool-count { position: absolute; top: 9px; right: 9px; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 800; line-height: 17px; }
+.hero-last { font-size: 13.5px; color: var(--soft); }
+.hero-last b { color: var(--text); }
+.hero-progress { width: 330px; flex: none; box-sizing: border-box; padding: 20px 22px; border-radius: 20px; background: rgba(15, 18, 24, .62); backdrop-filter: blur(18px); border: 1px solid rgba(255, 255, 255, .1); display: flex; flex-direction: column; gap: 12px; }
+.hero-progress .label-up { font-size: 12px; letter-spacing: 1.2px; }
+.hero-big { font-family: var(--display); font-size: 32px; font-weight: 800; letter-spacing: -1px; line-height: 1.1; }
+.hero-progress .bar { background: rgba(255, 255, 255, .12); }
+.hero-progress-text { font-size: 13px; color: var(--soft); }
+.hero-progress hr { width: 100%; height: 1px; margin: 2px 0; border: 0; background: rgba(255, 255, 255, .1); }
+.hero-progress dl { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.hero-progress dl div { display: flex; flex-direction: column; gap: 3px; }
+.hero-progress dt { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.hero-progress dd { margin: 0; font-size: 15px; font-weight: 800; }
+@media (max-width: 1100px) {
+  .fiche-hero.cine .in { flex-direction: column; align-items: stretch; gap: 24px; }
+  .hero-progress { width: auto; max-width: 520px; }
+}
+
+/* Onglets en pastilles et colonnes de la Présentation. */
+.fiche-nav { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding-top: 8px; }
+.seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 5px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); }
+.seg-tab { height: 40px; padding: 0 20px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 700; transition: background .15s, color .15s; }
+.seg-tab:hover { color: var(--text); }
+.seg-tab.on { background: var(--panel3); color: var(--text); }
+.seg-tab small { margin-left: 6px; font-size: 12px; color: var(--dim); }
+.fiche-folder { height: 40px; border-color: var(--line); background: transparent; color: var(--soft); }
+.fiche-main { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.fiche-main > .description { max-width: none; flex: none; gap: 24px; }
+.fiche-main .desc-lead { font-size: 20px; line-height: 1.55; letter-spacing: -.2px; }
+.fiche-aside { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 16px; }
+.fiche-aside > .card { padding: 22px; gap: 16px; }
+.info-list { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 12px 18px; font-size: 14px; }
+.info-list dt { color: var(--muted); font-weight: 600; }
+.info-list dd { margin: 0; font-weight: 800; overflow-wrap: anywhere; }
+.media-strip { display: flex; flex-direction: column; gap: 12px; }
+.media-strip-title { margin: 0; font-family: var(--display); font-size: 17px; font-weight: 700; }
+/* Vignettes de taille fixe : elles ne grossissent pas avec la fenêtre. */
+.media-strip-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 200px)); gap: 10px; }
+.media-strip-row button { position: relative; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: var(--panel2); aspect-ratio: 16 / 9; cursor: pointer; }
+.media-strip-row img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .85; transition: opacity .2s; }
+.media-strip-row button:hover img { opacity: 1; }
+.media-strip-play { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; display: grid; place-items: center; border-radius: 50%; background: rgba(11, 13, 18, .7); color: var(--text); }
+@media (max-width: 1100px) { .fiche-aside { position: static; } }
 
 /* ---------- Espace disque ---------- */
 button.disk { text-align: left; color: inherit; font: inherit; cursor: pointer; width: 100%; }

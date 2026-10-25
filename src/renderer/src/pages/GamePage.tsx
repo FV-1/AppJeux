@@ -3,7 +3,7 @@ import { PLATFORM_NAMES, type Game, type RequirementRow, type SecondaryAction, t
 import { CollectionMenu } from '../components/CollectionMenu'
 import { Description } from '../components/Description'
 import { PlaytimeChart } from '../components/PlaytimeChart'
-import { RequirementsTable } from '../components/FicheParts'
+import { LEVEL_TEXT, RequirementsTable, usePcVerdict } from '../components/FicheParts'
 import { HeroVideo, MediaSection } from '../components/Media'
 import { SgdbPicker } from '../components/SgdbPicker'
 import { useApp } from '../lib/app'
@@ -13,6 +13,7 @@ import { Icon } from '../components/Icon'
 import { ControllerCompatCard } from '../components/ControllerCompat'
 import { NotesCard, TimeToBeatCard } from '../components/FicheExtras'
 import { uninstallGame, uninstallPrompt } from '../lib/uninstall'
+import { remaining } from '../lib/finish'
 import { confirmAction } from '../components/Dialog'
 import { normalizeGenres } from '@shared/genres'
 
@@ -46,7 +47,7 @@ const TABS: [Tab, string][] = [
 ]
 
 export function GamePage({ id }: { id: string }) {
-  const { game, go } = useApp()
+  const { game, go, run } = useApp()
   const g = game(id)
   const [tab, setTab] = useState<Tab>('pres')
   const [trailers, setTrailers] = useState<Trailer[] | null>(null)
@@ -74,19 +75,28 @@ export function GamePage({ id }: { id: string }) {
         </div>
       </div>
     )
+  const mediaCount = shotsOf(g).length + (trailers?.length ?? 0)
   return (
     <div>
       <Hero game={g} trailer={trailers?.[0]} />
       <div className="fiche-body">
-        <div className="tabs" role="tablist" aria-label="Sections de la Fiche">
-          {TABS.map(([k, label]) => (
-            <button key={k} role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>
-              {label}
+        <div className="fiche-nav">
+          <div className="seg" role="tablist" aria-label="Sections de la Fiche">
+            {TABS.map(([k, label]) => (
+              <button key={k} role="tab" aria-selected={tab === k} className={'seg-tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>
+                {label}
+                {k === 'med' && mediaCount > 0 && <small>{mediaCount}</small>}
+              </button>
+            ))}
+          </div>
+          {!g.missing && (
+            <button className="btn btn-sm fiche-folder" onClick={() => run(window.api.openFolder(g.folder))}>
+              <Icon name="folder" size={15} /> Dossier d'installation
             </button>
-          ))}
+          )}
         </div>
         <div className="fade-in" key={tab}>
-          {tab === 'pres' && <Presentation game={g} />}
+          {tab === 'pres' && <Presentation game={g} trailer={trailers?.[0]} onMedia={() => setTab('med')} />}
           {tab === 'med' && <Medias game={g} trailers={trailers} />}
           {tab === 'cfg' && <Config game={g} />}
           {tab === 'set' && <Reglages game={g} />}
@@ -108,114 +118,200 @@ function Hero({ game: g, trailer }: { game: Game; trailer?: Trailer }) {
   }, [menu])
 
   return (
-    <section className="fiche-hero" aria-label={displayName(g)} style={{ ['--h' as string]: hue(displayName(g)) }}>
+    <section className="fiche-hero cine" aria-label={displayName(g)} style={{ ['--h' as string]: hue(displayName(g)) }}>
       {hero && <img className="hero-img" src={hero} alt="" style={g.missing ? { filter: 'grayscale(1)' } : undefined} />}
       {!g.missing && !g.fiche?.animated?.hero && <HeroVideo trailer={trailer} />}
       <div className="fade" />
-      <button className="btn btn-ghost back" onClick={() => go({ page: 'library' })}>
+      <button className="btn hero-pill back" onClick={() => go({ page: 'library' })}>
         <Icon name="back" size={16} /> Bibliothèque
       </button>
       <div className="in">
-        <Logo game={g} />
-        <div className="row wrap" style={{ gap: 10, position: 'relative' }}>
-          <PlayButton game={g} />
-          {!g.missing && (
-            <button
-              className="btn btn-ghost btn-icon"
-              style={{ height: 54, borderRadius: 13 }}
-              aria-label="Actions secondaires"
-              aria-expanded={menu}
-              onClick={(e) => {
-                e.stopPropagation()
-                setMenu(!menu)
-              }}
-            >
-              <Icon name="chevron" />
-            </button>
-          )}
-          <button
-            className="btn btn-ghost btn-icon"
-            style={{ height: 54, borderRadius: 13, color: g.favorite ? 'var(--heart)' : undefined }}
-            aria-label={g.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-            aria-pressed={g.favorite}
-            onClick={() => run(window.api.updateGame(g.id, { favorite: !g.favorite }))}
-          >
-            <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill={g.favorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-              <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z" />
-            </svg>
-          </button>
-          <CollectionMenu game={g} />
-          {menu && (
-            <div className="menu" role="menu">
-              {g.actions.map((a) => (
-                <button key={a.id} role="menuitem" onClick={() => run(window.api.launch(g.id, a.id), `${a.label} lancé`)}>
-                  <b>{a.label}</b>
-                  <span className="mono">
-                    {a.exe} {a.args}
-                  </span>
-                </button>
-              ))}
-              {g.actions.length > 0 && <hr />}
-              <button role="menuitem" onClick={() => run(window.api.openFolder(g.folder))}>
-                <b>Ouvrir le Dossier d'installation</b>
-              </button>
+        <div className="hero-main">
+          <Logo game={g} />
+          <HeroMeta game={g} />
+          <div className="hero-launch">
+            <PlayButton game={g} />
+            <div className="hero-tools">
               {!g.missing && (
                 <button
-                  role="menuitem"
-                  className="danger"
-                  disabled={state.running?.gameId === g.id}
-                  onClick={async () => {
-                    setMenu(false)
-                    if (!(await confirmAction({ ...uninstallPrompt(g), confirm: 'Désinstaller', tone: 'danger' }))) return
-                    const r = await run(uninstallGame(g))
-                    if (r) toast(r.text, r.error)
+                  className="btn hero-tool"
+                  aria-label="Actions secondaires"
+                  title="Autres lancements"
+                  aria-expanded={menu}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setMenu(!menu)
                   }}
                 >
-                  <b>Désinstaller…</b>
+                  <Icon name="chevron" size={19} className={menu ? 'flip' : ''} />
                 </button>
               )}
+              <button
+                className={'btn hero-tool' + (g.favorite ? ' fav-on' : '')}
+                aria-label={g.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                title={g.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                aria-pressed={g.favorite}
+                onClick={() => run(window.api.updateGame(g.id, { favorite: !g.favorite }))}
+              >
+                <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill={g.favorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+                  <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z" />
+                </svg>
+              </button>
+              <CollectionMenu game={g} compact />
             </div>
-          )}
-        </div>
-        <dl className="stats">
-          {g.platform && (
-            <div className="stat">
-              <dt className="label-up">Plateforme</dt>
-              <dd style={{ margin: 0 }}>
-                <b>{PLATFORM_NAMES[g.platform]}</b>
-              </dd>
-            </div>
-          )}
-          <div className="stat">
-            <dt className="label-up">Temps de jeu</dt>
-            <dd style={{ margin: 0 }}>
-              <b>{playtime(g.playtimeSec)}</b>
-            </dd>
+            {menu && (
+              <div className="menu" role="menu">
+                {g.actions.map((a) => (
+                  <button key={a.id} role="menuitem" onClick={() => run(window.api.launch(g.id, a.id), `${a.label} lancé`)}>
+                    <b>{a.label}</b>
+                    <span className="mono">
+                      {a.exe} {a.args}
+                    </span>
+                  </button>
+                ))}
+                {g.actions.length > 0 && <hr />}
+                <button role="menuitem" onClick={() => run(window.api.openFolder(g.folder))}>
+                  <b>Ouvrir le Dossier d'installation</b>
+                </button>
+                {!g.missing && (
+                  <button
+                    role="menuitem"
+                    className="danger"
+                    disabled={state.running?.gameId === g.id}
+                    onClick={async () => {
+                      setMenu(false)
+                      if (!(await confirmAction({ ...uninstallPrompt(g), confirm: 'Désinstaller', tone: 'danger' }))) return
+                      const r = await run(uninstallGame(g))
+                      if (r) toast(r.text, r.error)
+                    }}
+                  >
+                    <b>Désinstaller…</b>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
-          <div className="stat">
-            <dt className="label-up">Dernière session</dt>
-            <dd style={{ margin: 0 }}>
-              <b>{g.lastPlayedAt ? `${ago(g.lastPlayedAt)} · ${playtime(g.lastSessionSec ?? 0)}` : '—'}</b>
-            </dd>
-          </div>
-          <div className="stat">
-            <dt className="label-up">Poids</dt>
-            <dd style={{ margin: 0 }}>
-              <b>{size(g.sizeBytes)}</b>
-            </dd>
-          </div>
-          {g.missing && (
-            <span className="pill bad" style={{ alignSelf: 'center' }}>
+          {g.missing ? (
+            <span className="pill bad" style={{ alignSelf: 'flex-start' }}>
               Dossier d'installation introuvable
             </span>
+          ) : (
+            g.lastPlayedAt && (
+              <span className="hero-last">
+                Dernière session <b>{ago(g.lastPlayedAt)}</b> · {playtime(g.lastSessionSec ?? 0)}
+              </span>
+            )
           )}
-        </dl>
+        </div>
+        <HeroProgress game={g} />
       </div>
     </section>
   )
 }
 
-function Presentation({ game: g }: { game: Game }) {
+/** Développeur, sortie, genres et Verdict de compatibilité, sous le logo. */
+function HeroMeta({ game: g }: { game: Game }) {
+  const f = g.fiche
+  const v = usePcVerdict(f?.requirements, { drive: g.folder, installed: true })
+  const parts = [f?.developers[0], f?.releaseDate, normalizeGenres(f?.genres).slice(0, 2).join(' · ')].filter(Boolean)
+  if (!parts.length && (!v || v.level === 'unknown')) return null
+  return (
+    <div className="hero-meta">
+      {parts.map((p, i) => (
+        <span key={i} className="row" style={{ gap: 10 }}>
+          {i > 0 && <span className="sep" aria-hidden="true" />}
+          {p}
+        </span>
+      ))}
+      {v && v.level !== 'unknown' && (
+        <span className={'pill ' + LEVEL_TEXT[v.level].cls} title={LEVEL_TEXT[v.level].label}>
+          {LEVEL_TEXT[v.level].icon} Ton PC : {LEVEL_TEXT[v.level].short}
+        </span>
+      )}
+    </div>
+  )
+}
+
+/** Panneau de la bannière : Temps de jeu et avancement vers la durée moyenne, Plateforme et Poids. */
+function HeroProgress({ game: g }: { game: Game }) {
+  const total = g.timeToBeat?.normally ?? g.timeToBeat?.hastily
+  const left = remaining(g)
+  return (
+    <aside className="hero-progress" aria-label="Progression">
+      <span className="label-up">Temps de jeu</span>
+      <div className="row" style={{ gap: 10, alignItems: 'baseline' }}>
+        <span className="hero-big">{playtime(g.playtimeSec)}</span>
+        {!!total && !!g.playtimeSec && <span className="muted" style={{ fontSize: 13 }}>sur ≈ {playtime(total)}</span>}
+      </div>
+      {!!total && (
+        <>
+          <div className="bar" title={`${playtime(g.playtimeSec)} sur ≈ ${playtime(total)}`}>
+            <i style={{ width: `${g.finished ? 100 : Math.min(100, (g.playtimeSec / total) * 100)}%` }} />
+          </div>
+          <span className="hero-progress-text">
+            {g.finished
+              ? '✓ Terminé'
+              : !g.playtimeSec
+                ? `Compte ≈ ${playtime(total)} pour le finir`
+                : left && left > 1800
+                  ? `Encore ≈ ${playtime(left)} pour le finir`
+                  : 'Durée moyenne atteinte'}
+          </span>
+        </>
+      )}
+      <hr />
+      <dl>
+        <div>
+          <dt>Plateforme</dt>
+          <dd>{g.platform ? PLATFORM_NAMES[g.platform] : 'Hors plateforme'}</dd>
+        </div>
+        <div>
+          <dt>Poids</dt>
+          <dd>{size(g.sizeBytes)}</dd>
+        </div>
+      </dl>
+    </aside>
+  )
+}
+
+/** Captures de la Fiche, la bannière en tête si elle n'y figure pas. */
+function shotsOf(g: Game): string[] {
+  const shots = [...(g.fiche?.screenshots ?? [])]
+  if (g.fiche?.hero && !shots.includes(g.fiche.hero)) shots.unshift(g.fiche.hero)
+  return shots
+}
+
+/** Bandeau de vignettes discret sous la présentation ; un clic ouvre l'onglet Médias. */
+function MediaStrip({ game: g, trailer, onOpen }: { game: Game; trailer?: Trailer; onOpen: () => void }) {
+  // La bannière est déjà affichée en haut : le bandeau montre les captures.
+  const shots = g.fiche?.screenshots ?? []
+  if (!shots.length) return null
+  const total = shotsOf(g).length + (trailer ? 1 : 0)
+  return (
+    <section className="media-strip" aria-label="Médias">
+      <div className="row between">
+        <h2 className="media-strip-title">Médias</h2>
+        <button className="link" onClick={onOpen}>
+          Tout voir ({total})
+        </button>
+      </div>
+      <div className="media-strip-row">
+        {shots.slice(0, 4).map((src, i) => (
+          <button key={src} onClick={onOpen} aria-label={i === 0 && trailer ? 'Voir la bande-annonce' : `Voir la capture ${i + 1}`}>
+            <img src={src} alt="" loading="lazy" />
+            {i === 0 && trailer && (
+              <span className="media-strip-play" aria-hidden="true">
+                <Icon name="play" size={16} />
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function Presentation({ game: g, trailer, onMedia }: { game: Game; trailer?: Trailer; onMedia: () => void }) {
   const f = g.fiche
   const [picker, setPicker] = useState(false)
   const { run } = useApp()
@@ -229,65 +325,70 @@ function Presentation({ game: g }: { game: Game }) {
       alive = false
     }
   }, [g.id, g.fiche?.descriptionHtml])
+  const tags = [...normalizeGenres(f?.genres), ...(f?.themes ?? [])]
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
     <div className="split">
-      <Description
-        summary={f?.summary}
-        html={html}
-        text={f?.description}
-        empty={
-          <>
-            Aucune présentation pour ce jeu. Associe-lui une Fiche ou écris la tienne dans Réglages.
-            <br />
-            <button className="btn btn-sm" style={{ marginTop: 14 }} onClick={() => setPicker(true)}>
-              <Icon name="search" size={15} /> Chercher une Fiche
-            </button>
-          </>
-        }
-      />
-      <aside className="card aside">
-        {!!f?.developers.length && (
-          <div className="item">
-            <span className="label-up">Développeur</span>
-            <b>{f.developers.join(', ')}</b>
-          </div>
-        )}
-        {!!f?.publishers.length && (
-          <div className="item">
-            <span className="label-up">Éditeur</span>
-            <b>{f.publishers.join(', ')}</b>
-          </div>
-        )}
-        {f?.releaseDate && (
-          <div className="item">
-            <span className="label-up">Sortie</span>
-            <b>{f.releaseDate}</b>
-          </div>
-        )}
-        {(
-          [
-            ['Genres', normalizeGenres(f?.genres)],
-            ['Mode de jeu', f?.modes],
-            ['Thèmes', f?.themes]
-          ] as const
-        ).map(
-          ([label, list]) =>
-            !!list?.length && (
-              <div key={label} className="item">
-                <span className="label-up">{label}</span>
-                <span className="row wrap" style={{ gap: 6, marginTop: 4 }}>
-                  {list.map((x) => (
-                    <span key={x} className="tag">
-                      {x}
-                    </span>
-                  ))}
-                </span>
+      <div className="fiche-main">
+        <Description
+          summary={f?.summary}
+          html={html}
+          text={f?.description}
+            empty={
+            <>
+              Aucune présentation pour ce jeu. Associe-lui une Fiche ou écris la tienne dans Réglages.
+              <br />
+              <button className="btn btn-sm" style={{ marginTop: 14 }} onClick={() => setPicker(true)}>
+                <Icon name="search" size={15} /> Chercher une Fiche
+              </button>
+            </>
+          }
+        />
+        <MediaStrip game={g} trailer={trailer} onOpen={onMedia} />
+        {g.sessions.length > 0 && <PlaytimeChart sessions={g.sessions} />}
+      </div>
+      <aside className="fiche-aside">
+        {(!!f?.developers.length || !!f?.publishers.length || f?.releaseDate || !!f?.modes?.length || tags.length > 0) && (
+          <section className="card">
+            <dl className="info-list">
+              {!!f?.developers.length && (
+                <>
+                  <dt>Développeur</dt>
+                  <dd>{f.developers.join(', ')}</dd>
+                </>
+              )}
+              {!!f?.publishers.length && (
+                <>
+                  <dt>Éditeur</dt>
+                  <dd>{f.publishers.join(', ')}</dd>
+                </>
+              )}
+              {f?.releaseDate && (
+                <>
+                  <dt>Sortie</dt>
+                  <dd>{f.releaseDate}</dd>
+                </>
+              )}
+              {!!f?.modes?.length && (
+                <>
+                  <dt>Mode de jeu</dt>
+                  <dd>{f.modes.join(' · ')}</dd>
+                </>
+              )}
+            </dl>
+            {tags.length > 0 && (
+              <div className="row wrap" style={{ gap: 6 }}>
+                {tags.map((x) => (
+                  <span key={x} className="tag">
+                    {x}
+                  </span>
+                ))}
               </div>
-            )
+            )}
+          </section>
         )}
-        <div className="aside-sep" />
-        <TimeToBeatCard game={g} />
+        <section className="card">
+          <TimeToBeatCard game={g} progress={false} />
+        </section>
         <NotesCard game={g} />
       </aside>
       {picker && (
@@ -302,15 +403,11 @@ function Presentation({ game: g }: { game: Game }) {
         />
       )}
     </div>
-    {g.sessions.length > 0 && <PlaytimeChart sessions={g.sessions} />}
-    </div>
   )
 }
 
 function Medias({ game: g, trailers }: { game: Game; trailers: Trailer[] | null }) {
-  const shots = [...(g.fiche?.screenshots ?? [])]
-  if (g.fiche?.hero && !shots.includes(g.fiche.hero)) shots.unshift(g.fiche.hero)
-  return <MediaSection trailers={trailers ?? []} shots={shots} loading={trailers === null} />
+  return <MediaSection trailers={trailers ?? []} shots={shotsOf(g)} loading={trailers === null} />
 }
 
 function Config({ game: g }: { game: Game }) {
