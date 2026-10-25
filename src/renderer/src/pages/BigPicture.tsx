@@ -1,52 +1,31 @@
 // Mode manette : interface plein écran pensée pour le canapé (façon Big Picture).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { CONTROLLER_MODE_LABELS, CONTROLLER_MODES, PLATFORM_NAMES, type ControllerMode, type Game, type Platform, type Trailer } from '@shared/types'
+import { CONTROLLER_MODE_LABELS, CONTROLLER_MODES, PLATFORM_NAMES, type ControllerMode, type Game, type Platform } from '@shared/types'
 import { useApp } from '../lib/app'
 import { heroOf, useSettled } from '../lib/visual'
-import { displayName, size } from '../lib/format'
-import {
-  glyph,
-  haptic,
-  keyToAction,
-  padInfo,
-  rumble,
-  RUMBLE_LEVELS,
-  rumbleLevelName,
-  takeGuide,
-  useGamepad,
-  usePadStyle,
-  type PadAction
-} from '../lib/gamepad'
-import { dualSenseLight, dualSenseLink, dualSenseStop, dualSenseTrigger, testTriggers } from '../lib/dualsense'
-import { deviceText } from '../components/ControllerCompat'
-import { PAD_SCALES } from '@shared/zoom'
-import { sfx, SOUND_THEMES, type Sfx } from '../lib/sfx'
+import { displayName } from '../lib/format'
+import { glyph, haptic, keyToAction, takeGuide, useGamepad, usePadStyle, type PadAction } from '../lib/gamepad'
+import { dualSenseLight, dualSenseStop, dualSenseTrigger } from '../lib/dualsense'
+import { sfx, type Sfx } from '../lib/sfx'
 import { HeroVideo } from '../components/Media'
 import { useAppVisible } from '../lib/visibility'
 import { uninstallGame, uninstallHow } from '../lib/uninstall'
 import { Icon } from '../components/Icon'
-import {
-  BatteryBadge,
-  KB_ROWS,
-  kbMove,
-  PadBtn,
-  PadTest,
-  QuickMenu,
-  Screensaver,
-  StatsView,
-  topGames,
-  usePadBattery,
-  VirtualKeyboard,
-  type MenuItem
-} from '../components/PadExtras'
+import { BatteryBadge, KB_ROWS, kbMove, PadBtn, PadTest, QuickMenu, Screensaver, StatsView, topGames, usePadBattery, VirtualKeyboard } from '../components/PadExtras'
 import { PAD_DISCOVER_FILTERS, PadDiscoverGrid, PadDownloads, useDiscoverSources, usePadDiscover, type PadDiscoverFilter } from '../components/PadTabs'
 import { Lottery, type LotteryCommand } from '../components/Lottery'
 import { lotteryPools } from '../lib/lottery'
 import { collectionGames } from '../lib/libraryFacets'
-import { GAP, GRID_W, GRID_ROW, GRID_GAP, norm, letterOf, Card, Spotlight, LibraryGrid, ActionPanel, FicheView, type PanelItem, type Chip } from '../components/PadViews'
+import { GRID_W, GRID_ROW, norm, letterOf, LibraryGrid, ActionPanel, FicheView, type PanelItem, type Chip } from '../components/PadViews'
+import { PadHome, type PadRow } from '../components/PadHome'
+import { padOptions, PadOptionsView } from '../components/PadOptions'
 import { useDownloads } from '../lib/downloads'
 import { toggleWish } from '../lib/wishlist'
+import { cycle, hexRgb, wait } from '../lib/padNav'
+import { useCols, useFocusTrailer } from '../lib/padHooks'
+import { padLegend } from '../lib/padLegend'
+import { powerIndex, usePadQuickMenu, type QuickMenuState } from '../lib/padQuickMenu'
 
 type Tab = 'home' | 'library' | 'discover' | 'downloads' | 'stats' | 'options'
 const TABS: [Tab, string][] = [
@@ -64,21 +43,6 @@ const SORTS: [LibSort, string][] = [
   ['time', 'Temps de jeu'],
   ['size', 'Poids']
 ]
-const GLYPH_NAMES: ['auto' | 'xbox' | 'ps', string][] = [
-  ['auto', 'Automatique'],
-  ['xbox', 'Xbox'],
-  ['ps', 'PlayStation']
-]
-const SAVER_DELAYS = [0, 2, 5, 10, 20]
-const DEADZONES = [0.15, 0.25, 0.35, 0.5, 0.65, 0.8]
-
-
-interface Row {
-  id: string
-  title: string
-  games: Game[]
-}
-
 
 
 interface Keyboard {
@@ -90,59 +54,6 @@ interface Keyboard {
 }
 
 const byName = (a: Game, b: Game) => displayName(a).localeCompare(displayName(b), 'fr')
-
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
-
-/** Élément suivant / précédent d'une liste circulaire. */
-function cycle<T>(list: T[], cur: T, step: number): T {
-  const i = list.indexOf(cur)
-  return list[((i < 0 ? 0 : i) + step + list.length) % list.length]
-}
-/** Valeur la plus proche dans une liste, puis décalée d'un cran (sans boucler). */
-function nudge(list: number[], cur: number, step: number): number {
-  const i = list.reduce((best, x, k) => (Math.abs(x - cur) < Math.abs(list[best] - cur) ? k : best), 0)
-  return list[Math.max(0, Math.min(list.length - 1, i + step))]
-}
-const hexRgb = (hex: string): [number, number, number] => {
-  const n = parseInt(hex.replace('#', ''), 16) || 0x6b4eff
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
-}
-
-/** Bande-annonce du jeu sélectionné, chargée seulement si on s'y arrête un instant. */
-const trailerCache = new Map<string, Trailer | undefined>()
-function useFocusTrailer(game?: Game): Trailer | undefined {
-  const [trailer, setTrailer] = useState<Trailer>()
-  useEffect(() => {
-    setTrailer(undefined)
-    if (!game) return
-    const id = game.id
-    const timer = setTimeout(() => {
-      if (trailerCache.has(id)) return setTrailer(trailerCache.get(id))
-      window.api.gameTrailers(id).then(
-        (list) => {
-          const t = list.find((x) => x.hls)
-          trailerCache.set(id, t)
-          setTrailer(t)
-        },
-        () => trailerCache.set(id, undefined)
-      )
-    }, 1200)
-    return () => clearTimeout(timer)
-  }, [game?.id])
-  return trailer
-}
-
-function useCols(): number {
-  // Marges latérales du mode manette : 5 % de l'écran (zone sûre TV), 56 px au moins.
-  const calc = () => Math.max(4, Math.floor((window.innerWidth - 2 * Math.max(56, window.innerWidth * 0.05) + GRID_GAP) / (GRID_W + GRID_GAP)))
-  const [cols, setCols] = useState(calc)
-  useEffect(() => {
-    const on = () => setCols(calc())
-    window.addEventListener('resize', on)
-    return () => window.removeEventListener('resize', on)
-  }, [])
-  return cols
-}
 
 export function BigPicture({ onExit }: { onExit: () => void }) {
   const { state, run, toast } = useApp()
@@ -158,9 +69,9 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   )
 
   /* ---------- Données ---------- */
-  const rows = useMemo<Row[]>(() => {
+  const rows = useMemo<PadRow[]>(() => {
     const played = state.games.filter((g) => g.lastPlayedAt).sort((a, b) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0))
-    const list: Row[] = [
+    const list: PadRow[] = [
       { id: 'recents', title: 'Reprendre', games: played.slice(0, 15) },
       { id: 'favoris', title: 'Favoris', games: state.games.filter((g) => g.favorite).sort(byName) },
       ...state.collections.map((c) => ({ id: c.id, title: c.name, games: collectionGames(c, state.games, state.collections).sort(byName) })),
@@ -232,20 +143,15 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   const [optIndex, setOptIndex] = useState(0)
   // confirm : action à confirmer par un second appui (désinstallation).
   const [panel, setPanel] = useState<{ index: number; collections: boolean; confirm?: string } | null>(null)
-  const [menu, setMenu] = useState<{ index: number; sub: 'main' | 'power'; confirm?: string } | null>(() => (takeGuide() ? { index: 0, sub: 'main' } : null))
+  const [menu, setMenu] = useState<QuickMenuState | null>(() => (takeGuide() ? { index: 0, sub: 'main' } : null))
   /** Fiche complète ouverte dans le mode manette : onglet et capture affichée. */
   const [fiche, setFiche] = useState<{ tab: number; shot: number } | null>(null)
   const [test, setTest] = useState(false)
   const [saver, setSaver] = useState(false)
-  const [volume, setVolume] = useState<{ level: number; muted: boolean } | null>(null)
   const ficheBody = useRef<HTMLDivElement>(null)
   const optionsList = useRef<HTMLDivElement>(null)
   const lastInput = useRef(Date.now())
   const cols = useCols()
-  // Taille fixe des rangées de l'Accueil (jaquettes au format 2:3).
-  // Hauteur d'une rangée : jaquette, et dessous le nom du jeu sélectionné en taille TV.
-  const rowH = 430
-  const coverW = 184
 
   const tops = useMemo(() => topGames(state.games), [state.games])
   const current = rows[Math.min(row, rows.length - 1)]
@@ -423,239 +329,22 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   }, [game, panel?.collections, panel?.confirm, state.collections, state.running, run, launch, toggleFav, padPlan, toast])
 
   const setting = (patch: Parameters<typeof window.api.updateSettings>[0]) => void run(window.api.updateSettings(patch))
-  const options: PanelItem[] = [
-    { key: 'sons', label: 'Sons de navigation', checked: s.padSounds, run: () => setting({ padSounds: !s.padSounds }) },
-    {
-      key: 'son-theme',
-      label: 'Son de navigation',
-      value: SOUND_THEMES.find(([k]) => k === s.padSoundTheme)?.[1] ?? 'Doux',
-      adjust: (step) => {
-        const next = cycle(SOUND_THEMES.map(([k]) => k), s.padSoundTheme, step)
-        setting({ padSoundTheme: next, padSounds: true })
-        // Aperçu immédiat du nouveau son.
-        sfx('select', true, next)
-      },
-      run: () => {
-        const next = cycle(SOUND_THEMES.map(([k]) => k), s.padSoundTheme, 1)
-        setting({ padSoundTheme: next, padSounds: true })
-        sfx('select', true, next)
-      }
-    },
-    { key: 'vib', label: 'Vibrations de la manette', checked: s.padRumble, run: () => setting({ padRumble: !s.padRumble }) },
-    {
-      key: 'vib-force',
-      label: 'Intensité des vibrations',
-      value: rumbleLevelName(s.padRumbleStrength),
-      adjust: (step) => {
-        const next = nudge(RUMBLE_LEVELS.map(([x]) => x), s.padRumbleStrength, step)
-        setting({ padRumbleStrength: next, padRumble: true })
-        // Aperçu immédiat au nouveau niveau.
-        void haptic('select', next)
-      },
-      run: () => {
-        const next = cycle(RUMBLE_LEVELS.map(([x]) => x), s.padRumbleStrength, 1)
-        setting({ padRumbleStrength: next, padRumble: true })
-        void haptic('select', next)
-      }
-    },
-    {
-      key: 'test-vib',
-      label: 'Tester la vibration',
-      run: () => {
-        const info = padInfo()
-        toast('Test de la vibration…')
-        void rumble(800, Math.min(1, 0.5 * s.padRumbleStrength)).then(async (ok) => {
-          if (ok) return toast(`Vibration envoyée${info ? ` : ${info.id}` : ''}`)
-          if (!info) return toast('Aucune manette détectée par Windows', true)
-          if (/054c/i.test(info.id)) {
-            const link = await dualSenseLink()
-            return toast(
-              link === 'bluetooth'
-                ? 'Ta manette PlayStation est en Bluetooth : branche-la en USB pour la vibration. En Bluetooth, l’activer bloquerait ses boutons dans Windows.'
-                : 'Ta manette PlayStation n’a pas répondu. Débranche-la et rebranche-la en USB, puis réessaie.',
-              true
-            )
-          }
-          toast(
-            /xinput|xbox|045e/i.test(info.id)
-              ? `Ta manette Xbox n'a pas répondu (${info.id}). Débranche-la et rebranche-la, puis réessaie.`
-              : `Ta manette (${info.id}) n'accepte pas les vibrations ici : seules les manettes Xbox et PlayStation (en USB) sont prises en charge.`,
-            true
-          )
-        })
-      }
-    },
-    {
-      key: 'glyphs',
-      label: 'Icônes des boutons',
-      value: GLYPH_NAMES.find(([k]) => k === s.padGlyphs)?.[1] ?? 'Automatique',
-      adjust: (step) => setting({ padGlyphs: cycle(GLYPH_NAMES.map(([k]) => k), s.padGlyphs, step) }),
-      run: () => setting({ padGlyphs: cycle(GLYPH_NAMES.map(([k]) => k), s.padGlyphs, 1) })
-    },
-    { key: 'light', label: 'Barre lumineuse aux couleurs du jeu (DualSense)', checked: s.padLightbar, run: () => setting({ padLightbar: !s.padLightbar }) },
-    { key: 'trig', label: 'Gâchette R2 adaptative au lancement (DualSense)', checked: s.padTriggers, run: () => setting({ padTriggers: !s.padTriggers }) },
-    { key: 'test-trig', label: 'Tester les gâchettes adaptatives (DualSense)', run: () => void testTriggers(toast) },
-    {
-      key: 'diag-manette',
-      label: 'Diagnostic de compatibilité manette',
-      run: () => {
-        toast('Diagnostic de la manette…')
-        void window.api.controllerStatus(true).then((st) => {
-          const ds4 = st.tools.ds4windows
-          toast(`${deviceText(st)} · ${ds4.path ? `DS4Windows ${ds4.version ?? ''} ${ds4.running ? 'ouvert' : 'fermé'}` : 'DS4Windows introuvable'} · ViGEmBus ${st.tools.vigem ? 'actif' : 'inactif'}`)
-          const hh = st.tools.hidhide
-          if (st.tools.remappers.length) toast(`Autre remappeur ouvert : ${st.tools.remappers.join(', ')}`, true)
-          if (hh.installed && (hh.cloaking === false || hh.dualSenseHidden === false))
-            toast(hh.cloaking === false ? 'HidHide : masquage désactivé (risque de double entrée en mode Xbox)' : 'HidHide : ta DualSense actuelle n’est pas masquée', true)
-        }, () => toast('Diagnostic impossible', true))
-      }
-    },
-    {
-      key: 'dz',
-      label: 'Zone morte des sticks',
-      value: `${Math.round(s.padDeadzone * 100)} %`,
-      adjust: (step) => setting({ padDeadzone: nudge(DEADZONES, s.padDeadzone, step) }),
-      run: () => setting({ padDeadzone: cycle(DEADZONES, nudge(DEADZONES, s.padDeadzone, 0), 1) })
-    },
-    { key: 'test-pad', label: 'Tester la manette (boutons, sticks, gâchettes)', run: () => setTest(true) },
-    {
-      key: 'saver',
-      label: 'Économiseur d’écran',
-      value: s.padScreensaver ? `Après ${s.padScreensaver} min` : 'Désactivé',
-      adjust: (step) => setting({ padScreensaver: nudge(SAVER_DELAYS, s.padScreensaver, step) }),
-      run: () => setting({ padScreensaver: cycle(SAVER_DELAYS, nudge(SAVER_DELAYS, s.padScreensaver, 0), 1) })
-    },
-    { key: 'startup', label: 'Démarrer Windows en mode manette', checked: s.padStartup, run: () => setting({ padStartup: !s.padStartup }) },
-    { key: 'video', label: 'Bande-annonce en fond', checked: s.heroVideo, run: () => setting({ heroVideo: !s.heroVideo }) },
-    {
-      key: 'taille',
-      label: 'Taille de l’interface',
-      value: PAD_SCALES.find(([x]) => x === (s.padUiScale ?? 0))?.[1] ?? 'Automatique (TV)',
-      adjust: (step) => setting({ padUiScale: cycle(PAD_SCALES.map(([x]) => x), s.padUiScale ?? 0, step) }),
-      run: () => setting({ padUiScale: cycle(PAD_SCALES.map(([x]) => x), s.padUiScale ?? 0, 1) })
-    },
-    { key: 'quitter', label: 'Quitter le mode manette', run: onExit }
-  ]
+  const options = padOptions({ s, setting, toast, openTest: () => setTest(true), onExit })
 
   /* ---------- Menu rapide (☰, bouton PS ou Xbox) ---------- */
-  const [outputs, setOutputs] = useState<{ id: string; name: string; isDefault: boolean }[]>([])
-  useEffect(() => {
-    if (!menu) return
-    void window.api.volume('get').then(setVolume, () => undefined)
-    void window.api.audioOutputs().then(setOutputs, () => undefined)
-  }, [menu != null])
-  /** Passe à la sortie audio suivante (ou précédente) et en fait la sortie par défaut de Windows. */
-  const changeOutput = (step: number) => {
-    if (outputs.length < 2) return
-    const i = Math.max(0, outputs.findIndex((o) => o.isDefault))
-    const next = outputs[(i + step + outputs.length) % outputs.length]
-    setOutputs(outputs.map((o) => ({ ...o, isDefault: o.id === next.id })))
-    void window.api.setAudioOutput(next.id).then(
-      (ok) => {
-        if (!ok) toast('Cette sortie audio n’a pas pu être choisie', true)
-        void window.api.volume('get').then(setVolume, () => undefined)
-      },
-      () => toast('Cette sortie audio n’a pas pu être choisie', true)
-    )
-  }
-  const changeVolume = (step: number) => {
-    const level = Math.max(0, Math.min(100, Math.round(((volume?.level ?? 50) + step * 5) / 5) * 5))
-    setVolume({ level, muted: false })
-    void window.api.volume('set', level).then((v) => v && setVolume(v), () => undefined)
-  }
-  const confirmOr = (key: string, action: () => void) => () => {
-    if (menu?.confirm === key) action()
-    else setMenu((m) => m && { ...m, confirm: key })
-  }
-  const menuItems: MenuItem[] =
-    menu?.sub === 'power'
-      ? [
-          {
-            key: 'sleep',
-            label: menu.confirm === 'sleep' ? 'Confirmer : mettre en veille' : 'Mettre en veille',
-            run: confirmOr('sleep', () => {
-              setMenu(null)
-              void run(window.api.power('sleep'))
-            })
-          },
-          {
-            key: 'restart',
-            label: menu.confirm === 'restart' ? 'Confirmer : redémarrer le PC' : 'Redémarrer',
-            danger: true,
-            run: confirmOr('restart', () => void run(window.api.power('restart')))
-          },
-          {
-            key: 'shutdown',
-            label: menu.confirm === 'shutdown' ? 'Confirmer : éteindre le PC' : 'Éteindre',
-            danger: true,
-            run: confirmOr('shutdown', () => void run(window.api.power('shutdown')))
-          },
-          { key: 'retour', label: 'Retour', run: () => setMenu({ index: runningGame ? 5 : 4, sub: 'main' }) }
-        ]
-      : [
-          ...(runningGame
-            ? [
-                {
-                  key: 'back',
-                  label: 'Retour au jeu',
-                  run: () => {
-                    setMenu(null)
-                    void window.api.backToGame()
-                  }
-                },
-                {
-                  key: 'stop',
-                  label: menu?.confirm === 'stop' ? 'Confirmer : fermer le jeu' : 'Fermer le jeu',
-                  danger: true,
-                  run: confirmOr('stop', () => {
-                    setMenu(null)
-                    void run(window.api.stopGame(), `${displayName(runningGame)} a été fermé`)
-                  })
-                }
-              ]
-            : [{ key: 'resume', label: 'Reprendre', run: () => setMenu(null) }]),
-          {
-            key: 'vol',
-            label: 'Volume',
-            value: volume ? (volume.muted ? 'Muet' : `${volume.level} %`) : '…',
-            adjust: changeVolume,
-            run: () => void window.api.volume('mute').then((v) => v && setVolume(v), () => undefined)
-          },
-          {
-            key: 'sortie',
-            label: 'Sortie audio',
-            value: outputs.length ? (outputs.find((o) => o.isDefault)?.name ?? '—') : '…',
-            adjust: changeOutput,
-            run: () => changeOutput(1)
-          },
-          {
-            key: 'lottery',
-            label: 'Tirage au sort',
-            run: () => {
-              setMenu(null)
-              setLottery({ command: null })
-            }
-          },
-          { key: 'power', label: 'Alimentation', run: () => setMenu({ index: 0, sub: 'power' }) },
-          {
-            key: 'opts',
-            label: 'Options',
-            run: () => {
-              setMenu(null)
-              setFiche(null)
-              setTab('options')
-            }
-          },
-          {
-            key: 'overlay',
-            label: 'Overlay des statistiques',
-            run: () => {
-              setMenu(null)
-              void window.api.overlayToggle().then((on) => toast(on ? 'Overlay affiché' : 'Overlay masqué'))
-            }
-          },
-          { key: 'exit', label: 'Quitter le mode manette', run: onExit }
-        ]
+  const menuItems = usePadQuickMenu({
+    menu,
+    setMenu,
+    runningGame,
+    run,
+    toast,
+    onExit,
+    openLottery: () => setLottery({ command: null }),
+    openOptions: () => {
+      setFiche(null)
+      setTab('options')
+    }
+  })
 
   /* ---------- Clavier virtuel ---------- */
   const kbSubmit = useCallback(() => {
@@ -733,7 +422,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
           items[menu.index]?.run()
         } else if (a === 'b') {
           play('back')
-          if (menu.sub === 'power') setMenu({ index: runningGame ? 5 : 4, sub: 'main' })
+          if (menu.sub === 'power') setMenu({ index: powerIndex(runningGame), sub: 'main' })
           else setMenu(null)
         } else if (a === 'start') {
           play('back')
@@ -1119,78 +808,21 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   const bg = game && tab !== 'stats' && tab !== 'discover' && tab !== 'downloads' ? heroOf(game, settledId === game.id) : undefined
 
   /* ---------- Légende contextuelle ---------- */
-  type L = [string, string, string]
-  const legend: L[] = kb
-    ? []
-    : lottery
-      ? [
-          ['a', 'A', 'Tirer / Jouer'],
-          ['x', 'X', 'Relancer'],
-          ['lr', 'LB RB', 'Tirage'],
-          ['b', 'B', 'Fermer']
-        ]
-    : !menu && !panel && !fiche && tab === 'discover'
-      ? [
-          ['a', 'A', 'Télécharger / Steam'],
-          ['y', 'Y', 'Liste de souhaits'],
-          ['x', 'X', 'Filtre'],
-          ['lr', 'LB RB', 'Onglets'],
-          ['b', 'B', 'Retour']
-        ]
-    : !menu && !panel && !fiche && tab === 'downloads'
-      ? [
-          ['a', 'A', 'Pause / Reprendre'],
-          ['x', 'X', 'Arrêter'],
-          ['lr', 'LB RB', 'Onglets'],
-          ['b', 'B', 'Retour']
-        ]
-    : menu || panel
-      ? [
-          ['a', 'A', 'Valider'],
-          ...((menu && menuItems[menu.index]?.adjust) || (panel && panelItems[panel.index]?.adjust) ? ([['lr', '← →', 'Régler']] as L[]) : []),
-          ...(panel && panelItems[panel.index]?.alt ? ([['x', 'X', 'Renommer']] as L[]) : []),
-          ['b', 'B', 'Retour']
-        ]
-      : fiche
-        ? [
-            ['a', 'A', state.running?.gameId === game?.id ? 'Reprendre' : 'Jouer'],
-            ['x', 'X', game?.favorite ? 'Retirer des favoris' : 'Favori'],
-            ['y', 'Y', 'Actions'],
-            ['lr', 'LB RB', 'Sections'],
-            ...(fiche.tab === 1 ? ([['lr', '← →', 'Captures']] as L[]) : ([['lr', '↑ ↓', 'Défiler']] as L[])),
-            ['b', 'B', 'Retour']
-          ]
-        : tab === 'options'
-          ? [
-              ['a', 'A', 'Changer'],
-              ...(options[optIndex]?.adjust ? ([['lr', '← →', 'Régler']] as L[]) : []),
-              ['lr', 'LB RB', 'Onglets'],
-              ['b', 'B', 'Retour']
-            ]
-          : tab === 'library' && libBar != null
-            ? [
-                ['a', 'A', chips[libBar]?.key === 'search' ? 'Rechercher' : 'Filtrer'],
-                ...(query ? ([['x', 'X', 'Effacer la recherche']] as L[]) : []),
-                ['lr', '↓', 'Jeux'],
-                ['lr', 'View', `Tri : ${SORTS.find(([k]) => k === libSort)![1]}`],
-                ['b', 'B', 'Retour']
-              ]
-            : [
-                ['a', 'A', state.running?.gameId === game?.id ? 'Reprendre' : 'Jouer'],
-                ['x', 'X', game?.favorite ? 'Retirer des favoris' : 'Favori'],
-                ['y', 'Y', 'Actions'],
-                ...(tab === 'library'
-                  ? ([
-                      ['lr', '↑', 'Rechercher / filtrer'],
-                      ['lr', 'View', `Tri : ${SORTS.find(([k]) => k === libSort)![1]}`],
-                      ['lr', 'LT RT', 'Lettre']
-                    ] as L[])
-                  : tab === 'home'
-                    ? ([['lr', 'LT RT', 'Défiler']] as L[])
-                    : []),
-                ['lr', 'LB RB', 'Onglets'],
-                ['start', '☰', 'Menu']
-              ]
+  const legend = padLegend({
+    keyboard: !!kb,
+    lottery: !!lottery,
+    overlay: !!(menu || panel),
+    fiche,
+    tab,
+    adjustable: !!((menu && menuItems[menu.index]?.adjust) || (panel && panelItems[panel.index]?.adjust) || (!menu && !panel && tab === 'options' && options[optIndex]?.adjust)),
+    renamable: !!(panel && panelItems[panel.index]?.alt),
+    libBar,
+    libBarSearch: libBar != null && chips[libBar]?.key === 'search',
+    query,
+    sortLabel: SORTS.find(([k]) => k === libSort)![1],
+    running: state.running?.gameId === game?.id,
+    favorite: !!game?.favorite
+  })
 
   return createPortal(
     <div className={'bp' + (style === 'ps' ? ' ps' : '')} role="application" aria-label="Mode manette">
@@ -1229,34 +861,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
 
       {fiche && game && <FicheView game={game} tab={fiche.tab} shot={fiche.shot} bodyRef={ficheBody} style={style} />}
 
-      {!fiche && tab === 'home' &&
-        (game ? (
-          <>
-            <Spotlight game={game} style={style} running={state.running?.gameId === game.id} />
-            <div className="bp-rows">
-              <div className="bp-rows-inner" style={{ transform: `translateY(${-row * rowH}px)` }}>
-                {rows.map((r, ri) => {
-                  const c = Math.min(rowCols[r.id] ?? 0, r.games.length - 1)
-                  const offset = Math.max(0, c - 1) * (coverW + GAP)
-                  return (
-                    <section key={r.id} className={'bp-row' + (ri === row ? ' on' : '')} style={{ height: rowH }}>
-                      <h2>
-                        {r.title} <span>{r.games.length}</span>
-                      </h2>
-                      <div className="bp-strip" style={{ transform: `translateX(${-offset}px)` }}>
-                        {r.games.map((g, gi) => (
-                          <Card key={g.id} game={g} focus={ri === row && gi === c} width={coverW} />
-                        ))}
-                      </div>
-                    </section>
-                  )
-                })}
-              </div>
-            </div>
-          </>
-        ) : (
-          <div className="bp-empty">Ta bibliothèque est vide.</div>
-        ))}
+      {!fiche && tab === 'home' && <PadHome game={game} rows={rows} row={row} rowCols={rowCols} style={style} running={state.running?.gameId === game?.id} />}
 
       {!fiche && tab === 'library' && (
         <LibraryGrid
@@ -1289,32 +894,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
 
       {!fiche && tab === 'stats' && <StatsView games={state.games} index={Math.min(statIndex, tops.length - 1)} />}
 
-      {!fiche && tab === 'options' && (
-        <section className="bp-options fade-in">
-          <h1>Options</h1>
-          <div className="bp-options-list" ref={optionsList}>
-            {options.map((o, i) => (
-              <div key={o.key} className={'bp-option' + (i === optIndex ? ' focus' : '')}>
-                <span>{o.label}</span>
-                {o.checked != null ? (
-                  <span className={'bp-switch' + (o.checked ? ' on' : '')} />
-                ) : o.value != null ? (
-                  <span className="bp-stepper">
-                    <Icon name="back" size={18} />
-                    <b>{o.value}</b>
-                    <Icon name="forward" size={18} />
-                  </span>
-                ) : (
-                  <Icon name="forward" size={20} />
-                )}
-              </div>
-            ))}
-            <p className="bp-help">
-              Clavier : flèches pour naviguer · Entrée = A · Échap = B · F = X · I = Y · Q / E = LB / RB · Page ↑ / ↓ = LT / RT · S = View · M = Menu
-            </p>
-          </div>
-        </section>
-      )}
+      {!fiche && tab === 'options' && <PadOptionsView options={options} index={optIndex} listRef={optionsList} />}
 
       {panel && game && <ActionPanel game={game} items={panelItems} index={panel.index} sub={panel.collections} />}
 
