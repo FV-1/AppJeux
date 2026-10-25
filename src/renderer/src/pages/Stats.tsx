@@ -8,13 +8,31 @@ import { visual } from '../lib/visual'
 import { Cover } from '../components/common'
 import { Icon } from '../components/Icon'
 
-const DAY = 86_400_000
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 const WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
 
 const dayKey = (t: number) => {
   const d = new Date(t)
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+}
+
+/**
+ * Calendrier : colonnes de semaines (lundi en haut), du premier lundi avant le 1er janvier au 31 décembre.
+ * Les jours sont construits par date, pas par pas de 24 h, pour ne pas glisser aux changements d'heure.
+ * `months[m]` est la colonne de la semaine qui contient le 1er du mois m.
+ */
+export function calendar(year: number) {
+  const offset = (new Date(year, 0, 1).getDay() + 6) % 7
+  const cells: { t: number; inYear: boolean }[] = []
+  const months: number[] = []
+  for (let i = 0; ; i++) {
+    const d = new Date(year, 0, 1 - offset + i)
+    if (d.getFullYear() > year) break
+    const inYear = d.getFullYear() === year
+    if (inYear && d.getDate() === 1) months[d.getMonth()] = Math.floor(i / 7)
+    cells.push({ t: d.getTime(), inYear })
+  }
+  return { cells, months }
 }
 
 interface YearStats {
@@ -69,8 +87,8 @@ function yearStats(games: Game[], year: number): YearStats {
   // Plus longue série de jours consécutifs avec au moins une Session.
   let streak = 0
   let run = 0
-  for (let t = from; t < to; t += DAY) {
-    if (perDay.has(dayKey(t))) streak = Math.max(streak, ++run)
+  for (const d = new Date(from); d.getTime() < to; d.setDate(d.getDate() + 1)) {
+    if (perDay.has(dayKey(d.getTime()))) streak = Math.max(streak, ++run)
     else run = 0
   }
   const weekday = total ? perWeekday.indexOf(Math.max(...perWeekday)) : undefined
@@ -95,16 +113,7 @@ export function Stats() {
   const topMax = top[0]?.sec ?? 1
   const days = st.perDay.size
 
-  // Calendrier : colonnes de semaines (lundi en haut), du premier lundi avant le 1er janvier au 31 décembre.
-  const cells = useMemo(() => {
-    const start = new Date(year, 0, 1)
-    const offset = (start.getDay() + 6) % 7
-    const first = new Date(year, 0, 1 - offset).getTime()
-    const end = new Date(year, 11, 31).getTime()
-    const out: { t: number; inYear: boolean }[] = []
-    for (let t = first; t <= end; t += DAY) out.push({ t, inYear: new Date(t).getFullYear() === year })
-    return out
-  }, [year])
+  const { cells, months } = useMemo(() => calendar(year), [year])
   const level = (sec: number) => (sec <= 0 ? 0 : sec < maxDay * 0.25 ? 1 : sec < maxDay * 0.5 ? 2 : sec < maxDay * 0.75 ? 3 : 4)
 
   return (
@@ -155,8 +164,10 @@ export function Stats() {
         </div>
         <div className="cal-wrap">
           <div className="cal-months" aria-hidden="true">
-            {MONTHS.map((m) => (
-              <span key={m}>{m}</span>
+            {MONTHS.map((m, i) => (
+              <span key={m} style={{ gridColumnStart: months[i] + 1 }}>
+                {m}
+              </span>
             ))}
           </div>
           <div className="cal-grid">
