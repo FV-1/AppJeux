@@ -14,6 +14,7 @@ import { ControllerCompatCard } from '../components/ControllerCompat'
 import { NotesCard, TimeToBeatCard } from '../components/FicheExtras'
 import { uninstallGame, uninstallPrompt } from '../lib/uninstall'
 import { remaining } from '../lib/finish'
+import { useDescription } from '../lib/description'
 import { confirmAction } from '../components/Dialog'
 import { normalizeGenres } from '@shared/genres'
 
@@ -96,7 +97,7 @@ export function GamePage({ id }: { id: string }) {
           )}
         </div>
         <div className="fade-in" key={tab}>
-          {tab === 'pres' && <Presentation game={g} trailer={trailers?.[0]} onMedia={() => setTab('med')} />}
+          {tab === 'pres' && <Presentation game={g} trailer={trailers?.[0]} mediaCount={mediaCount} onMedia={() => setTab('med')} />}
           {tab === 'med' && <Medias game={g} trailers={trailers} />}
           {tab === 'cfg' && <Config game={g} />}
           {tab === 'set' && <Reglages game={g} />}
@@ -119,7 +120,7 @@ function Hero({ game: g, trailer }: { game: Game; trailer?: Trailer }) {
 
   return (
     <section className="fiche-hero cine" aria-label={displayName(g)} style={{ ['--h' as string]: hue(displayName(g)) }}>
-      {hero && <img className="hero-img" src={hero} alt="" style={g.missing ? { filter: 'grayscale(1)' } : undefined} />}
+      {hero && <img decoding="async" className="hero-img" src={hero} alt="" style={g.missing ? { filter: 'grayscale(1)' } : undefined} />}
       {!g.missing && !g.fiche?.animated?.hero && <HeroVideo trailer={trailer} />}
       <div className="fade" />
       <button className="btn hero-pill back" onClick={() => go({ page: 'library' })}>
@@ -282,11 +283,10 @@ function shotsOf(g: Game): string[] {
 }
 
 /** Bandeau de vignettes discret sous la présentation ; un clic ouvre l'onglet Médias. */
-function MediaStrip({ game: g, trailer, onOpen }: { game: Game; trailer?: Trailer; onOpen: () => void }) {
+function MediaStrip({ game: g, trailer, total, onOpen }: { game: Game; trailer?: Trailer; total: number; onOpen: () => void }) {
   // La bannière est déjà affichée en haut : le bandeau montre les captures.
   const shots = g.fiche?.screenshots ?? []
   if (!shots.length) return null
-  const total = shotsOf(g).length + (trailer ? 1 : 0)
   return (
     <section className="media-strip" aria-label="Médias">
       <div className="row between">
@@ -298,7 +298,7 @@ function MediaStrip({ game: g, trailer, onOpen }: { game: Game; trailer?: Traile
       <div className="media-strip-row">
         {shots.slice(0, 4).map((src, i) => (
           <button key={src} onClick={onOpen} aria-label={i === 0 && trailer ? 'Voir la bande-annonce' : `Voir la capture ${i + 1}`}>
-            <img src={src} alt="" loading="lazy" />
+            <img decoding="async" src={src} alt="" loading="lazy" />
             {i === 0 && trailer && (
               <span className="media-strip-play" aria-hidden="true">
                 <Icon name="play" size={16} />
@@ -311,28 +311,19 @@ function MediaStrip({ game: g, trailer, onOpen }: { game: Game; trailer?: Traile
   )
 }
 
-function Presentation({ game: g, trailer, onMedia }: { game: Game; trailer?: Trailer; onMedia: () => void }) {
+function Presentation({ game: g, trailer, mediaCount, onMedia }: { game: Game; trailer?: Trailer; mediaCount: number; onMedia: () => void }) {
   const f = g.fiche
   const [picker, setPicker] = useState(false)
   const { run } = useApp()
-  const [html, setHtml] = useState<string | undefined>(f?.descriptionHtml)
-  useEffect(() => {
-    setHtml(g.fiche?.descriptionHtml)
-    if (g.fiche?.descriptionHtml) return
-    let alive = true
-    void window.api.gameDescription(g.id).then((h) => alive && setHtml(h), () => undefined)
-    return () => {
-      alive = false
-    }
-  }, [g.id, g.fiche?.descriptionHtml])
+  const desc = useDescription(g)
   const tags = [...normalizeGenres(f?.genres), ...(f?.themes ?? [])]
   return (
     <div className="split">
       <div className="fiche-main">
         <Description
           summary={f?.summary}
-          html={html}
-          text={f?.description}
+          html={desc.html}
+          text={desc.text}
             empty={
             <>
               Aucune présentation pour ce jeu. Associe-lui une Fiche ou écris la tienne dans Réglages.
@@ -343,7 +334,7 @@ function Presentation({ game: g, trailer, onMedia }: { game: Game; trailer?: Tra
             </>
           }
         />
-        <MediaStrip game={g} trailer={trailer} onOpen={onMedia} />
+        <MediaStrip game={g} trailer={trailer} total={mediaCount} onOpen={onMedia} />
         {g.sessions.length > 0 && <PlaytimeChart sessions={g.sessions} />}
       </div>
       <aside className="fiche-aside">
@@ -554,7 +545,7 @@ function Reglages({ game: g }: { game: Game }) {
               return (
                 <div key={kind} className={'visual k-' + kind}>
                   <button className="visual-preview" onClick={() => setSgdb(kind)} aria-label={`Choisir ${label.toLowerCase()} sur SteamGridDB`}>
-                    {src ? <img src={src} alt="" /> : <span className="dim">Aucun</span>}
+                    {src ? <img decoding="async" src={src} alt="" /> : <span className="dim">Aucun</span>}
                   </button>
                   <span className="visual-label">{label}</span>
                   <span className="row" style={{ gap: 6 }}>

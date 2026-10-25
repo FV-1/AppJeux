@@ -144,9 +144,9 @@ function SteamBanner({ game: g }: { game: SteamOwnedGame }) {
   return (
     <div className="banner not-installed" style={{ ['--h' as string]: hue(g.name) }}>
       <button className="banner-open" onClick={() => openPage(go, g)} aria-label={g.name}>
-        {bg && <img className="banner-img" src={bg} alt="" loading="lazy" onError={() => setBg(bg === a.hero ? a.header : undefined)} />}
+        {bg && <img decoding="async" className="banner-img" src={bg} alt="" loading="lazy" onError={() => setBg(bg === a.hero ? a.header : undefined)} />}
         <span className="banner-fade" />
-        <span className="banner-logo">{logoFailed ? <b>{g.name}</b> : <img src={a.logo} alt="" onError={() => setLogoFailed(true)} />}</span>
+        <span className="banner-logo">{logoFailed ? <b>{g.name}</b> : <img decoding="async" loading="lazy" src={a.logo} alt="" onError={() => setLogoFailed(true)} />}</span>
         <PlatformIcon platform="steam" className="badge-platform" />
       </button>
       <div className="banner-foot">

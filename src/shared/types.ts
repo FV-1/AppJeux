@@ -291,6 +291,8 @@ export interface Settings {
   heroVideo: boolean
   /** Teinte appliquée aux jaquettes (couleur hexadécimale), ou null pour les jaquettes d'origine. */
   coverTheme: string | null
+  /** Visuels enregistrés avant la réduction automatique des images : déjà réduits une fois pour toutes. */
+  imagesShrunk?: boolean
   /** Mode manette : sons de navigation et vibrations. */
   padSounds: boolean
   /** Timbre des sons de navigation. */
@@ -594,7 +596,7 @@ export interface Api {
   /** Bandes-annonces d'un Jeu de la Bibliothèque (Steam, sinon IGDB). */
   gameTrailers(id: string): Promise<Trailer[]>
   /** Présentation mise en forme d'un Jeu (récupérée sur Steam une fois, puis gardée). */
-  gameDescription(id: string): Promise<string | undefined>
+  gameDescription(id: string): Promise<{ html?: string; text?: string }>
   /** Choisit pour chaque jeu la jaquette la plus proche de la couleur ; null rétablit les jaquettes d'origine. */
   setCoverTheme(color: string | null): Promise<void>
   /** Mode manette : fenêtre en plein écran. */

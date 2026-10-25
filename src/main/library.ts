@@ -7,7 +7,7 @@ import { dirSize, findExes, listSubfolders } from './files'
 import { detectPlatforms } from './platforms'
 import { colorScore, hexToOklab } from '@shared/color'
 import { fetchBuffer, forgetAnalysis, loadAnalysis, samplesOf, saveAnalysis } from './coverTheme'
-import { cacheFicheImages, localPathOf, pruneGameImages, removeGameImages, savePoster, setLocalImage, setRemoteImage } from './images'
+import { cacheFicheImages, localPathOf, pruneGameImages, removeGameImages, savePoster, setLocalImage, setRemoteImage, shrinkCached } from './images'
 import { cleanName, rankExes } from './naming'
 import { buildFiche, findMatch, gameCategories, igdbTimeToBeat, sgdbAssets, steamAboutHtml, steamController } from './sources'
 import { loadData, saveData, saveNow, type PersistedData } from './store'
@@ -30,6 +30,7 @@ export class Library {
   constructor() {
     this.data = loadData()
     this.refreshMissing()
+    this.recoverSession()
   }
 
   get settings(): Settings {
@@ -49,7 +50,12 @@ export class Library {
   snapshot(): Omit<AppState, 'update' | 'steam'> {
     return {
       collections: this.data.collections,
-      games: this.data.games,
+      // Sans les descriptions (la moitié du volume) : l'interface les demande à l'ouverture d'une Fiche.
+      games: this.data.games.map((g) => {
+        if (!g.fiche || (g.fiche.description === undefined && g.fiche.descriptionHtml === undefined)) return g
+        const { description: _d, descriptionHtml: _h, ...fiche } = g.fiche
+        return { ...g, fiche }
+      }),
       candidates: this.data.candidates,
       settings: this.data.settings,
       running: this.running,
@@ -400,6 +406,53 @@ export class Library {
     return removed
   }
 
+  /**
+   * Réduit, une seule fois, les visuels enregistrés avant que les images soient réduites à leur arrivée.
+   * Image par image avec une pause entre deux : le décodage d'une grosse image occupe le processus principal.
+   * Les visuels animés et les jaquettes de la teinte (référencées par l'analyse) ne sont pas touchés.
+   */
+  async shrinkAllImages(): Promise<void> {
+    if (this.settings.imagesShrunk) return
+    const pause = () => new Promise((r) => setTimeout(r, 40))
+    for (const g of [...this.data.games]) {
+      const f = g.fiche
+      if (!f) continue
+      let changed = false
+      const shrink = async (url: string | undefined, kind: VisualKind): Promise<string | undefined> => {
+        if (!url || f.animated?.[kind]) return url
+        const next = await shrinkCached(url).catch(() => url)
+        await pause()
+        return next
+      }
+      // Chaque champ n'est remplacé que s'il n'a pas changé entre-temps (Fiche modifiée pendant la réduction).
+      const swap = async (key: 'hero' | 'logo' | 'cover' | 'coverOriginal', kind: VisualKind) => {
+        const before = f[key]
+        const after = await shrink(before, kind)
+        if (after !== before && f[key] === before) {
+          f[key] = after
+          changed = true
+        }
+      }
+      await swap('hero', 'hero')
+      await swap('logo', 'logo')
+      await swap('coverOriginal', 'cover')
+      if (!f.coverOriginal) await swap('cover', 'cover')
+      for (const [i, shot] of [...f.screenshots].entries()) {
+        const next = await shrink(shot, 'hero')
+        if (next !== shot && f.screenshots[i] === shot) {
+          f.screenshots[i] = next!
+          changed = true
+        }
+      }
+      if (!changed) continue
+      this.changed()
+      // La Fiche est sur le disque avant que les anciens fichiers soient supprimés.
+      await this.flush()
+      await this.pruneImages(g.id)
+    }
+    this.updateSettings({ imagesShrunk: true })
+  }
+
   async savePoster(id: string, kind: VisualKind, data: Uint8Array): Promise<void> {
     const g = this.game(id)
     if (!g.fiche?.animated?.[kind]) return
@@ -495,17 +548,18 @@ export class Library {
   }
 
   /** Présentation mise en forme : déjà gardée, sinon récupérée une fois sur Steam puis enregistrée. */
-  async description(id: string): Promise<string | undefined> {
+  /** Description complète d'une Fiche (absente de l'état envoyé à l'interface) ; la version mise en forme de Steam est lue une fois. */
+  async description(id: string): Promise<{ html?: string; text?: string }> {
     const g = this.game(id)
-    if (!g.fiche) return undefined
-    if (g.fiche.descriptionHtml) return g.fiche.descriptionHtml
-    if (!g.fiche.steamAppId) return undefined
-    const html = await steamAboutHtml(g.fiche.steamAppId)
-    if (html) {
+    const f = g.fiche
+    if (!f) return {}
+    if (f.descriptionHtml || !f.steamAppId) return { html: f.descriptionHtml, text: f.description }
+    const html = await steamAboutHtml(f.steamAppId).catch(() => undefined)
+    if (html && g.fiche) {
       g.fiche.descriptionHtml = html
       this.changed()
     }
-    return html
+    return { html, text: f.description }
   }
 
   /** Prise en charge des manettes, lue une fois sur Steam pour les Fiches qui ne la connaissent pas encore. */
@@ -617,21 +671,48 @@ export class Library {
 
   /* ---------- Sessions de jeu ---------- */
 
+  private heartbeatSavedAt = 0
+
   sessionStarted(gameId: string, startedAt: number): void {
     this.running = { gameId, startedAt }
-    this.changed(false)
+    this.data.activeSession = { gameId, startedAt, lastSeenAt: startedAt }
+    this.heartbeatSavedAt = startedAt
+    this.changed()
+  }
+
+  /** Le jeu tourne toujours : la partie en cours est réenregistrée, au plus une fois par minute (sans redessiner l'interface). */
+  sessionAlive(at: number): void {
+    const s = this.data.activeSession
+    if (!s) return
+    s.lastSeenAt = at
+    if (at - this.heartbeatSavedAt < 60_000) return
+    this.heartbeatSavedAt = at
+    saveData(this.data)
   }
 
   sessionEnded(gameId: string, start: number, end: number): void {
     this.running = null
-    const g = this.data.games.find((x) => x.id === gameId)
-    if (g && end > start) {
-      const sec = Math.round((end - start) / 1000)
-      g.sessions.push({ start, end })
-      g.playtimeSec += sec
-      g.lastPlayedAt = end
-      g.lastSessionSec = sec
-    }
+    this.data.activeSession = undefined
+    this.recordSession(gameId, start, end)
     this.changed()
+  }
+
+  private recordSession(gameId: string, start: number, end: number): void {
+    const g = this.data.games.find((x) => x.id === gameId)
+    if (!g || end <= start) return
+    const sec = Math.round((end - start) / 1000)
+    g.sessions.push({ start, end })
+    g.playtimeSec += sec
+    g.lastPlayedAt = end
+    g.lastSessionSec = sec
+  }
+
+  /** Partie restée ouverte (PC éteint ou AppJeux arrêté en pleine partie) : comptée jusqu'au dernier passage enregistré. */
+  private recoverSession(): void {
+    const s = this.data.activeSession
+    if (!s) return
+    this.data.activeSession = undefined
+    this.recordSession(s.gameId, s.startedAt, s.lastSeenAt)
+    saveData(this.data)
   }
 }

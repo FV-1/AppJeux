@@ -436,15 +436,15 @@ export function Screensaver({ games }: { games: Game[] }) {
       {g && (
         // L'image entière reste visible ; un fond flou de la même image comble les bords si son format diffère de l'écran.
         <div key={g.id + i} className="bp-saver-slide">
-          <img className="bp-saver-fill" src={saverImage(g, i)} alt="" />
-          <img className="bp-saver-img" src={saverImage(g, i)} alt="" />
+          <img decoding="async" className="bp-saver-fill" src={saverImage(g, i)} alt="" />
+          <img decoding="async" className="bp-saver-img" src={saverImage(g, i)} alt="" />
         </div>
       )}
       <div className="bp-saver-shade" />
       <span className="bp-saver-clock">{new Date(now).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
       {g && (
         <div key={g.id} className="bp-saver-name fade-in">
-          {g.fiche?.logo ? <img src={g.fiche.logo} alt={displayName(g)} /> : <b>{displayName(g)}</b>}
+          {g.fiche?.logo ? <img decoding="async" src={g.fiche.logo} alt={displayName(g)} /> : <b>{displayName(g)}</b>}
           <small>{g.playtimeSec ? `${playtime(g.playtimeSec)} de jeu` : 'Jamais joué'}</small>
         </div>
       )}

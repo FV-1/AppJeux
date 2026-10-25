@@ -1333,3 +1333,44 @@ button.disk:hover { border-color: var(--line2); background: var(--panel2); }
 /* Champ de raccourci clavier (Paramètres › Overlay en jeu). */
 .hotkey { min-width: 150px; font-family: var(--mono); font-weight: 600; }
 .hotkey.recording { border-color: var(--accent); color: var(--accent-text); }
+
+/* ---------- Loterie (mode aléatoire) ---------- */
+/* Largeur rapportée à l'écran : un pourcentage se calculerait sur la grille du fond, élargie par la bobine. */
+.modal.lottery { width: min(940px, calc(100vw - 48px)); max-height: 92vh; gap: 18px; overflow: visible; }
+.lottery-badge { width: 42px; height: 42px; flex: none; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
+.modal.lottery.spinning .lottery-badge svg { animation: lottery-roll .7s linear infinite; }
+@keyframes lottery-roll { to { transform: rotate(360deg); } }
+.lottery-window { position: relative; padding: 18px 0; }
+/* Bords fondus : les jaquettes apparaissent et disparaissent sur les côtés. */
+.lottery-track {
+  position: relative; overflow: hidden; padding: 16px 0; border-radius: 18px; background: var(--bg); border: 1px solid var(--line);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+}
+.lottery-strip { display: flex; gap: 14px; width: max-content; will-change: transform; }
+.lottery-item { width: 150px; flex: none; transition: transform .45s cubic-bezier(.2, 1.3, .4, 1), opacity .45s, filter .45s; }
+.lottery-item .cover { border-radius: 12px; }
+.modal.lottery.done .lottery-item:not(.won) { opacity: .3; filter: grayscale(.7); }
+.lottery-item.won { transform: scale(1.1); position: relative; z-index: 1; }
+.lottery-item.won .cover { box-shadow: 0 0 0 3px var(--accent), 0 18px 50px -8px var(--accent); animation: lottery-glow 1.8s ease-in-out infinite; }
+@keyframes lottery-glow { 50% { box-shadow: 0 0 0 3px var(--accent), 0 18px 70px 0 var(--accent); } }
+/* Repère central : cadre et deux flèches. */
+.lottery-frame { position: absolute; top: 18px; bottom: 18px; left: 50%; width: 166px; margin-left: -83px; border-radius: 16px; border: 2px solid color-mix(in srgb, var(--accent) 75%, transparent); pointer-events: none; }
+.modal.lottery.done .lottery-frame { opacity: 0; transition: opacity .3s; }
+.lottery-pointer { position: absolute; left: 50%; z-index: 2; width: 0; height: 0; margin-left: -11px; border-left: 11px solid transparent; border-right: 11px solid transparent; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .6)); }
+.lottery-pointer.top { top: 2px; border-top: 15px solid var(--accent); }
+.lottery-pointer.bottom { bottom: 2px; border-bottom: 15px solid var(--accent); }
+.modal.lottery.spinning .lottery-pointer.top { animation: lottery-tick .14s ease-in-out infinite alternate; }
+@keyframes lottery-tick { to { transform: translateY(3px); } }
+/* Confettis, lancés du centre au moment du tirage. */
+.lottery-confetti { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 3; pointer-events: none; }
+.lottery-confetti i { position: absolute; left: 0; top: 0; opacity: 0; animation: lottery-confetti 1.5s cubic-bezier(.15, .6, .3, 1) var(--d) forwards; }
+@keyframes lottery-confetti {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 140px)) rotate(var(--r)); }
+}
+.lottery-result { min-height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
+.lottery-name { font-family: var(--display); font-size: 30px; font-weight: 800; letter-spacing: -.6px; line-height: 1.15; animation: lottery-pop .55s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes lottery-pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+.lottery-go { height: 52px; padding: 0 30px; border-radius: 14px; font-size: 16px; }

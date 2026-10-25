@@ -263,7 +263,7 @@ export function MediaSection({ trailers, shots, loading }: { trailers: Trailer[]
             <div className="trailer-list">
               {playable.map((t, i) => (
                 <button key={t.hls} className={'trailer-thumb' + (i === current ? ' on' : '')} onClick={() => setCurrent(i)}>
-                  <img src={t.thumb} alt="" loading="lazy" />
+                  <img decoding="async" src={t.thumb} alt="" loading="lazy" />
                   <span>{t.name}</span>
                 </button>
               ))}
@@ -282,7 +282,7 @@ export function MediaSection({ trailers, shots, loading }: { trailers: Trailer[]
                 title="Ouvrir sur YouTube"
                 onClick={() => run(window.api.openExternal(`https://www.youtube.com/watch?v=${t.youtube}`))}
               >
-                <img src={t.thumb} alt="" loading="lazy" />
+                <img decoding="async" src={t.thumb} alt="" loading="lazy" />
                 <span className="yt-play">
                   <Icon name="play" size={22} />
                 </span>
@@ -297,7 +297,7 @@ export function MediaSection({ trailers, shots, loading }: { trailers: Trailer[]
           {trailers.length > 0 && <h3 className="card-title">Captures d'écran</h3>}
           <div className="medias">
             {shots.map((s, i) => (
-              <img key={s} src={s} alt="" loading="lazy" onClick={() => setZoom(i)} />
+              <img decoding="async" key={s} src={s} alt="" loading="lazy" onClick={() => setZoom(i)} />
             ))}
           </div>
         </section>
@@ -335,14 +335,14 @@ export function Lightbox({ shots, index, onIndex, onClose }: { shots: string[]; 
       <button className="gallery-nav prev" aria-label="Capture précédente" onClick={() => go(-1)}>
         <Icon name="back" size={26} />
       </button>
-      <img key={shots[index]} className="gallery-img fade-in" src={shots[index]} alt="" />
+      <img decoding="async" key={shots[index]} className="gallery-img fade-in" src={shots[index]} alt="" />
       <button className="gallery-nav next" aria-label="Capture suivante" onClick={() => go(1)}>
         <Icon name="forward" size={26} />
       </button>
       <div className="gallery-strip">
         {shots.map((s, i) => (
           <button key={s} className={i === index ? 'on' : ''} onClick={() => onIndex(i)} aria-label={`Capture ${i + 1}`}>
-            <img src={s} alt="" />
+            <img decoding="async" loading="lazy" src={s} alt="" />
           </button>
         ))}
       </div>

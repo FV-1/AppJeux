@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom'
-import { useEffect, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import { PLATFORM_NAMES, type Game, type MatchResult, type Platform } from '@shared/types'
-import { useApp } from '../lib/app'
+import { useActions, useApp } from '../lib/app'
 import { displayName, hue, playtime } from '../lib/format'
 import { Icon } from './Icon'
 import { useGameMenu } from './GameMenu'
@@ -28,7 +28,7 @@ export function Cover({
   return (
     <div className={`cover ${missing ? 'missing' : ''} ${className}`} style={{ ['--h' as string]: hue(title) }}>
       <div className="fb">{title}</div>
-      {current && <img key={current} src={current} alt="" loading="lazy" onError={() => setFailures((f) => f + 1)} />}
+      {current && <img decoding="async" key={current} src={current} alt="" loading="lazy" onError={() => setFailures((f) => f + 1)} />}
       {missing && <div className="lost">Introuvable</div>}
     </div>
   )
@@ -39,7 +39,7 @@ export function Logo({ game }: { game: Game }) {
   const [failed, setFailed] = useState(false)
   const name = displayName(game)
   if (!game.fiche?.logo || failed) return <h1 className="logo-text">{name}</h1>
-  return <img className="logo" src={game.fiche.logo} alt={name} onError={() => setFailed(true)} />
+  return <img decoding="async" className="logo" src={game.fiche.logo} alt={name} onError={() => setFailed(true)} />
 }
 
 /** Badges posés sur une jaquette : Plateforme, verdict de compatibilité, part du temps de jeu. */
@@ -101,8 +101,9 @@ export function CoverLegend() {
   )
 }
 
-export function GameTile({ game, maxPlaytime, letter, meta }: { game: Game; maxPlaytime?: number; letter?: string; meta?: string }) {
-  const { go, run } = useApp()
+/** Mémorisée : redessinée seulement quand son jeu change (voir `reconcile`). */
+export const GameTile = memo(function GameTile({ game, maxPlaytime, letter, meta }: { game: Game; maxPlaytime?: number; letter?: string; meta?: string }) {
+  const { go, run } = useActions()
   // Jaquette animée : fixe au repos, animée seulement au survol.
   const [hover, setHover] = useState(false)
   const { onContextMenu, menu } = useGameMenu(game)
@@ -132,7 +133,7 @@ export function GameTile({ game, maxPlaytime, letter, meta }: { game: Game; maxP
       {menu}
     </div>
   )
-}
+})
 
 export function PlayButton({ game, label = 'Jouer' }: { game: Game; label?: string }) {
   const { state, run } = useApp()

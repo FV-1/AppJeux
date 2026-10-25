@@ -407,6 +407,7 @@ async function startGame(game: Game, action: Game['actions'][number] | undefined
     },
     graceMs
   )
+  tracker.onAlive = (at) => library.sessionAlive(at)
   tracker.start()
   restoreSoundLater(game.id)
   if (library.settings.overlayAutoShow) overlay.show()
@@ -748,6 +749,8 @@ app.whenReady().then(() => {
     const res = await net.fetch(pathToFileURL(file).toString())
     const headers = new Headers(res.headers)
     headers.set('Access-Control-Allow-Origin', '*')
+    // Un visuel n'est jamais réécrit sous le même nom (noms datés, « -o » une fois réduit) : il peut rester en cache.
+    if (res.ok) headers.set('Cache-Control', 'public, max-age=31536000, immutable')
     return new Response(res.body, { status: res.status, headers })
   })
 
@@ -834,6 +837,8 @@ app.whenReady().then(() => {
   setTimeout(() => void library.fillCategories().catch(() => undefined), 40_000)
   // Images remplacées laissées par les anciennes versions, une fois le démarrage passé.
   setTimeout(() => void library.pruneAllImages().catch(() => undefined), 60_000)
+  // Une seule fois : réduction des visuels enregistrés avant la réduction automatique (rien ensuite).
+  setTimeout(() => void library.shrinkAllImages().catch((err) => console.error('Réduction des images', err)), 90_000)
 })
 
 app.on('before-quit', () => {

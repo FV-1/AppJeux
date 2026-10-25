@@ -120,7 +120,7 @@ export function SgdbPicker({ game, initialKind = 'cover', onClose }: { game: Gam
                       {/\.webm$/i.test(img.thumb) ? (
                         <video src={img.thumb} autoPlay muted loop playsInline />
                       ) : (
-                        <img src={img.thumb} alt="" loading="lazy" />
+                        <img decoding="async" src={img.thumb} alt="" loading="lazy" />
                       )}
                       {img.animated && <span className="sgdb-anim-badge">Animé</span>}
                       {current && (

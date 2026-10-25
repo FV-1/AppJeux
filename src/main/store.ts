@@ -11,6 +11,11 @@ export interface PersistedData {
   games: Game[]
   candidates: Candidate[]
   settings: Settings
+  /**
+   * Partie en cours, enregistrée au lancement puis environ chaque minute : si le PC s'éteint ou si AppJeux
+   * plante en pleine partie, elle est comptée au démarrage suivant jusqu'au dernier passage.
+   */
+  activeSession?: { gameId: string; startedAt: number; lastSeenAt: number }
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -89,6 +94,7 @@ export function loadData(): PersistedData {
         collections: raw.collections ?? [],
         games: raw.games ?? [],
         candidates: raw.candidates ?? [],
+        activeSession: raw.activeSession,
         // Plateformes ajoutées depuis : activées par défaut, les choix déjà faits sont gardés.
         // Éléments d'overlay ajoutés depuis : valeurs par défaut, les choix déjà faits sont gardés.
         settings: migrateSettings({

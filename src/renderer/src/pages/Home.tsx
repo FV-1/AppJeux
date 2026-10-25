@@ -47,7 +47,7 @@ export function Home() {
   return (
     <div className="page">
       <section className="hero fade-in" aria-label={displayName(featured)} style={{ ['--h' as string]: hue(displayName(featured)) }}>
-        {heroSrc && <img className="hero-img" src={heroSrc} alt="" />}
+        {heroSrc && <img decoding="async" className="hero-img" src={heroSrc} alt="" />}
         <div className="hero-fade" />
         <div className="hero-content">
           <span className="kicker">
@@ -87,7 +87,7 @@ export function Home() {
             {played.slice(1, 9).map((g) => (
               <button key={g.id} className="cap" onClick={() => go({ page: 'game', id: g.id })}>
                 <div className="cap-img" style={{ ['--h' as string]: hue(displayName(g)) }}>
-                  {heroOf(g) && <img src={heroOf(g)} alt="" loading="lazy" />}
+                  {heroOf(g) && <img decoding="async" src={heroOf(g)} alt="" loading="lazy" />}
                 </div>
                 <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                   <span className="tile-name">{displayName(g)}</span>
@@ -178,7 +178,7 @@ function DailyPick({ games, finish, never }: { games: Game[]; finish: Game[]; ne
   const reason = g.playtimeSec ? `Tu l'as commencé · ${remainingText(g)}` : `Jamais lancé · ajouté ${ago(g.addedAt).toLowerCase()}`
   return (
     <section className="daily fade-in" key={g.id} style={{ ['--h' as string]: hue(displayName(g)) }}>
-      {img && <img className="daily-img" src={img} alt="" />}
+      {img && <img decoding="async" className="daily-img" src={img} alt="" />}
       <div className="daily-fade" />
       <div className="daily-in">
         <span className="kicker">

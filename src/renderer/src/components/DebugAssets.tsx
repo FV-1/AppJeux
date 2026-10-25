@@ -36,12 +36,12 @@ export function DebugImages({ state, active, exportData }: { state: DebugState; 
 function ImageThumbnail({ image }: { image: DebugImage }) {
   const [failed, setFailed] = useState(false)
   if (!image.preview || image.status === 'missing' || failed) return <span className={image.status === 'missing' || failed ? 'download-error' : 'muted'}>{failed ? 'Décodage impossible' : image.status === 'remote' ? 'Image distante' : 'Fichier manquant'}</span>
-  return <img loading="lazy" src={image.preview} alt={`${image.title} — ${image.role}`} onError={() => setFailed(true)} />
+  return <img decoding="async" loading="lazy" src={image.preview} alt={`${image.title} — ${image.role}`} onError={() => setFailed(true)} />
 }
 function ImageDetail({ image }: { image: DebugImage }) {
   const [allowRemote, setAllowRemote] = useState(false), [failed, setFailed] = useState(false), [dimensions, setDimensions] = useState('')
   const source = image.preview || (allowRemote ? image.url : '')
-  return <><div className="debug-checker debug-preview">{image.status === 'remote' && !allowRemote ? <button className="btn btn-sm" disabled={/masqu/i.test(image.url)} onClick={() => setAllowRemote(true)}>Charger l’aperçu distant</button> : failed || image.status === 'missing' ? <span className="download-error">{image.status === 'missing' ? 'Fichier introuvable sur le disque' : 'Impossible de décoder ou de charger cette image'}</span> : <img src={source} alt={image.title} onError={() => setFailed(true)} onLoad={e => setDimensions(`${e.currentTarget.naturalWidth} × ${e.currentTarget.naturalHeight} px`)} />}</div><span className="mono muted">{dimensions || 'Dimensions non mesurées'}{image.bytes !== undefined ? ` · ${downloadBytes(image.bytes)}` : ''}</span></>
+  return <><div className="debug-checker debug-preview">{image.status === 'remote' && !allowRemote ? <button className="btn btn-sm" disabled={/masqu/i.test(image.url)} onClick={() => setAllowRemote(true)}>Charger l’aperçu distant</button> : failed || image.status === 'missing' ? <span className="download-error">{image.status === 'missing' ? 'Fichier introuvable sur le disque' : 'Impossible de décoder ou de charger cette image'}</span> : <img decoding="async" src={source} alt={image.title} onError={() => setFailed(true)} onLoad={e => setDimensions(`${e.currentTarget.naturalWidth} × ${e.currentTarget.naturalHeight} px`)} />}</div><span className="mono muted">{dimensions || 'Dimensions non mesurées'}{image.bytes !== undefined ? ` · ${downloadBytes(image.bytes)}` : ''}</span></>
 }
 
 export function DebugNetworkPanel({ state, clear, exportData }: { state: DebugState; clear: () => void; exportData: (options: DebugExport) => void }) {

@@ -45,6 +45,9 @@ export class SessionTracker {
   private misses = 0
   private seen = false
   private busy = false
+  private lastSeenAt = 0
+  /** Appelé à chaque tour où un programme du jeu tourne (enregistrement régulier de la partie). */
+  onAlive?: (at: number) => void
 
   constructor(
     private game: Game,
@@ -90,12 +93,15 @@ export class SessionTracker {
     if (running) {
       this.seen = true
       this.misses = 0
+      this.lastSeenAt = Date.now()
+      this.onAlive?.(this.lastSeenAt)
       return
     }
     if (!this.seen && Date.now() - this.startedAt < this.graceMs) return
     if (++this.misses >= 2) {
       this.stop()
-      this.onEnd(Date.now() - (this.seen ? this.intervalMs : 0), this.seen)
+      // Le jeu s'est fermé entre le dernier tour où il tournait et le premier où il manquait : on compte le milieu.
+      this.onEnd(this.seen ? this.lastSeenAt + this.intervalMs / 2 : Date.now(), this.seen)
     }
   }
 }

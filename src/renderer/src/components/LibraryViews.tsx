@@ -1,7 +1,7 @@
 // Les trois vues de la Bibliothèque (grille, liste, bannières) et la barre A–Z.
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { PLATFORM_NAMES, type Game } from '@shared/types'
-import { useApp } from '../lib/app'
+import { useActions, useApp } from '../lib/app'
 import { ago, displayName, hue, playtime, size } from '../lib/format'
 import { Cover, CoverBadges } from './common'
 import { useGameMenu } from './GameMenu'
@@ -87,8 +87,8 @@ export function ListView({
   )
 }
 
-function ListRow({ game: g, letter }: { game: Game; letter?: string }) {
-  const { go } = useApp()
+const ListRow = memo(function ListRow({ game: g, letter }: { game: Game; letter?: string }) {
+  const { go } = useActions()
   const { onContextMenu, menu } = useGameMenu(g)
   return (
     <div
@@ -123,35 +123,35 @@ function ListRow({ game: g, letter }: { game: Game; letter?: string }) {
       {menu}
     </div>
   )
-}
+})
 
 /* ---------------- Bannières ---------------- */
 
 export function BannerView({ games }: { games: Game[] }) {
+  const { state } = useApp()
   const firsts = firstOfLetter(games)
   return (
     <div className="lib-banners">
       {games.map((g) => (
-        <BannerCard key={g.id} game={g} letter={firsts.has(g.id) ? letterOf(g) : undefined} />
+        <BannerCard key={g.id} game={g} letter={firsts.has(g.id) ? letterOf(g) : undefined} running={state.running?.gameId === g.id} busy={!!state.running} />
       ))}
     </div>
   )
 }
 
-function BannerCard({ game: g, letter }: { game: Game; letter?: string }) {
-  const { state, go, run } = useApp()
+const BannerCard = memo(function BannerCard({ game: g, letter, running, busy }: { game: Game; letter?: string; running: boolean; busy: boolean }) {
+  const { go, run } = useActions()
   const { onContextMenu, menu } = useGameMenu(g)
   const [logoFailed, setLogoFailed] = useState(false)
   const bg = heroOf(g)
-  const running = state.running?.gameId === g.id
   return (
     <div className={'banner' + (g.missing ? ' missing' : '')} data-letter={letter} onContextMenu={onContextMenu} style={{ ['--h' as string]: hue(displayName(g)) }}>
       <button className="banner-open" onClick={() => go({ page: 'game', id: g.id })} aria-label={displayName(g)}>
-        {bg && <img className="banner-img" src={bg} alt="" loading="lazy" />}
+        {bg && <img decoding="async" className="banner-img" src={bg} alt="" loading="lazy" />}
         <span className="banner-fade" />
         <span className="banner-logo">
           {g.fiche?.logo && !logoFailed ? (
-            <img src={g.fiche.logo} alt="" onError={() => setLogoFailed(true)} />
+            <img decoding="async" loading="lazy" src={g.fiche.logo} alt="" onError={() => setLogoFailed(true)} />
           ) : (
             <b>{displayName(g)}</b>
           )}
@@ -172,7 +172,7 @@ function BannerCard({ game: g, letter }: { game: Game; letter?: string }) {
             <Icon name="folder" size={15} /> Localiser
           </button>
         ) : (
-          <button className="btn btn-sm btn-primary" disabled={!!state.running} onClick={() => run(window.api.launch(g.id))}>
+          <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => run(window.api.launch(g.id))}>
             {running ? <span className="dot" /> : <Icon name="play" size={13} />} {running ? 'En cours' : 'Jouer'}
           </button>
         )}
@@ -180,7 +180,7 @@ function BannerCard({ game: g, letter }: { game: Game; letter?: string }) {
       {menu}
     </div>
   )
-}
+})
 
 /* ---------------- Barre A–Z ---------------- */
 

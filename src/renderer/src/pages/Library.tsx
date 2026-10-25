@@ -9,8 +9,10 @@ const STATES: [string, string, (g: Game) => boolean][] = [
   ['missing', 'Introuvables', (g) => !!g.missing]
 ]
 import { useApp } from '../lib/app'
-import { displayName, size } from '../lib/format'
-import { GameTile } from '../components/common'
+import { displayName, playtime, size } from '../lib/format'
+import { GameTile, PlayButton } from '../components/common'
+import { Lottery, type LotteryEntry, type LotteryPool } from '../components/Lottery'
+import { heroOf, visual } from '../lib/visual'
 import { Icon } from '../components/Icon'
 import { Select } from '../components/Select'
 import { ActiveFilters, FiltersButton, passes, type Facet, type Selection } from '../components/Filters'
@@ -41,6 +43,7 @@ export function Library({ query = '', collectionId }: { query?: string; collecti
   const view = state.settings.libraryView
   const [renaming, setRenaming] = useState(false)
   const [picking, setPicking] = useState(false)
+  const [lottery, setLottery] = useState(false)
   useEffect(() => setQ(query), [query])
 
   const collection = collectionId ? state.collections.find((c) => c.id === collectionId) : undefined
@@ -208,6 +211,9 @@ export function Library({ query = '', collectionId }: { query?: string; collecti
             { value: 'platform', label: 'Plateforme' }
           ]}
         />
+        <button className="btn lottery-btn" onClick={() => setLottery(true)} title="Tirer un jeu au sort">
+          <Icon name="dice" size={17} /> Au hasard
+        </button>
         <div className="view-switch" role="radiogroup" aria-label="Affichage">
           {(
             [
@@ -270,6 +276,50 @@ export function Library({ query = '', collectionId }: { query?: string; collecti
       {/* Jeux Steam possédés mais pas installés : seulement sans filtre de genre, mode, thème ou état (ils n'en ont pas). */}
       {!collection && (!sel.platform?.length || sel.platform.includes('Steam')) && !['genre', 'mode', 'theme', 'state'].some((k) => sel[k]?.length) && <SteamOwnedSection term={term} view={view} />}
       {picking && collection && <CollectionGamesPicker collectionId={collection.id} onClose={() => setPicking(false)} />}
+      {lottery && (
+        <Lottery
+          pools={lotteryPools(list, games, collection ? 'Cette collection' : term || Object.values(sel).some((v) => v?.length) ? 'Selon tes filtres' : 'Toute la bibliothèque')}
+          onClose={() => setLottery(false)}
+          actions={(w) => (
+            <>
+              {/* Le clic lance le jeu (PlayButton) puis ferme la loterie. */}
+              {state.games.some((g) => g.id === w.id) && (
+                <span onClickCapture={() => setLottery(false)}>
+                  <PlayButton game={state.games.find((g) => g.id === w.id)!} />
+                </span>
+              )}
+              <button
+                className="btn"
+                onClick={() => {
+                  setLottery(false)
+                  go({ page: 'game', id: w.id })
+                }}
+              >
+                Voir la fiche
+              </button>
+            </>
+          )}
+        />
+      )}
     </div>
   )
+}
+
+const lotteryEntry = (g: Game): LotteryEntry => ({
+  id: g.id,
+  title: displayName(g),
+  cover: visual(g, 'cover'),
+  fallback: heroOf(g),
+  meta: [g.playtimeSec ? `${playtime(g.playtimeSec)} de jeu` : 'Jamais joué', g.platform ? PLATFORM_NAMES[g.platform] : undefined].filter(Boolean).join(' · ')
+})
+
+/** Tirages proposés : la vue affichée, puis des raccourcis (jamais joués, commencés, favoris). Les Jeux introuvables en sont exclus. */
+function lotteryPools(shown: Game[], all: Game[], shownLabel: string): LotteryPool[] {
+  const ok = all.filter((g) => !g.missing)
+  return [
+    { key: 'shown', label: shownLabel, entries: shown.filter((g) => !g.missing).map(lotteryEntry) },
+    { key: 'never', label: 'Jamais joués', entries: ok.filter((g) => !g.playtimeSec).map(lotteryEntry) },
+    { key: 'started', label: 'Commencés, pas finis', entries: ok.filter((g) => g.playtimeSec > 0 && !g.finished).map(lotteryEntry) },
+    { key: 'fav', label: 'Favoris', entries: ok.filter((g) => g.favorite).map(lotteryEntry) }
+  ]
 }

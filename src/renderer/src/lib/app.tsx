@@ -41,12 +41,43 @@ interface Ctx {
   setBigPicture(on: boolean): void
 }
 
+/** Actions qui ne changent jamais : un composant qui n'utilise qu'elles n'est pas redessiné à chaque mise à jour de l'état. */
+export type Actions = Pick<Ctx, 'go' | 'back' | 'forward' | 'toast' | 'run' | 'setBigPicture'>
+
 const AppCtx = createContext<Ctx | null>(null)
+const ActionsCtx = createContext<Actions | null>(null)
 
 export function useApp(): Ctx {
   const c = useContext(AppCtx)
   if (!c) throw new Error('AppProvider manquant')
   return c
+}
+
+/** Pour les éléments répétés (jaquettes, lignes) : seulement les actions, stables d'un rendu à l'autre. */
+export function useActions(): Actions {
+  const c = useContext(ActionsCtx)
+  if (!c) throw new Error('AppProvider manquant')
+  return c
+}
+
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
+
+/**
+ * Nouvel état reçu du processus principal : chaque jeu (et les réglages, collections…) inchangé garde son
+ * ancien objet. Les composants mémorisés (jaquettes, lignes) ne sont ainsi redessinés que pour les jeux
+ * qui ont vraiment changé, au lieu de toute la bibliothèque à chaque favori ou note enregistrée.
+ */
+export function reconcile(prev: AppState, next: AppState): AppState {
+  const old = new Map(prev.games.map((g) => [g.id, g]))
+  const games = next.games.map((g) => {
+    const p = old.get(g.id)
+    return p && same(p, g) ? p : g
+  })
+  const out = { ...next, games: games.length === prev.games.length && games.every((g, i) => g === prev.games[i]) ? prev.games : games }
+  for (const k of ['settings', 'collections', 'candidates', 'steam', 'update', 'running', 'themeProgress'] as const) {
+    if (same(prev[k], next[k])) (out as Record<string, unknown>)[k] = prev[k]
+  }
+  return out
 }
 
 export function AppProvider({ initial, children }: { initial: AppState; children: ReactNode }) {
@@ -56,7 +87,7 @@ export function AppProvider({ initial, children }: { initial: AppState; children
   const nextId = useRef(1)
   const padModeRef = useRef(false)
 
-  useEffect(() => window.api.onState(setState), [])
+  useEffect(() => window.api.onState((next) => setState((prev) => reconcile(prev, next))), [])
 
   useEffect(() => {
     document.documentElement.style.setProperty('--accent', state.settings.accent)
@@ -85,12 +116,9 @@ export function AppProvider({ initial, children }: { initial: AppState; children
     void window.api.setFullScreen(on)
   }, [])
 
-  const value = useMemo<Ctx>(
+  const actions = useMemo<Actions>(
     () => ({
-      state,
-      bigPicture,
       setBigPicture,
-      route: history.stack[history.i],
       go: (r, opts) => {
         if (opts?.replace) {
           setHistory((h) => ({ stack: [...h.stack.slice(0, h.i), r], i: h.i }))
@@ -101,8 +129,6 @@ export function AppProvider({ initial, children }: { initial: AppState; children
       },
       back: () => setHistory((h) => ({ ...h, i: Math.max(0, h.i - 1) })),
       forward: () => setHistory((h) => ({ ...h, i: Math.min(h.stack.length - 1, h.i + 1) })),
-      canBack: history.i > 0,
-      canForward: history.i < history.stack.length - 1,
       toast,
       run: async (p, success) => {
         try {
@@ -113,13 +139,26 @@ export function AppProvider({ initial, children }: { initial: AppState; children
           toast(errorMessage(err), true)
           return undefined
         }
-      },
+      }
+    }),
+    [toast, setBigPicture]
+  )
+
+  const value = useMemo<Ctx>(
+    () => ({
+      ...actions,
+      state,
+      bigPicture,
+      route: history.stack[history.i],
+      canBack: history.i > 0,
+      canForward: history.i < history.stack.length - 1,
       game: (id) => state.games.find((g) => g.id === id)
     }),
-    [state, history, toast, bigPicture, setBigPicture]
+    [actions, state, history, bigPicture]
   )
 
   return (
+    <ActionsCtx.Provider value={actions}>
     <AppCtx.Provider value={value}>
       {children}
       <div className={'toasts' + (bigPicture ? ' tv' : '')} role="status" aria-live="polite">
@@ -135,5 +174,6 @@ export function AppProvider({ initial, children }: { initial: AppState; children
         ))}
       </div>
     </AppCtx.Provider>
+    </ActionsCtx.Provider>
   )
 }

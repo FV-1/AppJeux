@@ -35,4 +35,20 @@ describe('SessionTracker', () => {
     expect(onEnd).toHaveBeenCalledTimes(1)
     expect(onEnd.mock.calls[0][1]).toBe(true)
   })
+
+  it('date la fin entre le dernier passage du jeu et le premier où il manque, et signale chaque passage', async () => {
+    vi.useFakeTimers()
+    const start = Date.now()
+    let calls = 0
+    list.mockImplementation(async () => (calls++ < 3 ? [raft] : []))
+    const onEnd = vi.fn()
+    const t = new SessionTracker(game, start, onEnd, 0, 1000)
+    const alive = vi.fn()
+    t.onAlive = alive
+    t.start()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(alive).toHaveBeenCalledTimes(3)
+    // Vu pour la dernière fois à +3 s, absent à +4 s : fin comptée à +3,5 s.
+    expect(onEnd).toHaveBeenCalledWith(start + 3500, true)
+  })
 })

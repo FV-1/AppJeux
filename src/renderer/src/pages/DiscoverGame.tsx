@@ -121,7 +121,7 @@ function Hero({ d, title }: { d: DiscoverDetails; title: string }) {
   return (
     <section className="fiche-hero" aria-label={d.name} style={{ ['--h' as string]: hue(d.name) }}>
       {heroSrc && (
-        <img
+        <img decoding="async"
           className="hero-img"
           src={heroSrc}
           alt=""
@@ -137,7 +137,7 @@ function Hero({ d, title }: { d: DiscoverDetails; title: string }) {
         {logoFailed || !d.logo ? (
           <h1 className="logo-text">{d.name}</h1>
         ) : (
-          <img className="logo" src={d.logo} alt={d.name} onError={() => setLogoFailed(true)} />
+          <img decoding="async" className="logo" src={d.logo} alt={d.name} onError={() => setLogoFailed(true)} />
         )}
         <div className="row wrap" style={{ gap: 10 }}>
           {owned ? (
@@ -269,7 +269,7 @@ function SteamHero({ d }: { d: DiscoverDetails }) {
   return (
     <section className="fiche-hero" aria-label={d.name} style={{ ['--h' as string]: hue(d.name) }}>
       {heroSrc && (
-        <img
+        <img decoding="async"
           className="hero-img"
           src={heroSrc}
           alt=""
@@ -285,7 +285,7 @@ function SteamHero({ d }: { d: DiscoverDetails }) {
         {logoFailed || !d.logo ? (
           <h1 className="logo-text">{d.name}</h1>
         ) : (
-          <img className="logo" src={d.logo} alt={d.name} onError={() => setLogoFailed(true)} />
+          <img decoding="async" className="logo" src={d.logo} alt={d.name} onError={() => setLogoFailed(true)} />
         )}
         <div className="row wrap" style={{ gap: 10 }}>
           <button className="btn btn-play" onClick={() => run(window.api.openSteam(appId, 'install'), 'Steam s’ouvre pour installer le jeu')}>

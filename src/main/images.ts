@@ -1,6 +1,6 @@
-import { app } from 'electron'
-import { copyFile, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises'
-import { extname, join } from 'node:path'
+import { app, nativeImage, type NativeImage } from 'electron'
+import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { basename, extname, join } from 'node:path'
 import type { Fiche, VisualKind } from '@shared/types'
 import type { ImageSources } from './sources'
 import { debugFetch } from './debugLog'
@@ -18,6 +18,63 @@ function extFrom(url: string, type: string | null): string {
   return ['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(e) ? e : '.jpg'
 }
 
+/** Largeur d'affichage maximale par visuel (d'après le début du nom de fichier) : au-delà, l'image est réduite. */
+const MAX_WIDTH: Record<string, number> = { jaquette: 600, banniere: 1920, logo: 800, capture: 1920 }
+
+/** Vrai si un pixel au moins n'est pas opaque (BGRA). */
+function hasTransparency(img: NativeImage): boolean {
+  const bmp = img.toBitmap()
+  for (let i = 3; i < bmp.length; i += 4) if (bmp[i] < 255) return true
+  return false
+}
+
+/**
+ * Réduit un visuel trop grand pour l'affichage et le réencode en JPEG (PNG s'il a de la transparence, toujours
+ * pour un logo). Les GIF et WebP, souvent animés, restent tels quels. Garde l'original si rien n'est gagné.
+ * Une bannière PNG de 6 Mo tombe ainsi à quelques centaines de Ko, bien plus rapide à décoder.
+ */
+export function shrinkImage(buf: Buffer, name: string, ext: string): { buf: Buffer; ext: string } {
+  const max = MAX_WIDTH[name.split('-')[0]]
+  if (!max || !['.png', '.jpg', '.jpeg'].includes(ext.toLowerCase())) return { buf, ext }
+  const img = nativeImage.createFromBuffer(buf)
+  if (img.isEmpty()) return { buf, ext }
+  const { width } = img.getSize()
+  const isJpeg = ext.toLowerCase() !== '.png'
+  if (width <= max && isJpeg) return { buf, ext }
+  const sized = width > max ? img.resize({ width: max, quality: 'best' }) : img
+  const png = name.startsWith('logo') || (!isJpeg && hasTransparency(sized))
+  const out = png ? sized.toPNG() : sized.toJPEG(86)
+  return out.length < buf.length ? { buf: out, ext: png ? '.png' : '.jpg' } : { buf, ext }
+}
+
+/** Enregistre un visuel dans le dossier du jeu, réduit si besoin ; renvoie son URL locale. */
+async function writeVisual(gameId: string, name: string, buf: Buffer, ext: string): Promise<string> {
+  const small = shrinkImage(buf, name, ext)
+  const file = name + small.ext
+  await writeFile(join(gameDir(gameId), file), small.buf)
+  return localUrl(gameId, file)
+}
+
+/**
+ * Réduit une image déjà en cache. Renvoie la nouvelle URL (fichier suffixé « -o »), ou l'ancienne s'il n'y a
+ * rien à gagner. L'ancien fichier est laissé au ménage des images, une fois la Fiche enregistrée.
+ */
+export async function shrinkCached(url: string): Promise<string> {
+  const path = localPathOf(url)
+  const m = url.match(/^appjeux:\/\/img\/([^/]+)\//)
+  if (!path || !m) return url
+  const ext = extname(path)
+  const name = basename(path, ext)
+  if (name.endsWith('-o')) return url
+  const buf = await readFile(path).catch(() => null)
+  if (!buf) return url
+  const small = shrinkImage(buf, name, ext)
+  if (small.buf === buf) return url
+  const file = `${name}-o${small.ext}`
+  await writeFile(join(gameDir(m[1]), file), small.buf)
+  return localUrl(m[1], file)
+}
+
 /** Télécharge la première image disponible de la liste ; renvoie son URL locale. */
 async function downloadFirst(gameId: string, name: string, urls: string[], timeoutMs = 20000): Promise<string | undefined> {
   for (const url of urls) {
@@ -27,9 +84,7 @@ async function downloadFirst(gameId: string, name: string, urls: string[], timeo
       if (!res.ok || !type?.startsWith('image/')) continue
       const buf = Buffer.from(await res.arrayBuffer())
       if (buf.length < 2000) continue
-      const file = name + extFrom(url, type)
-      await writeFile(join(gameDir(gameId), file), buf)
-      return localUrl(gameId, file)
+      return await writeVisual(gameId, name, buf, extFrom(url, type))
     } catch {
       // essaie la source suivante
     }
@@ -65,9 +120,7 @@ const VISUAL_NAMES: Record<VisualKind, string> = { cover: 'jaquette', hero: 'ban
 /** Remplace un visuel par une image locale choisie par l'utilisateur. */
 export async function setLocalImage(gameId: string, kind: VisualKind, source: string): Promise<string> {
   await mkdir(gameDir(gameId), { recursive: true })
-  const file = `${VISUAL_NAMES[kind]}-perso-${Date.now()}${extname(source).toLowerCase() || '.jpg'}`
-  await copyFile(source, join(gameDir(gameId), file))
-  return localUrl(gameId, file)
+  return writeVisual(gameId, `${VISUAL_NAMES[kind]}-perso-${Date.now()}`, await readFile(source), extname(source).toLowerCase() || '.jpg')
 }
 
 /** Remplace un visuel par une image en ligne (SteamGridDB), mise en cache pour l'affichage hors ligne. */

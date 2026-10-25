@@ -30,6 +30,7 @@ import { useAppVisible } from '../lib/visibility'
 import { uninstallGame, uninstallHow } from '../lib/uninstall'
 import { Cover } from '../components/common'
 import { Icon } from '../components/Icon'
+import { useDescription } from '../lib/description'
 import {
   BatteryBadge,
   KB_ROWS,
@@ -1100,7 +1101,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
 
   return createPortal(
     <div className={'bp' + (style === 'ps' ? ' ps' : '')} role="application" aria-label="Mode manette">
-      {bg && <img key={bg} className="bp-bg" src={bg} alt="" />}
+      {bg && <img decoding="async" key={bg} className="bp-bg" src={bg} alt="" />}
       {game && trailer && tab !== 'stats' && !game.fiche?.animated?.hero && <HeroVideo key={trailer.hls} trailer={trailer} controls={false} />}
       <div className={'bp-shade' + (tab === 'library' || tab === 'stats' ? ' strong' : '')} />
 
@@ -1266,7 +1267,7 @@ function Spotlight({ game: g, style, running }: { game: Game; style: PadStyle; r
   return (
     <section className="bp-spot fade-in" key={g.id} style={{ ['--h' as string]: hue(displayName(g)) }}>
       {g.fiche?.logo && !logoFailed ? (
-        <img className="bp-logo" src={g.fiche.logo} alt={displayName(g)} onError={() => setLogoFailed(true)} />
+        <img decoding="async" className="bp-logo" src={g.fiche.logo} alt={displayName(g)} onError={() => setLogoFailed(true)} />
       ) : (
         <h1 className="bp-title">{displayName(g)}</h1>
       )}
@@ -1436,24 +1437,15 @@ function FicheView({
   bodyRef: RefObject<HTMLDivElement | null>
   style: PadStyle
 }) {
-  const [html, setHtml] = useState(g.fiche?.descriptionHtml)
+  const desc = useDescription(g)
   const [logoFailed, setLogoFailed] = useState(false)
-  useEffect(() => {
-    setHtml(g.fiche?.descriptionHtml)
-    if (g.fiche?.descriptionHtml) return
-    let alive = true
-    void window.api.gameDescription(g.id).then((h) => alive && setHtml(h), () => undefined)
-    return () => {
-      alive = false
-    }
-  }, [g.id, g.fiche?.descriptionHtml])
   const f = g.fiche
   const shots = f?.screenshots ?? []
   return (
     <section className="bp-fiche fade-in">
       <div className="bp-fiche-head">
         {f?.logo && !logoFailed ? (
-          <img className="bp-fiche-logo" src={f.logo} alt={displayName(g)} onError={() => setLogoFailed(true)} />
+          <img decoding="async" className="bp-fiche-logo" src={f.logo} alt={displayName(g)} onError={() => setLogoFailed(true)} />
         ) : (
           <h1 className="bp-title" style={{ fontSize: 44 }}>
             {displayName(g)}
@@ -1486,7 +1478,7 @@ function FicheView({
       <div className={'bp-fiche-body' + (tab === 1 && shots.length ? ' media' : '')} ref={bodyRef}>
         {tab === 0 && (
           <div className="bp-fiche-pres">
-            <Description full summary={f?.summary} html={html} text={f?.description} empty="Aucune présentation pour ce jeu." />
+            <Description full summary={f?.summary} html={desc.html} text={desc.text} empty="Aucune présentation pour ce jeu." />
             <aside className="bp-fiche-aside">
               {!!f?.developers.length && (
                 <div>
@@ -1522,7 +1514,7 @@ function FicheView({
         {tab === 1 &&
           (shots.length ? (
             <div className="bp-shots">
-              <img key={shots[shot]} className="bp-shot fade-in" src={shots[shot]} alt="" />
+              <img decoding="async" key={shots[shot]} className="bp-shot fade-in" src={shots[shot]} alt="" />
               <ShotStrip shots={shots} index={shot} />
             </div>
           ) : (
@@ -1548,7 +1540,7 @@ function ShotStrip({ shots, index }: { shots: string[]; index: number }) {
   return (
     <div className="bp-shot-strip" ref={strip}>
       {shots.map((x, i) => (
-        <img key={x} src={x} alt="" className={i === index ? 'on' : ''} />
+        <img decoding="async" loading="lazy" key={x} src={x} alt="" className={i === index ? 'on' : ''} />
       ))}
       <span className="bp-shot-count">
         {index + 1} / {shots.length}

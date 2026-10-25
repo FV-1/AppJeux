@@ -9,6 +9,7 @@ import { Icon } from '../components/Icon'
 import { Select } from '../components/Select'
 import { ActiveFilters, activeCount, FiltersButton, passes, type Facet, type Selection } from '../components/Filters'
 import { normalizeGenres } from '@shared/genres'
+import { Lottery, type LotteryEntry, type LotteryPool } from '../components/Lottery'
 
 const STEAM_CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
 const euros = (cents: number) => (cents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })
@@ -37,6 +38,7 @@ export function Discover() {
   const [filter, setFilter] = useState<Filter>(remembered.filter)
   const [sort, setSort] = useState<Sort>(remembered.sort)
   const [sel, setSel] = useState<Selection>(remembered.sel)
+  const [lottery, setLottery] = useState(false)
   // Retrouver la même recherche et le même défilement en revenant d'une page de jeu.
   useEffect(() => {
     remembered = { ...remembered, q, filter, sort, sel }
@@ -135,10 +137,15 @@ export function Discover() {
             {d.pricesAt ? ` · mis à jour ${ago(d.pricesAt).toLowerCase()}` : ''}
           </div>
         </div>
-        <button className="btn" disabled={d.busy} onClick={() => window.api.discoverRefreshPrices()}>
-          <Icon name="refresh" size={16} className={d.busy ? 'spin' : ''} />
-          {d.busy && !resolving ? 'Mise à jour des prix…' : 'Actualiser les prix'}
-        </button>
+        <div className="row wrap">
+          <button className="btn lottery-btn" onClick={() => setLottery(true)} title="Tirer un jeu au sort">
+            <Icon name="dice" size={17} /> Au hasard
+          </button>
+          <button className="btn" disabled={d.busy} onClick={() => window.api.discoverRefreshPrices()}>
+            <Icon name="refresh" size={16} className={d.busy ? 'spin' : ''} />
+            {d.busy && !resolving ? 'Mise à jour des prix…' : 'Actualiser les prix'}
+          </button>
+        </div>
       </div>
 
       {resolving && (
@@ -230,9 +237,42 @@ export function Discover() {
           <span>{resolving ? 'La recherche sur Steam est encore en cours.' : 'Change de filtre ou de recherche.'}</span>
         </div>
       )}
+      {lottery && (
+        <Lottery
+          pools={[
+            { key: 'shown', label: home ? 'Tout le catalogue' : 'Selon tes filtres', entries: drawable(list) },
+            ...rows.map((r): LotteryPool => ({ key: r.key, label: r.title, entries: drawable(r.items) }))
+          ]}
+          onClose={() => setLottery(false)}
+          actions={(w) => (
+            <button
+              className="btn btn-primary"
+              onClick={() => {
+                setLottery(false)
+                go({ page: 'discoverGame', appId: Number(w.id), title: w.title })
+              }}
+            >
+              Voir la fiche
+            </button>
+          )}
+        />
+      )}
 
     </div>
   )
+}
+
+/** Jeux qu'on peut tirer au sort : trouvés sur Steam et encore en vente (leur fiche s'ouvre). */
+function drawable(items: DiscoverItem[]): LotteryEntry[] {
+  return items
+    .filter((i) => i.appId && !i.delisted && !i.notFound)
+    .map((i) => ({
+      id: String(i.appId),
+      title: i.name ?? i.title,
+      cover: i.cover ?? (!i.artChecked ? `${STEAM_CDN}/${i.appId}/library_600x900.jpg` : undefined),
+      fallback: i.header ?? `${STEAM_CDN}/${i.appId}/header.jpg`,
+      meta: i.comingSoon ? 'À venir' : i.free ? 'Gratuit' : i.price ? (i.price.discount > 0 ? `-${i.price.discount} % · ${euros(i.price.final)}` : euros(i.price.final)) : undefined
+    }))
 }
 
 /** Prix Steam d'un jeu. `withPrice: false` : seulement son état (gratuit, à venir…), sans montant. */
