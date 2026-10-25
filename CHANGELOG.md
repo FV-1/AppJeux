@@ -4,10 +4,15 @@
 
 ## Non publié
 
+## 0.8.35 — 25/10/2026
+
+Clés API chiffrées par Windows, liens et navigation filtrés, catalogue de liens remplaçable sans republier, Electron 44.9.3.
+
 - Clés IGDB, SteamGridDB et Steam chiffrées avec le stockage sécurisé de Windows (`cles-api.bin`). Elles ne sont plus enregistrées dans `bibliotheque.json`, ses copies de secours ni l'export, et l'interface ne les reçoit plus. Les clés déjà enregistrées sont déplacées automatiquement au premier démarrage.
 - Seuls les liens `https` s'ouvrent depuis l'interface ; la fenêtre ne peut plus naviguer hors d'AppJeux ; le preload tourne dans le bac à sable.
 - Catalogue de liens rangé dans `data/` ; un `catalogue.json` déposé dans le dossier de données le remplace sans republier.
 - Dépôt : fins de ligne LF, `npm run check`, rapports d'audit terminés archivés.
+- Electron 44.9.3, electron-builder 26.18.0, Vite 8.3.5.
 
 ## 0.8.34 — 25/10/2026
 
