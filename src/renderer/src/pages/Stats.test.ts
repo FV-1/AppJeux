@@ -23,3 +23,15 @@ describe('Statistiques : calendrier', () => {
     cells.forEach((c, i) => expect((new Date(c.t).getDay() + 6) % 7).toBe(i % 7))
   })
 })
+
+describe('Statistiques : nombre de semaines', () => {
+  it('compte 53 ou 54 colonnes et garde chaque mois dans la grille', () => {
+    // 2012 : bissextile commençant un dimanche, d'où 54 colonnes.
+    for (const [year, weeks] of [[2026, 53], [2028, 53], [2012, 54]]) {
+      const c = calendar(year)
+      expect(c.weeks).toBe(weeks)
+      expect(c.months).toHaveLength(12)
+      expect(c.months.every((col, i) => col < c.weeks && (i === 0 || col > c.months[i - 1]))).toBe(true)
+    }
+  })
+})

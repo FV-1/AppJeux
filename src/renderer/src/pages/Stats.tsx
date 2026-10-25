@@ -1,5 +1,5 @@
 // Statistiques en mode bureau : calendrier de l'année, temps par mois, jeux les plus joués et bilan annuel.
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import { statusOf, type Game } from '@shared/types'
 import { normalizeGenres } from '@shared/genres'
 import { useApp } from '../lib/app'
@@ -19,7 +19,7 @@ const dayKey = (t: number) => {
 /**
  * Calendrier : colonnes de semaines (lundi en haut), du premier lundi avant le 1er janvier au 31 décembre.
  * Les jours sont construits par date, pas par pas de 24 h, pour ne pas glisser aux changements d'heure.
- * `months[m]` est la colonne de la semaine qui contient le 1er du mois m.
+ * `months[m]` est la colonne de la semaine qui contient le 1er du mois m ; `weeks`, le nombre de colonnes (53 ou 54).
  */
 export function calendar(year: number) {
   const offset = (new Date(year, 0, 1).getDay() + 6) % 7
@@ -32,7 +32,7 @@ export function calendar(year: number) {
     if (inYear && d.getDate() === 1) months[d.getMonth()] = Math.floor(i / 7)
     cells.push({ t: d.getTime(), inYear })
   }
-  return { cells, months }
+  return { cells, months, weeks: Math.ceil(cells.length / 7) }
 }
 
 interface YearStats {
@@ -113,7 +113,7 @@ export function Stats() {
   const topMax = top[0]?.sec ?? 1
   const days = st.perDay.size
 
-  const { cells, months } = useMemo(() => calendar(year), [year])
+  const { cells, months, weeks } = useMemo(() => calendar(year), [year])
   const level = (sec: number) => (sec <= 0 ? 0 : sec < maxDay * 0.25 ? 1 : sec < maxDay * 0.5 ? 2 : sec < maxDay * 0.75 ? 3 : 4)
 
   return (
@@ -132,7 +132,7 @@ export function Stats() {
         </div>
       </div>
 
-      <section className="tiles" aria-label="Chiffres de l'année">
+      <section className="tiles tiles-4" aria-label="Chiffres de l'année">
         <div className="kpi">
           <span>Temps de jeu</span>
           <b>{st.total ? playtime(st.total) : '0 h'}</b>
@@ -162,7 +162,7 @@ export function Stats() {
             {st.sessions} session{st.sessions > 1 ? 's' : ''}
           </span>
         </div>
-        <div className="cal-wrap">
+        <div className="cal-wrap" style={{ '--weeks': weeks } as CSSProperties}>
           <div className="cal-months" aria-hidden="true">
             {MONTHS.map((m, i) => (
               <span key={m} style={{ gridColumnStart: months[i] + 1 }}>

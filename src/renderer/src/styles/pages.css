@@ -167,6 +167,8 @@ a { color: var(--accent-text); }
 .cap-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cap:hover .cap-img { transform: translateY(-4px); box-shadow: 0 16px 30px -10px rgba(0, 0, 0, .8), 0 0 0 2px var(--accent); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+/* Statistiques : toujours 4 chiffres, sur une ligne (évite une tuile seule en dessous). */
+.tiles.tiles-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; display: flex; flex-direction: column; gap: 8px; text-align: left; color: inherit; }
 .kpi span { font-size: 13px; font-weight: 600; color: var(--muted); }
 .kpi b { font-family: var(--display); font-size: 30px; font-weight: 700; letter-spacing: -1px; }
@@ -306,12 +308,15 @@ button.disk:hover { border-color: var(--line2); background: var(--panel2); }
 .lottery-go { height: 52px; padding: 0 30px; border-radius: 14px; font-size: 16px; }
 
 /* ---------- Statistiques ---------- */
-.stats-cal { gap: 14px; overflow-x: auto; }
-.cal-wrap { display: flex; flex-direction: column; gap: 6px; min-width: 700px; }
+.stats-cal { gap: 14px; }
+/* Les semaines (--weeks colonnes) se partagent la largeur de la carte ; les cases restent carrées, 22 px au plus. */
+.cal-wrap { --cal-gap: clamp(2px, .25vw, 4px); display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: calc(var(--weeks) * 22px); align-self: center; }
 /* Mêmes colonnes que la grille : chaque mois commence sur la semaine de son 1er jour. */
-.cal-months { display: grid; grid-auto-flow: column; grid-auto-columns: 12px; gap: 3px; font-size: 12px; color: var(--dim); }
+.cal-months, .cal-grid { display: grid; grid-template-columns: repeat(var(--weeks), minmax(0, 1fr)); column-gap: var(--cal-gap); }
+.cal-months { font-size: 12px; color: var(--dim); }
 .cal-months span { grid-row: 1; white-space: nowrap; }
-.cal-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 12px); grid-auto-columns: 12px; gap: 3px; }
+.cal-grid { grid-auto-flow: column; grid-template-rows: repeat(7, auto); row-gap: var(--cal-gap); }
+.cal-grid .cal-cell { width: auto; height: auto; aspect-ratio: 1; border-radius: 22%; }
 .cal-cell { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: #1b1f2a; }
 .cal-cell.l1 { background: color-mix(in srgb, var(--accent) 30%, #1b1f2a); }
 .cal-cell.l2 { background: color-mix(in srgb, var(--accent) 55%, #1b1f2a); }
