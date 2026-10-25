@@ -36,7 +36,7 @@ app.whenReady().then(async () => {
   try {
     let remote
     if (gofile) {
-      remote = require('../liens_extraits_clean.json').find(entry => entry.titre === 'Paddle Paddle Paddle')
+      remote = require('../data/liens_extraits_clean.json').find(entry => entry.titre === 'Paddle Paddle Paddle')
       const window = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } })
       window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
       await window.loadURL('https://gofile.io/d/' + new URL(remote.hosterUrl).pathname.split('/').pop())

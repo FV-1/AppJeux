@@ -1,4 +1,4 @@
-﻿import { app, dialog, shell, type DownloadItem, type Session } from 'electron'
+import { app, dialog, shell, type DownloadItem, type Session } from 'electron'
 import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync, createWriteStream } from 'node:fs'
 import { join, basename, dirname, extname, normalize } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -6,7 +6,7 @@ import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { rename, unlink } from 'node:fs/promises'
 import type { File } from 'megajs'
-import catalogue from '../../liens_extraits_clean.json'
+import { catalogue } from './catalogue'
 import type { AskOptions, DownloadAction, DownloadSource, DownloadTask } from '@shared/types'
 import { safeDownloadName } from './downloadImport'
 import { isGoFileUrl, type GoFileAccess } from './gofile'
@@ -46,7 +46,7 @@ export class Downloads {
   private importQueue: Promise<void> = Promise.resolve()
   private httpJobs = new Map<string, HttpJob>()
   private file = join(app.getPath('userData'), 'telechargements.json')
-  private sources = catalogue.flatMap(entry => {
+  private sources = catalogue().entries.flatMap(entry => {
     const files = entry.fichiers as { id: string; nom: string; taille?: number; directDownloadUrl?: string }[]
     // Quelques dossiers MEGA n'ont pas de nom de fichier dans le catalogue : le titre en tient lieu, le vrai nom
     // est repris de MEGA au départ du transfert.

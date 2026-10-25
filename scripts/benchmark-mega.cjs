@@ -5,7 +5,7 @@ const { pipeline } = require('node:stream/promises')
 const { createHash } = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
-const catalogue = require('../liens_extraits_clean.json')
+const catalogue = require('../data/liens_extraits_clean.json')
 const source = catalogue.find(entry => entry.id === '214')
 const size = 32 * 1024 * 1024
 const results = []
