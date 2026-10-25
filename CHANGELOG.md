@@ -4,6 +4,12 @@
 
 ## Non publié
 
+## 0.8.37 — 25/10/2026
+
+Statistiques : calendrier adapté à la largeur de la fenêtre, chiffres de l'année sur une ligne.
+
+- Statistiques : le calendrier s'adapte à la largeur de la fenêtre (plus de défilement horizontal, centré sur grand écran) ; les 4 chiffres de l'année restent sur une ligne.
+
 ## 0.8.36 — 25/10/2026
 
 Statistiques : les mois du calendrier sont alignés sur leurs semaines.
