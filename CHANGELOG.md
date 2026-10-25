@@ -4,6 +4,12 @@
 
 ## Non publié
 
+## 0.8.36 — 25/10/2026
+
+Statistiques : les mois du calendrier sont alignés sur leurs semaines.
+
+- Statistiques : les mois du calendrier sont alignés sur les semaines de leurs jours.
+
 ## 0.8.35 — 25/10/2026
 
 Clés API chiffrées par Windows, liens et navigation filtrés, catalogue de liens remplaçable sans republier, Electron 44.9.3.
