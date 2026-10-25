@@ -5,6 +5,7 @@ import { execSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { cleanOut, cleanOldInstallers } from './clean.mjs'
+import { addRelease } from './changelog.mjs'
 
 const [notes = '', bump = 'patch'] = process.argv.slice(2)
 if (!['patch', 'minor', 'major'].includes(bump)) throw new Error(`Type de version inconnu : ${bump}`)
@@ -36,5 +37,8 @@ const installers = readdirSync(folder)
   .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
 for (const old of installers.slice(0, -2)) rmSync(join(folder, old))
 cleanOldInstallers()
+
+// « Non publié » du CHANGELOG devient la section de cette version.
+if (existsSync('CHANGELOG.md')) writeFileSync('CHANGELOG.md', addRelease(readFileSync('CHANGELOG.md', 'utf8'), version, notes))
 
 console.log(`\nAppJeux ${version} publié dans ${folder}`)

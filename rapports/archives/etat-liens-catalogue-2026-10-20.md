@@ -1,6 +1,6 @@
 # État des liens du catalogue — 20 octobre 2026
 
-Analyse locale de [liens_extraits_clean.json](../liens_extraits_clean.json), comparée à [decouvrir-titres.json](../src/main/decouvrir-titres.json) et à la normalisation des titres employée par l’application.
+Analyse locale de [liens_extraits_clean.json](../../data/liens_extraits_clean.json), comparée à [decouvrir-titres.json](../../data/decouvrir-titres.json) et à la normalisation des titres employée par l’application.
 
 Cette analyse vérifie les données et les formats d’URL. Elle ne teste pas la disponibilité actuelle des fichiers chez les hébergeurs. Aucun lien n’est déclaré expiré sur cette seule base. Le JSON n’a pas été modifié et aucun build n’a été lancé.
 
