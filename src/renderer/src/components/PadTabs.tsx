@@ -1,4 +1,4 @@
-// Mode manette : onglets Découvrir (catalogue, promos, liste de souhaits) et Téléchargements (progression, pause).
+// Mode manette : onglets Découvrir (catalogue et liste de souhaits) et Téléchargements (progression, pause).
 // La sélection et les commandes restent dans BigPicture ; ce fichier fournit les données et l'affichage.
 import { useEffect, useMemo, useState } from 'react'
 import type { DiscoverItem, DiscoverState, DownloadSource, DownloadTask } from '@shared/types'
@@ -6,13 +6,10 @@ import { downloadBytes, downloadTitle, useDownloads } from '../lib/downloads'
 import { Cover } from './common'
 
 const STEAM_CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
-const euros = (cents: number) => (cents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })
 
-export type PadDiscoverFilter = 'promo' | 'wish' | 'free' | 'all'
+export type PadDiscoverFilter = 'wish' | 'all'
 export const PAD_DISCOVER_FILTERS: [PadDiscoverFilter, string][] = [
-  ['promo', 'En promo'],
   ['wish', 'Liste de souhaits'],
-  ['free', 'Gratuits'],
   ['all', 'Tout le catalogue']
 ]
 
@@ -27,15 +24,10 @@ export function usePadDiscover(filter: PadDiscoverFilter, wishlist: number[], ac
   return useMemo(() => {
     const wish = new Set(wishlist)
     const items = (d?.items ?? []).filter((i) => i.appId && !i.delisted && !i.notFound)
-    if (filter === 'promo') return items.filter((i) => (i.price?.discount ?? 0) > 0).sort((a, b) => b.price!.discount - a.price!.discount)
     if (filter === 'wish') return items.filter((i) => wish.has(i.appId!))
-    if (filter === 'free') return items.filter((i) => i.free)
     return [...items].sort((a, b) => (a.name ?? a.title).localeCompare(b.name ?? b.title, 'fr'))
   }, [d, filter, wishlist])
 }
-
-const priceText = (i: DiscoverItem) =>
-  i.comingSoon ? 'À venir' : i.free ? 'Gratuit' : i.price ? (i.price.discount > 0 ? `-${i.price.discount} % · ${euros(i.price.final)}` : euros(i.price.final)) : 'Prix indisponible'
 
 export function PadDiscoverGrid({
   items,
@@ -67,7 +59,7 @@ export function PadDiscoverGrid({
         </span>
         {cur && (
           <span className="bp-lib-current">
-            <b>{cur.name ?? cur.title}</b> · {priceText(cur)}
+            <b>{cur.name ?? cur.title}</b>
             {wishlist.includes(cur.appId!) ? ' · ♥ dans ta liste' : ''}
             {downloadable(cur) ? ' · téléchargeable' : ''}
           </span>
@@ -91,7 +83,6 @@ export function PadDiscoverGrid({
                   title={i.name ?? i.title}
                 />
                 {wishlist.includes(i.appId!) && <span className="bp-fav">♥</span>}
-                {(i.price?.discount ?? 0) > 0 && <span className="bp-sale">-{i.price!.discount} %</span>}
                 {k === index && <span className="bp-card-name">{i.name ?? i.title}</span>}
               </div>
             ))}

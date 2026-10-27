@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Collection, Game } from '@shared/types'
-import { collectionGames, matchesSearch } from './libraryFacets'
+import { collectionGames, FACETS, matchesSearch } from './libraryFacets'
+import { passes } from '../components/Filters'
 import { isEndless, toFinish } from './finish'
 
 const game = (id: string, extra: Partial<Game> = {}) =>
@@ -19,6 +20,11 @@ describe('recherche de la Bibliothèque', () => {
 })
 
 describe('collections automatiques', () => {
+  it('applique aussi un filtre de collection enregistré dans les règles', () => {
+    const games = [game('a', { collectionIds: ['manual'] }), game('b')]
+    const auto: Collection = { id: 'auto', name: 'Depuis ma collection', rules: { sel: { collection: ['manual'] } } }
+    expect(collectionGames(auto, games, [auto]).map(g => g.id)).toEqual(['a'])
+  })
   it('prend les jeux qui passent les règles, sans tenir compte des jeux cochés', () => {
     const games = [game('a', { favorite: true, sizeBytes: 5 * 1024 ** 3 }), game('b', { favorite: true, sizeBytes: 60 * 1024 ** 3 }), game('c', { collectionIds: ['auto'] })]
     const auto: Collection = { id: 'auto', name: 'Petits favoris', rules: { sel: { state: ['Favoris'], size: ['Moins de 10 Go'] } } }
@@ -45,5 +51,21 @@ describe('jeux à finir', () => {
       game('marque', { status: 'playing' })
     ]
     expect(toFinish(games, []).map((g) => g.id).sort()).toEqual(['encours', 'marque'])
+  })
+})
+
+describe('filtre Système (PC / Nintendo Switch)', () => {
+  const pc = game('pc', { platform: 'steam' })
+  const local = game('local')
+  const sw = game('sw', { emulation: { system: 'switch', emulatorId: 'eden', file: 'D:\Switch\a.nsp', format: 'nsp' } })
+  const all = [pc, local, sw]
+  it('sépare les jeux PC et les jeux Switch, et retrouve un jeu Switch par la recherche', () => {
+    expect(all.filter((g) => passes(g, FACETS, { system: ['PC'] })).map((g) => g.id)).toEqual(['pc', 'local'])
+    expect(all.filter((g) => passes(g, FACETS, { system: ['Nintendo Switch'] })).map((g) => g.id)).toEqual(['sw'])
+    expect(all.filter((g) => passes(g, FACETS, {})).length).toBe(3)
+    expect(matchesSearch(sw, 'switch', [])).toBe(true)
+  })
+  it('un jeu Switch n’est pas compté « Hors plateforme »', () => {
+    expect(all.filter((g) => passes(g, FACETS, { platform: ['Hors plateforme'] })).map((g) => g.id)).toEqual(['local'])
   })
 })

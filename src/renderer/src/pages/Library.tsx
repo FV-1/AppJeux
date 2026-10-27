@@ -1,8 +1,9 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { PLATFORM_NAMES, STATUS_NAMES, type Game, type GameStatus } from '@shared/types'
+import { STATUS_NAMES, type Game, type GameStatus } from '@shared/types'
+import { SYSTEM_LABELS } from '@shared/emulation'
 import { releaseKey } from '@shared/dates'
 import { useApp } from '../lib/app'
-import { displayName, size } from '../lib/format'
+import { displayName, sourceName } from '../lib/format'
 import { GameTile, PlayButton } from '../components/common'
 import { Lottery } from '../components/Lottery'
 import { lotteryPools } from '../lib/lottery'
@@ -16,6 +17,16 @@ import { confirmAction } from '../components/Dialog'
 import { FACETS, LOCAL_FACETS, matchesSearch } from '../lib/libraryFacets'
 import { STATUS_ORDER } from '../components/GameStatus'
 import { removeWithUndo } from '../lib/remove'
+import { AddEmulatedGame } from '../components/AddEmulatedGame'
+import { ActionMenu, type MenuAction } from '../components/ActionMenu'
+
+const FILTER_GROUPS = [
+  { label: 'Genres et styles', keys: ['genre', 'mode', 'theme'] },
+  { label: 'Collections', keys: ['collection'] },
+  { label: 'Statut et notes', keys: ['status', 'rating'] },
+  { label: 'Favoris et disponibilité', keys: ['state'] },
+  { label: 'Autres critères', keys: ['platform', 'size', 'last'] }
+]
 
 /** Tri, sens, filtres et recherche de chaque vue (Bibliothèque, chaque Collection), gardés pendant la session. */
 const memory = new Map<string, { sort: Sort; dir: 1 | -1; sel: Selection; q: string }>()
@@ -39,6 +50,7 @@ export function Library({ query, collectionId }: { query?: string; collectionId?
   const [renaming, setRenaming] = useState(false)
   const [picking, setPicking] = useState(false)
   const [lottery, setLottery] = useState(false)
+  const [addingEmulated, setAddingEmulated] = useState(false)
   // Sélection multiple : Ctrl-clic sur un jeu, ou mode « Sélectionner » où chaque clic coche.
   const [selecting, setSelecting] = useState(false)
   const [picked, setPicked] = useState<Set<string>>(new Set())
@@ -58,6 +70,8 @@ export function Library({ query, collectionId }: { query?: string; collectionId?
   // La frappe reste fluide : la grille filtrée suit dès que le navigateur a le temps.
   const term = useDeferredValue(q).trim().toLowerCase()
   const searched = useMemo(() => games.filter((g) => matchesSearch(g, term, state.collections)), [games, term, state.collections])
+  const popupFacets = useMemo(() => FACETS.filter(f => f.key !== 'system').map(f => f.key === 'collection' ? { ...f, valueLabel: (id: string) => state.collections.find(c => c.id === id)?.name ?? 'Collection supprimée' } : f), [state.collections])
+  const filterItems = useMemo(() => searched.filter(g => passes(g, FACETS.filter(f => f.key === 'system'), sel)), [searched, sel])
 
   const list = useMemo(() => {
     const l = searched.filter((g) => passes(g, FACETS, sel))
@@ -69,14 +83,14 @@ export function Library({ query, collectionId }: { query?: string; collectionId?
       added: (a, b) => b.addedAt - a.addedAt,
       rating: (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || displayName(a).localeCompare(displayName(b), 'fr'),
       release: (a, b) => releaseKey(b.fiche?.releaseDate) - releaseKey(a.fiche?.releaseDate),
+      // Jeux hors plateforme en dernier.
       platform: (a, b) =>
-        (a.platform ? PLATFORM_NAMES[a.platform] : '~').localeCompare(b.platform ? PLATFORM_NAMES[b.platform] : '~', 'fr') ||
+        (a.platform || a.emulation ? sourceName(a) : '~').localeCompare(b.platform || b.emulation ? sourceName(b) : '~', 'fr') ||
         displayName(a).localeCompare(displayName(b), 'fr')
     }
     return l.sort((a, b) => by[sort](a, b) * dir)
   }, [searched, sel, sort, dir])
 
-  const maxPlaytime = Math.max(0, ...games.map((g) => g.playtimeSec))
   const letters = useMemo(() => new Set(list.map(letterOf)), [list])
 
   // Saut à une lettre : on trie d'abord de A à Z, puis on fait défiler jusqu'au premier jeu de la lettre.
@@ -104,7 +118,6 @@ export function Library({ query, collectionId }: { query?: string; collectionId?
   }
 
   const firsts = useMemo(() => firstOfLetter(list), [list])
-  const totalBytes = list.reduce((a, g) => a + (g.sizeBytes ?? 0), 0)
 
   // Sélection : Ctrl-clic (ou clic en mode Sélectionner) sur un jeu le coche au lieu d'ouvrir sa Fiche.
   const lastPicked = useRef<string | null>(null)
@@ -157,8 +170,29 @@ export function Library({ query, collectionId }: { query?: string; collectionId?
   const rulesChanged = smart && (!sameSel(sel, collection!.rules!.sel as Selection) || q.trim() !== (collection!.rules!.q ?? ''))
   const filtered = activeCount(sel) > 0 || !!term
 
+  const createSmartCollection = async () => {
+    const label = suggestName(sel, q, state.collections)
+    const id = await run(window.api.createCollection(label, { sel, q: q.trim() || undefined }), `Collection « ${label} » créée`)
+    if (id) go({ page: 'library', collectionId: id })
+  }
+  const actions: MenuAction[] = [
+    { label: selecting ? 'Terminer la sélection' : 'Sélectionner des jeux', icon: 'check', action: () => selecting ? clearPicked() : setSelecting(true) },
+    { label: 'Au hasard', icon: 'dice', disabled: !list.length, action: () => setLottery(true) },
+    { label: state.scanning ? 'Scan en cours…' : 'Rescanner', icon: 'refresh', disabled: state.scanning, separator: true, action: () => run(window.api.scan()) },
+    { label: 'Gérer les dossiers', icon: 'folder', action: () => go({ page: 'settings', section: 'dossiers' }) }
+  ]
+  if (filtered && !collection) actions.push({ label: 'Créer une collection automatique', icon: 'plus', separator: true, action: createSmartCollection })
+  if (collection) actions.push(
+    { label: 'Renommer la collection', separator: true, action: () => setRenaming(true) },
+    { label: 'Supprimer la collection', icon: 'trash', danger: true, action: async () => {
+      if (!(await confirmAction({ title: 'Supprimer la collection', message: `Supprimer la collection « ${collection.name} » ?`, detail: 'Les jeux restent dans ta bibliothèque.', confirm: 'Supprimer', tone: 'danger' }))) return
+      await run(window.api.deleteCollection(collection.id), 'Collection supprimée')
+      go({ page: 'library' })
+    } }
+  )
+
   return (
-    <div className="page">
+    <div className="page library-page">
       <div className="page-head">
         <div>
           {collection && (
@@ -187,91 +221,42 @@ export function Library({ query, collectionId }: { query?: string; collectionId?
               )}
             </h1>
           )}
-          <div className="sub">
-            {list.length} jeu{list.length > 1 ? 'x' : ''} · {size(totalBytes)}
-            {collection
-              ? smart
-                ? ' · Collection automatique'
-                : ' · Collection'
-              : ` · ${state.settings.libraryFolders.length} Dossier${state.settings.libraryFolders.length > 1 ? 's' : ''} de bibliothèque`}
-          </div>
+          <div className="sub">{list.length} jeu{list.length > 1 ? 'x' : ''}</div>
         </div>
-        {collection ? (
-          <div className="row wrap">
-            {smart ? (
-              rulesChanged && (
-                <button
-                  className="btn btn-primary"
-                  onClick={() => run(window.api.setCollectionRules(collection.id, { sel, q: q.trim() || undefined }), 'Règles de la collection enregistrées')}
-                >
-                  <Icon name="check" size={16} /> Enregistrer les règles
-                </button>
-              )
-            ) : (
-              <button className="btn btn-primary" onClick={() => setPicking(true)}>
-                <Icon name="plus" size={16} /> Ajouter des jeux
-              </button>
-            )}
-            <button className="btn" onClick={() => setRenaming(true)}>
-              Renommer
-            </button>
-            <button
-              className="btn btn-danger"
-              onClick={async () => {
-                if (!(await confirmAction({ title: 'Supprimer la collection', message: `Supprimer la collection « ${collection.name} » ?`, detail: 'Les jeux restent dans ta bibliothèque.', confirm: 'Supprimer', tone: 'danger' }))) return
-                await run(window.api.deleteCollection(collection.id), 'Collection supprimée')
-                go({ page: 'library' })
-              }}
-            >
-              <Icon name="trash" size={16} /> Supprimer
-            </button>
-          </div>
-        ) : (
-          <div className="row wrap">
-            {filtered && (
-              <button
-                className="btn"
-                title="Une collection qui garde ces filtres et se remplit toute seule"
-                onClick={async () => {
-                  // Nom tiré des filtres ; « Renommer » sur la page de la collection pour le changer.
-                  const label = suggestName(sel, q)
-                  const id = await run(window.api.createCollection(label, { sel, q: q.trim() || undefined }), `Collection « ${label} » créée`)
-                  if (id) go({ page: 'library', collectionId: id })
-                }}
-              >
-                <Icon name="plus" size={16} /> Collection automatique
-              </button>
-            )}
-            <button className="btn" disabled={state.scanning} onClick={() => run(window.api.scan())}>
-              <Icon name="refresh" size={16} className={state.scanning ? 'spin' : ''} />
-              {state.scanning ? 'Scan en cours…' : 'Rescanner'}
-            </button>
-            <button
-              className="btn btn-primary"
-              onClick={async () => {
-                const id = await run(window.api.addGameManually())
-                if (id) go({ page: 'game', id })
-              }}
-            >
-              <Icon name="plus" size={16} /> Ajouter un jeu
-            </button>
-          </div>
-        )}
+        <div className="row wrap">
+          {collection ? smart ? rulesChanged && <button className="btn btn-primary" onClick={() => run(window.api.setCollectionRules(collection.id, { sel, q: q.trim() || undefined }), 'Règles de la collection enregistrées')}><Icon name="check" size={16} /> Enregistrer les règles</button> : <button className="btn btn-primary" onClick={() => setPicking(true)}><Icon name="plus" size={16} /> Ajouter des jeux</button> :
+            <ActionMenu primary ariaLabel="Ajouter" label={<><Icon name="plus" size={16} /> Ajouter <Icon name="chevron" size={14} /></>} items={[
+              { label: 'Jeu PC', icon: 'plus', action: async () => { const id = await run(window.api.addGameManually()); if (id) go({ page: 'game', id }) } },
+              { label: 'Jeu émulé', icon: 'gamepad', action: () => setAddingEmulated(true) }
+            ]} />}
+        </div>
       </div>
 
       <div className="lib-toolbar">
         <label className="row search-field lib-search">
           <Icon name="search" size={17} />
-          <input aria-label="Rechercher dans la bibliothèque" placeholder="Nom, genre, studio, collection, notes…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input aria-label="Rechercher dans la bibliothèque" placeholder="Rechercher un jeu…" value={q} onChange={(e) => setQ(e.target.value)} />
           {q && (
             <button className="search-clear" aria-label="Effacer la recherche" onClick={() => setQ('')}>
               <Icon name="x" size={14} />
             </button>
           )}
         </label>
-        <FiltersButton items={searched} facets={FACETS} sel={sel} onChange={setSel} />
+        {/* Système (Tous / PC / consoles) : seulement quand la bibliothèque contient des jeux émulés. */}
+        {(games.some((g) => g.emulation) || !!sel.system?.length) && (
+          <div className="seg" role="radiogroup" aria-label="Système">
+            {['Tous', ...SYSTEM_LABELS].map((label, i) => {
+              const on = i === 0 ? !sel.system?.length : sel.system?.length === 1 && sel.system[0] === label
+              return (
+                <button key={label} role="radio" aria-checked={on} className={'seg-tab' + (on ? ' on' : '')} style={{ height: 34, padding: '0 14px' }} onClick={() => setSel({ ...sel, system: i === 0 ? [] : [label] })}>
+                  {label}
+                </button>
+              )
+            })}
+          </div>
+        )}
+        <FiltersButton items={filterItems} facets={popupFacets} sel={sel} onChange={setSel} groups={FILTER_GROUPS} />
         <Select
-          prefix="Trier par"
           ariaLabel="Trier les jeux"
           value={sort}
           onChange={(v) => {
@@ -279,7 +264,7 @@ export function Library({ query, collectionId }: { query?: string; collectionId?
             setDir(1)
           }}
           options={[
-            { value: 'recent', label: 'Joués récemment' },
+            { value: 'recent', label: 'Récents' },
             { value: 'az', label: 'Nom (A → Z)' },
             { value: 'time', label: 'Temps de jeu' },
             { value: 'rating', label: 'Ma note' },
@@ -290,37 +275,16 @@ export function Library({ query, collectionId }: { query?: string; collectionId?
           ]}
         />
         <div className="lib-toolbar-end">
-          <button className={'btn lottery-btn' + (selecting ? ' active' : '')} onClick={() => (selecting ? clearPicked() : setSelecting(true))} title="Choisir plusieurs jeux (ou Ctrl-clic sur un jeu)">
-            <Icon name="check" size={17} /> <span className="hide-narrow">{selecting ? 'Terminer' : 'Sélectionner'}</span>
-          </button>
-          <button className="btn lottery-btn" onClick={() => setLottery(true)} title="Tirer un jeu au sort">
-            <Icon name="dice" size={17} /> <span className="hide-narrow">Au hasard</span>
-          </button>
-          <div className="view-switch" role="radiogroup" aria-label="Affichage">
-            {(
-              [
-                ['grid', 'grid', 'Grille de jaquettes'],
-                ['list', 'list', 'Liste'],
-                ['banners', 'banners', 'Bannières']
-              ] as const
-            ).map(([v, icon, label]) => (
-              <button
-                key={v}
-                role="radio"
-                aria-checked={view === v}
-                aria-label={label}
-                title={label}
-                className={view === v ? 'on' : ''}
-                onClick={() => run(window.api.updateSettings({ libraryView: v }))}
-              >
-                <Icon name={icon} size={18} />
-              </button>
-            ))}
-          </div>
+          <ActionMenu ariaLabel="Affichage" label={<><Icon name={view === 'list' ? 'list' : view === 'banners' ? 'banners' : 'grid'} size={18} /><Icon name="chevron" size={13} /></>} items={[
+            { label: 'Grille de jaquettes', icon: 'grid', checked: view === 'grid', action: () => run(window.api.updateSettings({ libraryView: 'grid' })) },
+            { label: 'Liste', icon: 'list', checked: view === 'list', action: () => run(window.api.updateSettings({ libraryView: 'list' })) },
+            { label: 'Bannières', icon: 'banners', checked: view === 'banners', action: () => run(window.api.updateSettings({ libraryView: 'banners' })) }
+          ]} />
+          <ActionMenu ariaLabel="Plus d’actions" label={<span className="library-more-glyph" aria-hidden="true">…</span>} items={actions} />
         </div>
       </div>
 
-      <ActiveFilters facets={FACETS} sel={sel} onChange={setSel} shown={`${list.length} jeu${list.length > 1 ? 'x' : ''} affiché${list.length > 1 ? 's' : ''}`} />
+      <ActiveFilters facets={popupFacets} sel={sel} onChange={setSel} shown={`${list.length} jeu${list.length > 1 ? 'x' : ''} affiché${list.length > 1 ? 's' : ''}`} />
 
       {list.length ? (
         <div className={'lib-body' + (selecting ? ' selecting' : '')} onClickCapture={onPickCapture}>
@@ -332,7 +296,7 @@ export function Library({ query, collectionId }: { query?: string; collectionId?
             ) : (
               <div className="grid">
                 {list.map((g) => (
-                  <GameTile key={g.id} game={g} maxPlaytime={maxPlaytime} letter={firsts.has(g.id) ? letterOf(g) : undefined} selected={picked.has(g.id)} />
+                  <GameTile key={g.id} game={g} letter={firsts.has(g.id) ? letterOf(g) : undefined} selected={picked.has(g.id)} />
                 ))}
               </div>
             )}
@@ -359,7 +323,8 @@ export function Library({ query, collectionId }: { query?: string; collectionId?
         </div>
       )}
       {/* Jeux Steam possédés mais pas installés : seulement sans filtre propre aux jeux installés (ils n'en ont pas). */}
-      {!collection && (!sel.platform?.length || sel.platform.includes('Steam')) && !LOCAL_FACETS.some((k) => sel[k]?.length) && <SteamOwnedSection term={term} view={view} />}
+      {!collection && (!sel.platform?.length || sel.platform.includes('Steam')) && (!sel.system?.length || sel.system.includes('PC')) && !LOCAL_FACETS.some((k) => sel[k]?.length) && <SteamOwnedSection term={term} view={view} />}
+      {addingEmulated && <AddEmulatedGame onClose={() => setAddingEmulated(false)} />}
       {picking && collection && <CollectionGamesPicker collectionId={collection.id} onClose={() => setPicking(false)} />}
       {selecting && <SelectionBar ids={pickedShown.map((g) => g.id)} games={pickedShown} onAll={() => setPicked(new Set(list.map((g) => g.id)))} onClear={clearPicked} collectionId={collection && !smart ? collection.id : undefined} onToast={toast} />}
       {lottery && (
@@ -392,8 +357,8 @@ export function Library({ query, collectionId }: { query?: string; collectionId?
 }
 
 /** Nom proposé pour une collection automatique, d'après ses filtres. */
-function suggestName(sel: Selection, q: string): string {
-  const values = Object.values(sel).flat()
+function suggestName(sel: Selection, q: string, collections: { id: string; name: string }[]): string {
+  const values = Object.entries(sel).flatMap(([key, values]) => key === 'collection' ? values.map(id => collections.find(c => c.id === id)?.name ?? id) : values)
   const parts = [...values.slice(0, 3), q.trim() ? `« ${q.trim()} »` : ''].filter(Boolean)
   return parts.join(' · ') || 'Ma sélection'
 }

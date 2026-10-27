@@ -1,5 +1,6 @@
 import { formatReleaseDate } from '@shared/dates'
 import { useEffect, useState } from 'react'
+import { EmulationCard } from '../components/EmulationCard'
 import { PLATFORM_NAMES, type Game, type RequirementRow, type SecondaryAction, type Trailer, type VisualKind } from '@shared/types'
 import { CollectionMenu } from '../components/CollectionMenu'
 import { Description } from '../components/Description'
@@ -8,7 +9,7 @@ import { LEVEL_TEXT, RequirementsTable, usePcVerdict } from '../components/Fiche
 import { HeroVideo, MediaSection } from '../components/Media'
 import { SgdbPicker } from '../components/SgdbPicker'
 import { useApp } from '../lib/app'
-import { ago, displayName, hue, playtime, size } from '../lib/format'
+import { ago, displayName, hue, playtime, size, sourceName } from '../lib/format'
 import { Logo, MatchPicker, PlayButton } from '../components/common'
 import { Icon } from '../components/Icon'
 import { ControllerCompatCard } from '../components/ControllerCompat'
@@ -20,6 +21,7 @@ import { RatingStars, StatusPicker } from '../components/GameStatus'
 import { useDescription } from '../lib/description'
 import { confirmAction } from '../components/Dialog'
 import { normalizeGenres } from '@shared/genres'
+import { GameDownloadProgress } from '../components/GameDownloadProgress'
 
 /** Chemin Windows qui ne se coupe qu'après un « \ » quand il passe à la ligne. */
 function PathText({ path }: { path: string }) {
@@ -96,9 +98,10 @@ export function GamePage({ id }: { id: string }) {
     <div>
       <Hero game={g} trailer={trailers?.[0]} />
       <div className="fiche-body">
+        <GameDownloadProgress title={g.emulation ? `${displayName(g)} · Nintendo Switch` : displayName(g)} aliases={g.fiche?.title ? [g.emulation ? `${g.fiche.title} · Nintendo Switch` : g.fiche.title] : []} gameId={g.id} />
         <div className="fiche-nav">
           <div className="seg" role="tablist" aria-label="Sections de la Fiche">
-            {TABS.map(([k, label]) => (
+            {TABS.filter(([k]) => !(k === 'cfg' && g.emulation)).map(([k, label]) => (
               <button key={k} role="tab" aria-selected={tab === k} className={'seg-tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>
                 {label}
                 {k === 'med' && mediaCount > 0 && <small>{mediaCount}</small>}
@@ -107,7 +110,7 @@ export function GamePage({ id }: { id: string }) {
           </div>
           {!g.missing && (
             <button className="btn btn-sm fiche-folder" onClick={() => run(window.api.openFolder(g.folder))}>
-              <Icon name="folder" size={15} /> Dossier d'installation
+              <Icon name="folder" size={15} /> {g.emulation ? 'Dossier du jeu' : "Dossier d'installation"}
             </button>
           )}
         </div>
@@ -190,9 +193,14 @@ function Hero({ game: g, trailer }: { game: Game; trailer?: Trailer }) {
                 ))}
                 {g.actions.length > 0 && <hr />}
                 <button role="menuitem" onClick={() => run(window.api.openFolder(g.folder))}>
-                  <b>Ouvrir le Dossier d'installation</b>
+                  <b>{g.emulation ? 'Ouvrir le dossier du jeu' : "Ouvrir le Dossier d'installation"}</b>
                 </button>
-                {!g.missing && (
+                {g.emulation && (
+                  <button role="menuitem" onClick={() => go({ page: 'settings', section: 'emulation' })}>
+                    <b>Configurer l’émulateur</b>
+                  </button>
+                )}
+                {!g.missing && !g.emulation && (
                   <button
                     role="menuitem"
                     className="danger"
@@ -212,7 +220,7 @@ function Hero({ game: g, trailer }: { game: Game; trailer?: Trailer }) {
           </div>
           {g.missing ? (
             <span className="pill bad" style={{ alignSelf: 'flex-start' }}>
-              Dossier d'installation introuvable
+              {g.emulation ? 'Fichier du jeu introuvable' : "Dossier d'installation introuvable"}
             </span>
           ) : (
             g.lastPlayedAt && (
@@ -293,8 +301,14 @@ function HeroProgress({ game: g }: { game: Game }) {
       <dl>
         <div>
           <dt>Plateforme</dt>
-          <dd>{g.platform ? PLATFORM_NAMES[g.platform] : 'Hors plateforme'}</dd>
+          <dd>{sourceName(g)}</dd>
         </div>
+        {g.emulation?.version && (
+          <div>
+            <dt>Version</dt>
+            <dd>{g.emulation.version}</dd>
+          </div>
+        )}
         <div>
           <dt>Poids</dt>
           <dd>{size(g.sizeBytes)}</dd>
@@ -415,6 +429,7 @@ function Presentation({ game: g, trailer, mediaCount, onMedia }: { game: Game; t
         <MatchPicker
           title="Chercher une Fiche"
           initial={displayName(g)}
+          gameId={g.id}
           onClose={() => setPicker(false)}
           onPick={(m) => {
             setPicker(false)
@@ -477,6 +492,9 @@ function Reglages({ game: g }: { game: Game }) {
 
   return (
     <div className="split" style={{ gap: 20 }}>
+      {g.emulation ? (
+        <EmulationCard game={g} />
+      ) : (
       <div className="card" style={{ flex: '1 1 420px', minWidth: 0 }}>
         <h3 className="card-title">Lancement</h3>
         {g.platform && g.launchUri && (
@@ -529,8 +547,10 @@ function Reglages({ game: g }: { game: Game }) {
           Le Temps de jeu est compté tant qu'un programme du Dossier d'installation tourne. À remplir seulement si le jeu se lance depuis un autre dossier.
         </span>
       </div>
+      )}
 
       <div style={{ flex: '1 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 20 }}>
+        {!g.emulation && (
         <section className="card">
           <div className="row between">
             <h3 className="card-title">Actions secondaires</h3>
@@ -557,8 +577,10 @@ function Reglages({ game: g }: { game: Game }) {
             </div>
           ))}
         </section>
+        )}
 
-        <ControllerCompatCard game={g} />
+        {/* Jeu émulé : la manette se règle dans l'émulateur (pas de DS4Windows ni de Steam Input). */}
+        {!g.emulation && <ControllerCompatCard game={g} />}
 
         <section className="card">
           <h3 className="card-title">Fiche et visuels</h3>
@@ -610,9 +632,9 @@ function Reglages({ game: g }: { game: Game }) {
 
         <section className="card">
           <div className="item">
-            <span className="label-up">Dossier d'installation</span>
+            <span className="label-up">{g.emulation ? 'Fichier du jeu' : "Dossier d'installation"}</span>
             <span className="mono selectable path" style={{ color: g.missing ? 'var(--bad)' : undefined }}>
-              <PathText path={g.folder} />
+              <PathText path={g.emulation?.file ?? g.folder} />
             </span>
           </div>
           <div className="row between wrap">
@@ -624,8 +646,9 @@ function Reglages({ game: g }: { game: Game }) {
                 <Icon name="refresh" size={15} /> Recalculer
               </button>
               <button className="btn btn-sm" onClick={() => run(window.api.relocateGame(g.id))}>
-                Déplacer le dossier
+                {g.emulation ? 'Changer de fichier' : 'Déplacer le dossier'}
               </button>
+              {!g.emulation && (
               <button
                 className="btn btn-sm btn-danger"
                 disabled={g.missing || state.running?.gameId === g.id}
@@ -637,10 +660,12 @@ function Reglages({ game: g }: { game: Game }) {
               >
                 <Icon name="trash" size={15} /> Désinstaller…
               </button>
+              )}
               <button
                 className="btn btn-sm btn-danger"
                 onClick={async () => {
-                  if (!(await confirmAction({ title: 'Retirer de la bibliothèque', message: `Retirer « ${displayName(g)} » de la bibliothèque ?`, detail: 'Les fichiers du jeu ne sont pas supprimés.', confirm: 'Retirer', tone: 'danger' }))) return
+                  const detail = g.emulation ? 'Le fichier du jeu (NSP / XCI) n’est pas supprimé, et il ne sera plus réimporté par le Scan.' : 'Les fichiers du jeu ne sont pas supprimés.'
+                  if (!(await confirmAction({ title: 'Retirer de la bibliothèque', message: `Retirer « ${displayName(g)} » de la bibliothèque ?`, detail, confirm: 'Retirer', tone: 'danger' }))) return
                   if (await removeWithUndo([g.id], run, toast)) go({ page: 'library' })
                 }}
               >
@@ -656,6 +681,7 @@ function Reglages({ game: g }: { game: Game }) {
         <MatchPicker
           title="Changer la Fiche associée"
           initial={displayName(g)}
+          gameId={g.id}
           onClose={() => setPicker(false)}
           onPick={(m) => {
             setPicker(false)

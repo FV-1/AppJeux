@@ -9,9 +9,11 @@ import { RequirementsTable } from '../components/FicheParts'
 import { HeroVideo, MediaSection } from '../components/Media'
 import { Description } from '../components/Description'
 import { Icon } from '../components/Icon'
-import { PriceTag } from './Discover'
 import { toggleWish } from '../lib/wishlist'
-import { DownloadButton, DownloadHeroButton } from '../components/Downloads'
+import { DownloadSize, DownloadHeroButton } from '../components/Downloads'
+import { SwitchDescription } from '../components/SwitchDescription'
+import { GameDownloadProgress } from '../components/GameDownloadProgress'
+import { DeviceIcon } from '../components/DeviceIcon'
 
 type Tab = 'pres' | 'med' | 'cfg'
 const TABS: [Tab, string][] = [
@@ -28,12 +30,6 @@ const TABS: [Tab, string][] = [
  */
 export function DiscoverGame({ appId, title, owned = false }: { appId?: number; title: string; owned?: boolean }) {
   const { go } = useApp()
-  const download = !owned && (
-    <section className="download-card" aria-label="Télécharger ce jeu">
-      <h2 className="sec">Téléchargement</h2>
-      <DownloadButton title={title} />
-    </section>
-  )
   const [d, setD] = useState<DiscoverDetails | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('pres')
@@ -58,7 +54,7 @@ export function DiscoverGame({ appId, title, owned = false }: { appId?: number; 
             {owned ? 'Retour à la bibliothèque' : 'Retour à Découvrir'}
           </button>
         </div>
-        {download}
+        {!owned && <GameDownloadProgress title={title} />}
       </div>
     )
   if (!d)
@@ -72,7 +68,7 @@ export function DiscoverGame({ appId, title, owned = false }: { appId?: number; 
             </h1>
           </div>
         </section>
-        <div className="fiche-body">{download}</div>
+        {!owned && <div className="fiche-body"><GameDownloadProgress title={title} /></div>}
       </div>
     )
 
@@ -80,9 +76,9 @@ export function DiscoverGame({ appId, title, owned = false }: { appId?: number; 
     <div>
       {owned ? <SteamHero d={d} /> : <Hero d={d} title={title} />}
       <div className="fiche-body">
-        {download}
+        {!owned && <GameDownloadProgress title={title} />}
         <div className="tabs" role="tablist" aria-label="Sections de la Fiche">
-          {TABS.map(([k, label]) => (
+          {TABS.filter(([k]) => !d.system || k !== 'cfg').map(([k, label]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>
               {label}
             </button>
@@ -116,7 +112,9 @@ function Hero({ d, title }: { d: DiscoverDetails; title: string }) {
   const { state, go, run } = useApp()
   const [heroSrc, setHeroSrc] = useState<string | undefined>(d.hero ?? d.header)
   const [logoFailed, setLogoFailed] = useState(false)
-  const owned = state.games.find((g) => (d.appId && g.fiche?.steamAppId === d.appId) || (!d.appId && g.fiche?.title?.toLowerCase() === d.name.toLowerCase()))
+  useEffect(() => setHeroSrc(d.hero ?? d.header), [d.hero, d.header])
+  useEffect(() => setLogoFailed(false), [d.logo])
+  const owned = state.games.find((g) => (d.appId && g.fiche?.steamAppId === d.appId) || (!d.appId && (d.system ? g.emulation?.system === d.system : !g.emulation) && [g.fiche?.title, g.customName].some(name => name?.toLowerCase() === d.name.toLowerCase() || (d.system && name?.toLowerCase() === title.replace(/ · Nintendo Switch$/, '').toLowerCase()))))
   const appId = d.appId
   const canInstall = !!appId && d.free && !d.comingSoon
 
@@ -152,15 +150,15 @@ function Hero({ d, title }: { d: DiscoverDetails; title: string }) {
           ) : (
             <>
               <DownloadHeroButton title={title} />
-              {appId && !d.free && (
+              {appId && (
                 <button
                   className={'btn btn-ghost wish-btn' + (state.settings.wishlist?.includes(appId) ? ' on' : '')}
                   style={{ height: 54, borderRadius: 13, padding: '0 18px' }}
                   aria-pressed={!!state.settings.wishlist?.includes(appId)}
-                  title="Une alerte te prévient quand il passe en promo"
+                  title="Ajouter ou retirer de la liste de souhaits"
                   onClick={() =>
                     run(
-                      toggleWish(appId, state.settings.wishlist ?? [], state.settings.wishlistSeen ?? {}, d.price?.discount ?? 0),
+                      toggleWish(appId, state.settings.wishlist ?? []),
                       state.settings.wishlist?.includes(appId) ? 'Retiré de ta liste de souhaits' : 'Ajouté à ta liste de souhaits'
                     )
                   }
@@ -206,18 +204,8 @@ function Hero({ d, title }: { d: DiscoverDetails; title: string }) {
             </>
           )}
         </div>
-        {d.onSteam && !d.delisted && !owned && (
-          <div className="hero-price">
-            <span>Prix Steam</span>
-            <PriceTag item={{ title: d.name, appId: d.appId, free: d.free, comingSoon: d.comingSoon, price: d.price }} />
-          </div>
-        )}
         <dl className="stats">
-          {!d.onSteam && (
-            <span className="pill" style={{ alignSelf: 'center', background: 'var(--panel3)', color: 'var(--soft)', fontSize: 13 }}>
-              Pas sur Steam
-            </span>
-          )}
+          <DeviceIcon system={d.system ?? 'pc'} />
           {d.onSteam && d.delisted && (
             <span className="pill warn" style={{ alignSelf: 'center', fontSize: 13 }}>
               Plus en vente sur Steam
@@ -231,6 +219,7 @@ function Hero({ d, title }: { d: DiscoverDetails; title: string }) {
               </dd>
             </div>
           )}
+          <DownloadSize title={title} fallbackBytes={d.downloadBytes} />
           {d.metacritic && (
             <div className="stat">
               <dt className="label-up">Metacritic</dt>
@@ -445,11 +434,11 @@ function Presentation({ d }: { d: DiscoverDetails }) {
   const text = d.description || d.summary
   return (
     <div className="split">
-      <Description
+      {d.system === 'switch' ? <SwitchDescription details={d} /> : <Description
         summary={d.summary}
         html={d.descriptionHtml}
         text={d.description}
-        footnote={!d.onSteam && d.source === 'igdb' && text ? "Présentation fournie par IGDB, en anglais : ce jeu n'est pas sur Steam, d'où viennent les textes en français." : undefined}
+        footnote={d.system && d.source === 'igdb' && text ? 'Présentation et médias fournis par IGDB (texte en anglais).' : !d.onSteam && d.source === 'igdb' && text ? "Présentation fournie par IGDB, en anglais : ce jeu n'est pas sur Steam, d'où viennent les textes en français." : undefined}
         empty={
           <>
             {d.source === 'none' && hasIgdb ? (
@@ -467,14 +456,12 @@ function Presentation({ d }: { d: DiscoverDetails }) {
             )}
           </>
         }
-      />
+      />}
       <aside className="card aside">
         {item('Développeur', d.developers.join(', '))}
         {item('Éditeur', d.publishers.join(', '))}
-        {item('Sortie', formatReleaseDate(d.releaseDate))}
-        {tags('Genres', d.genres)}
         {tags('Fonctionnalités', d.categories)}
-        {tags('Plateformes', d.platforms, 12)}
+        {!d.system && tags('Plateformes', d.platforms, 12)}
         {d.languages && (
           <div className="item">
             <span className="label-up">Langues</span>

@@ -3,6 +3,7 @@ import { debugLog } from '../debugLog'
 import type { Handlers, MainContext } from './context'
 import { debugHandlers } from './debug'
 import { discoverHandlers } from './discover'
+import { emulationHandlers } from './emulation'
 import { downloadsHandlers } from './downloads'
 import { gamesHandlers } from './games'
 import { systemHandlers } from './system'
@@ -10,7 +11,7 @@ import { systemHandlers } from './system'
 export type { MainContext } from './context'
 
 /** Appels fréquents (rafraîchissements) laissés hors du Journal. */
-const QUIET = new Set(['getState', 'downloadList', 'downloadSources', 'discoverState', 'startupPadMode', 'downloadsFolder', 'padBattery', 'coverColor', 'controllerStatus', 'controllerPlan', 'gameController'])
+const QUIET = new Set(['getState', 'downloadList', 'downloadSources', 'discoverState', 'startupPadMode', 'downloadsFolder', 'padBattery', 'coverColor', 'controllerStatus', 'controllerPlan', 'gameController', 'emulators'])
 
 /** Enregistre tous les appels de l'interface ; `trusted` dit si la page appelante est celle d'AppJeux. */
 export function registerIpc(ctx: MainContext, trusted: (url: string) => boolean): void {
@@ -20,7 +21,8 @@ export function registerIpc(ctx: MainContext, trusted: (url: string) => boolean)
     ...downloadsHandlers(ctx),
     ...gamesHandlers(ctx),
     ...systemHandlers(ctx),
-    ...discoverHandlers(ctx)
+    ...discoverHandlers(ctx),
+    ...emulationHandlers(ctx)
   }
   // Seule la page d'AppJeux peut appeler l'API (pas une page externe, ex. la fenêtre GoFile).
   for (const [name, fn] of Object.entries(handlers)) {

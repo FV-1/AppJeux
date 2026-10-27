@@ -2,7 +2,7 @@
 import { memo, useState } from 'react'
 import { PLATFORM_NAMES, type Game } from '@shared/types'
 import { useActions, useApp } from '../lib/app'
-import { ago, displayName, hue, playtime, size } from '../lib/format'
+import { ago, displayName, hue, playtime, size, sourceName } from '../lib/format'
 import { Cover, CoverBadges } from './common'
 import { useGameMenu } from './GameMenu'
 import { Icon } from './Icon'
@@ -115,7 +115,7 @@ const ListRow = memo(function ListRow({ game: g, letter, selected }: { game: Gam
         </span>
       </span>
       <span role="cell" className="muted">
-        {g.platform ? PLATFORM_NAMES[g.platform] : 'Hors plateforme'}
+        {sourceName(g)}
       </span>
       <span role="cell" className="num">
         {playtime(g.playtimeSec)}
@@ -170,11 +170,10 @@ const BannerCard = memo(function BannerCard({ game: g, letter, running, busy, se
       <div className="banner-foot">
         <span className="banner-meta">
           <b>{displayName(g)}</b>
-          <span>
-            {playtime(g.playtimeSec)}
-            {g.lastPlayedAt ? ` · ${ago(g.lastPlayedAt).toLowerCase()}` : ''}
-            {g.platform ? ` · ${PLATFORM_NAMES[g.platform]}` : ''}
-          </span>
+          {(g.playtimeSec > 0 || g.lastPlayedAt) && <span>
+            {g.playtimeSec > 0 ? playtime(g.playtimeSec) : ''}
+            {g.lastPlayedAt ? `${g.playtimeSec > 0 ? ' · ' : ''}${ago(g.lastPlayedAt).toLowerCase()}` : ''}
+          </span>}
         </span>
         {g.missing && g.platform ? (
           <button className="btn btn-sm" onClick={() => run(window.api.reinstallGame(g.id), 'Installation demandée à la Plateforme')}>

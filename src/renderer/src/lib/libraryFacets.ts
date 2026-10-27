@@ -1,6 +1,7 @@
 // Familles de filtres de la Bibliothèque, recherche et collections automatiques (qui réutilisent les mêmes filtres).
 import { PLATFORM_NAMES, STATUS_NAMES, statusOf, type Collection, type Game } from '@shared/types'
 import { normalizeGenres } from '@shared/genres'
+import { SYSTEM_LABELS, systemLabel } from '@shared/emulation'
 import { passes, type Facet, type Selection } from '../components/Filters'
 import { displayName } from './format'
 import { STATUS_ORDER } from '../components/GameStatus'
@@ -30,8 +31,11 @@ const stars = (n: number) => '★'.repeat(n)
 
 /** Familles de filtres : plusieurs valeurs d'une famille s'additionnent, les familles se combinent. */
 export const FACETS: Facet<Game>[] = [
-  { key: 'platform', label: 'Plateforme', values: (g) => [g.platform ? PLATFORM_NAMES[g.platform] : 'Hors plateforme'] },
+  // Système : PC ou console émulée (Nintendo Switch…). Plateforme : service de distribution des jeux PC.
+  { key: 'system', label: 'Système', values: (g) => [systemLabel(g)], order: SYSTEM_LABELS },
+  { key: 'platform', label: 'Plateforme', values: (g) => (g.emulation ? [] : [g.platform ? PLATFORM_NAMES[g.platform] : 'Hors plateforme']) },
   { key: 'genre', label: 'Genre', values: (g) => normalizeGenres(g.fiche?.genres) },
+  { key: 'collection', label: 'Collection', values: g => g.collectionIds ?? [] },
   { key: 'mode', label: 'Mode de jeu', values: (g) => g.fiche?.modes ?? [] },
   { key: 'theme', label: 'Thème', values: (g) => g.fiche?.themes ?? [] },
   { key: 'status', label: 'Statut', values: (g) => [STATUS_NAMES[statusOf(g)]], order: STATUS_ORDER.map((s) => STATUS_NAMES[s]) },
@@ -42,14 +46,14 @@ export const FACETS: Facet<Game>[] = [
 ]
 
 /** Familles qui n'existent pas pour les jeux Steam non installés (sans Fiche locale). */
-export const LOCAL_FACETS = ['genre', 'mode', 'theme', 'status', 'rating', 'state', 'size', 'last']
+export const LOCAL_FACETS = ['genre', 'collection', 'mode', 'theme', 'status', 'rating', 'state', 'size', 'last']
 
 /** Le jeu correspond à la recherche : nom, genres, développeurs, éditeurs, collections et notes. */
 export function matchesSearch(g: Game, term: string, collections: Collection[]): boolean {
   if (!term) return true
   const f = g.fiche
   const names = (g.collectionIds ?? []).map((id) => collections.find((c) => c.id === id)?.name ?? '')
-  const hay = [displayName(g), f?.title, ...(f?.genres ?? []), ...(f?.developers ?? []), ...(f?.publishers ?? []), ...names, g.notes].filter(Boolean).join('\n').toLowerCase()
+  const hay = [displayName(g), f?.title, g.emulation ? systemLabel(g) : '', ...(f?.genres ?? []), ...(f?.developers ?? []), ...(f?.publishers ?? []), ...names, g.notes].filter(Boolean).join('\n').toLowerCase()
   return term
     .toLowerCase()
     .split(/\s+/)

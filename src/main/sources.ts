@@ -1,5 +1,5 @@
 // Sources en ligne des Fiches : Steam (sans clé), IGDB et SteamGridDB (clés gratuites, facultatives).
-import type { ControllerSupport, TimeToBeat, Fiche, MatchResult, SgdbImage, Settings, Trailer, VisualKind } from '@shared/types'
+import type { ControllerSupport, EmuSystem, TimeToBeat, Fiche, MatchResult, SgdbImage, Settings, Trailer, VisualKind } from '@shared/types'
 import { sameGame, similarity, steamRequirements, titleVariants } from './naming'
 import { sanitizeHtml } from './sanitize'
 import { debugFetch } from './debugLog'
@@ -394,9 +394,10 @@ function igdbSteamId(g: IgdbGame): number | undefined {
   return Number.isFinite(n) ? n : undefined
 }
 
-async function igdbSearch(s: Settings, term: string): Promise<MatchResult[]> {
+async function igdbSearch(s: Settings, term: string, platforms?: number[]): Promise<MatchResult[]> {
   const q = term.replace(/"/g, '\\"')
-  const games = await igdbQuery(s, `search "${q}"; ${IGDB_FIELDS} where version_parent = null; limit 10;`)
+  const only = platforms?.length ? ` & platforms = (${platforms.filter(Number.isInteger).join(',')})` : ''
+  const games = await igdbQuery(s, `search "${q}"; ${IGDB_FIELDS} where version_parent = null${only}; limit 10;`)
   return games.map((g) => ({
     source: 'igdb' as const,
     id: g.id,
@@ -423,7 +424,11 @@ async function sgdb<T>(s: Settings, path: string): Promise<T | null> {
 async function sgdbGameId(s: Settings, title: string, steamAppId?: number): Promise<number | undefined> {
   let gameId: number | undefined
   if (steamAppId) gameId = (await sgdb<{ id: number }>(s, `/games/steam/${steamAppId}`))?.id
-  if (!gameId) gameId = (await sgdb<{ id: number }[]>(s, `/search/autocomplete/${encodeURIComponent(title)}`))?.[0]?.id
+  if (!gameId) {
+    const matches = await sgdb<{ id: number; name: string }[]>(s, `/search/autocomplete/${encodeURIComponent(title)}`)
+    gameId = matches?.filter(g => sameGame(title, g.name, false))
+      .sort((a, b) => similarity(title, b.name) - similarity(title, a.name))[0]?.id
+  }
   return gameId
 }
 
@@ -502,20 +507,36 @@ interface IgdbFull extends IgdbGame {
   videos?: { video_id: string; name?: string }[]
 }
 
+const IGDB_FULL_FIELDS = IGDB_FIELDS.replace(/;$/, '') + ',slug,storyline,total_rating,platforms.name,websites.url,websites.category,websites.type,videos.video_id,videos.name;'
+
+/** Charge exactement la fiche sélectionnée ; le filtre de plateforme est vérifié côté API. */
+export async function igdbById(s: Settings, id: number, platforms?: number[]): Promise<IgdbInfo | null> {
+  if (!hasIgdb(s)) throw new Error('Ajoute tes clés IGDB dans Paramètres › Clés API')
+  if (!Number.isSafeInteger(id) || id <= 0) throw new Error('Identifiant IGDB invalide')
+  const only = platforms?.length ? ` & platforms = (${platforms.filter(Number.isInteger).join(',')})` : ''
+  const [g] = await igdbQuery(s, `${IGDB_FULL_FIELDS} where id = ${id}${only}; limit 1;`) as IgdbFull[]
+  return g ? igdbInfoOf(g) : null
+}
+
 /** Recherche un jeu sur IGDB par son nom ; null si aucun résultat assez proche ou pas de clé. */
-export async function igdbLookup(s: Settings, title: string): Promise<IgdbInfo | null> {
+export async function igdbLookup(s: Settings, title: string, platforms?: number[]): Promise<IgdbInfo | null> {
   if (!hasIgdb(s)) return null
-  const fields = IGDB_FIELDS.replace(/;$/, '') + ',slug,storyline,total_rating,platforms.name,websites.url,websites.category,websites.type,videos.video_id,videos.name;'
+  const fields = IGDB_FULL_FIELDS
+  const only = platforms?.length ? `where platforms = (${platforms.filter(Number.isInteger).join(',')});` : ''
   // Plusieurs écritures du nom : telle quelle, sans mention d'édition, sans sous-titre.
   let g: IgdbFull | undefined
   for (const { term, strict } of titleVariants(title)) {
-    const games = (await igdbQuery(s, `search "${term.replace(/"/g, '\\"')}"; ${fields} limit 10;`)) as IgdbFull[]
+    const games = (await igdbQuery(s, `search "${term.replace(/"/g, '\\"')}"; ${fields} ${only} limit 10;`)) as IgdbFull[]
     const ranked = games.map((x) => ({ x, score: similarity(term, x.name) })).sort((a, b) => b.score - a.score)
     g = ranked.find(({ x }) => sameGame(term, x.name, false, strict))?.x ?? (games[0] && sameGame(term, games[0].name, true, strict) ? games[0] : undefined)
     if (g) break
     await new Promise((r) => setTimeout(r, 300)) // IGDB : 4 requêtes par seconde au plus
   }
   if (!g) return null
+  return igdbInfoOf(g)
+}
+
+function igdbInfoOf(g: IgdbFull): IgdbInfo {
   const companies = g.involved_companies ?? []
   const official = g.websites?.find((w) => w.category === 1 || w.type === 1)?.url
   const art = g.artworks?.[0] ?? g.screenshots?.[0]
@@ -552,25 +573,34 @@ export async function sgdbArt(s: Settings, title: string, steamAppId?: number): 
 
 const hasIgdb = (s: Settings) => !!(s.igdbClientId && s.igdbClientSecret)
 
+/** Plateformes IGDB de chaque système émulé (130 : Nintendo Switch). */
+export const IGDB_PLATFORMS: Record<EmuSystem, number[]> = { switch: [130] }
+
+export interface MatchOptions {
+  /** Seulement les jeux sortis sur ces plateformes IGDB, sans repli sur Steam (jeux de console émulés). */
+  igdbPlatforms?: number[]
+}
+
 /** Recherche de correspondances, triées de la plus proche à la plus lointaine. */
-export async function searchMatches(s: Settings, term: string): Promise<MatchResult[]> {
+export async function searchMatches(s: Settings, term: string, opts: MatchOptions = {}): Promise<MatchResult[]> {
   let results: MatchResult[] = []
   if (hasIgdb(s)) {
     try {
-      results = await igdbSearch(s, term)
+      results = await igdbSearch(s, term, opts.igdbPlatforms)
     } catch (err) {
       console.warn('IGDB indisponible, repli sur Steam', err)
     }
   }
-  if (!results.length) results = await steamSearch(term)
+  // Un jeu de console n'est pas sur Steam : un résultat Steam serait un autre jeu.
+  if (!results.length && !opts.igdbPlatforms) results = await steamSearch(term)
   return results
     .map((r, i) => ({ r, score: similarity(term, r.title) - i * 0.01 }))
     .sort((a, b) => b.score - a.score)
     .map((x) => x.r)
 }
 
-export async function findMatch(s: Settings, name: string) {
-  const results = await searchMatches(s, name).catch(() => [] as MatchResult[])
+export async function findMatch(s: Settings, name: string, opts: MatchOptions = {}) {
+  const results = await searchMatches(s, name, opts).catch(() => [] as MatchResult[])
   const best = results[0]
   const confidence = best ? Math.round(similarity(name, best.title) * 100) : 0
   return { match: confidence >= 60 ? best : undefined, alternatives: results.slice(confidence >= 60 ? 1 : 0, 4), confidence }

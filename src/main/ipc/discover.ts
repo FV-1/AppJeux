@@ -21,10 +21,6 @@ export const discoverHandlers = (ctx: MainContext) =>
       void ctx.discover.resolveAll() // ne fait rien si tout est déjà en cache
       return ctx.discover.state()
     },
-    discoverRefreshPrices: async () => {
-      await ctx.discover.refreshPrices()
-      ctx.checkWishlist()
-    },
     discoverDetails: async (appId: number) => {
       const d = await ctx.discover.fetchDetails(appId)
       if (!d) throw new Error('Fiche Steam indisponible pour ce jeu')

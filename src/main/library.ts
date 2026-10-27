@@ -1,15 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
-import { CONTROLLER_MODES, STATUS_NAMES, type AppState, type BatchOp, type CollectionRules, type GameStatus, type Candidate, type ControllerSupport, type Game, type GamePatch, type MatchResult, type Settings, type SgdbImage, type TimeToBeat, type VisualKind } from '@shared/types'
+import { CONTROLLER_MODES, STATUS_NAMES, type AppState, type BatchOp, type CollectionRules, type EmulatedGame, type GameStatus, type Candidate, type ControllerSupport, type Game, type GamePatch, type MatchResult, type Settings, type SgdbImage, type TimeToBeat, type VisualKind } from '@shared/types'
 import { dirSize, findExes, listSubfolders } from './files'
 import { detectPlatforms } from './platforms'
 import { colorScore, hexToOklab } from '@shared/color'
 import { fetchBuffer, forgetAnalysis, loadAnalysis, samplesOf, saveAnalysis } from './coverTheme'
 import { cacheFicheImages, localPathOf, pruneGameImages, removeGameImages, savePoster, setLocalImage, setRemoteImage, shrinkCached } from './images'
 import { cleanName, rankExes } from './naming'
-import { buildFiche, findMatch, gameCategories, igdbTimeToBeat, sgdbAssets, steamAboutHtml, steamController } from './sources'
+import { buildFiche, findMatch, IGDB_PLATFORMS, gameCategories, igdbTimeToBeat, sgdbAssets, steamAboutHtml, steamController } from './sources'
 import { API_KEY_FIELDS, maskSecrets, unmaskPatch } from '@shared/secrets'
 import { fromRaw, loadData, saveData, saveNow, serialize, type PersistedData } from './store'
 
@@ -17,6 +17,12 @@ import { fromRaw, loadData, saveData, saveNow, serialize, type PersistedData } f
 const NOT_A_GAME = /^(_.*|redist|commonredist|redistributables?|mods?|saves?|sauvegardes?|backups?|tools?|outils|utils?|crack|patch(es)?|updates?|dlcs?)$/i
 
 const samePath =(a: string, b: string) => a.toLowerCase().replace(/[\\/]+$/, '') === b.toLowerCase().replace(/[\\/]+$/, '')
+
+/** Jeu PC : seuls eux ont un Dossier d'installation propre (un jeu émulé partage son dossier avec d'autres fichiers). */
+const isPc = (g: Game) => !g.emulation
+
+/** Chemin à ignorer aux imports suivants quand ce jeu est retiré : dossier d'un jeu de Plateforme, Fichier d'un jeu émulé. */
+const ignoredPathOf = (g: Game) => (g.emulation ? g.emulation.file : g.platform ? g.folder : null)
 
 /** État de la Bibliothèque et toutes les opérations qui le modifient. */
 export class Library {
@@ -80,7 +86,7 @@ export class Library {
   }
 
   refreshMissing(): void {
-    for (const g of this.data.games) g.missing = !existsSync(g.folder)
+    for (const g of this.data.games) g.missing = !existsSync(g.emulation ? g.emulation.file : g.folder)
   }
 
   updateSettings(patch: Partial<Settings>): void {
@@ -114,7 +120,7 @@ export class Library {
       for (const lib of this.settings.libraryFolders) {
         for (const folder of await listSubfolders(lib.path)) {
           const known =
-            this.data.games.some((g) => samePath(g.folder, folder) || g.folder.toLowerCase().startsWith(folder.toLowerCase().replace(/[\\/]+$/, '') + '\\')) ||
+            this.data.games.some((g) => isPc(g) && (samePath(g.folder, folder) || g.folder.toLowerCase().startsWith(folder.toLowerCase().replace(/[\\/]+$/, '') + '\\'))) ||
             this.data.candidates.some((c) => samePath(c.folder, folder)) ||
             this.settings.ignored.some((p) => samePath(p, folder))
           if (known) continue
@@ -189,7 +195,7 @@ export class Library {
 
   async addManual(exePath: string): Promise<string> {
     const folder = dirname(exePath)
-    const existing = this.data.games.find((g) => samePath(g.folder, folder))
+    const existing = this.data.games.find((g) => isPc(g) && samePath(g.folder, folder))
     if (existing) return existing.id
     const name = cleanName(basename(folder))
     const game = this.newGame(folder, relative(folder, exePath))
@@ -209,7 +215,7 @@ export class Library {
   async relocateDownloaded(folder: string, previousContent: string): Promise<void> {
     let changed = false
     const prefix = resolve(previousContent).toLowerCase() + sep
-    for (const game of this.games) {
+    for (const game of this.games.filter(isPc)) {
       const oldFolder = game.folder
       const oldExe = resolve(oldFolder, game.exe)
       if (!oldExe.toLowerCase().startsWith(prefix)) continue
@@ -233,13 +239,13 @@ export class Library {
 
   /** Scan ciblé après extraction : ajout direct du jeu, puis enrichissement de sa Fiche. */
   async importDownloaded(folder: string, title: string, excludedFiles: string[] = []): Promise<{ gameId?: string; message: string }> {
-    const known = this.games.find(g => samePath(g.folder, folder))
+    const known = this.games.find(g => isPc(g) && samePath(g.folder, folder))
     if (known) return { gameId: known.id, message: 'Ce jeu est déjà dans ta bibliothèque.' }
     const files = (await findExes(folder, 8)).filter(file => !excludedFiles.some(excluded => samePath(excluded, join(folder, file.rel))))
     const exe = rankExes(files, title).find(candidate => candidate.score >= 0)?.rel
     if (!exe) return { message: files.length ? 'L’archive contient un installateur. Installe le jeu, puis ajoute son dossier d’installation.' : 'Aucun exécutable de jeu trouvé. Vérifie le contenu extrait puis ajoute le dossier d’installation.' }
     // Un autre Scan a pu finir pendant la lecture des fichiers.
-    const existing = this.games.find(g => samePath(g.folder, folder))
+    const existing = this.games.find(g => isPc(g) && samePath(g.folder, folder))
     if (existing) return { gameId: existing.id, message: 'Ce jeu est déjà dans ta bibliothèque.' }
     const game = this.newGame(folder, exe)
     game.customName = title
@@ -374,7 +380,7 @@ export class Library {
         ...fiche
       }
     }
-    if (patch.folder) g.missing = !existsSync(patch.folder)
+    if (patch.folder && !g.emulation) g.missing = !existsSync(patch.folder)
     this.changed()
   }
 
@@ -510,8 +516,8 @@ export class Library {
     const games = this.data.games.map((game, index) => ({ game, index })).filter(({ game }) => set.has(game.id))
     if (!games.length) return
     this.data.games = this.data.games.filter((x) => !set.has(x.id))
-    // Un jeu de Plateforme retiré à la main ne doit pas revenir au prochain import.
-    const platformFolders = games.filter(({ game }) => game.platform).map(({ game }) => game.folder)
+    // Un jeu de Plateforme ou émulé retiré à la main ne doit pas revenir au prochain import (son fichier n'est pas touché).
+    const platformFolders = games.map(({ game }) => ignoredPathOf(game)).filter((p): p is string => !!p)
     if (platformFolders.length) this.data.settings.ignored = [...this.settings.ignored, ...platformFolders]
     this.removed = { games, timer: setTimeout(() => this.purgeRemoved(), Library.UNDO_MS) }
     this.changed()
@@ -526,7 +532,8 @@ export class Library {
     for (const { game, index } of [...r.games].sort((a, b) => a.index - b.index)) {
       if (this.data.games.some((g) => g.id === game.id)) continue
       this.data.games.splice(Math.min(index, this.data.games.length), 0, game)
-      if (game.platform) this.data.settings.ignored = this.settings.ignored.filter((p) => !samePath(p, game.folder))
+      const ignored = ignoredPathOf(game)
+      if (ignored) this.data.settings.ignored = this.settings.ignored.filter((p) => !samePath(p, ignored))
     }
     this.refreshMissing()
     this.changed()
@@ -540,6 +547,77 @@ export class Library {
     clearTimeout(r.timer)
     this.removed = null
     for (const { game } of r.games) void Promise.all([removeGameImages(game.id), forgetAnalysis(game.id).catch(() => undefined)]).catch(() => undefined)
+  }
+
+  /* ---------- Jeux émulés ---------- */
+
+  /**
+   * Jeu de la Bibliothèque qui correspond à ce Fichier de jeu : même fichier, sinon même identifiant de titre
+   * sur le même système, sinon (identifiant inconnu) jeu introuvable de même nom de fichier et même taille.
+   */
+  findEmulated(file: string, info: Pick<EmulatedGame, 'system' | 'titleId' | 'fileSize'>): Game | undefined {
+    const emulated = this.data.games.filter((g) => g.emulation?.system === info.system)
+    return (
+      emulated.find((g) => samePath(g.emulation!.file, file)) ??
+      (info.titleId ? emulated.find((g) => g.emulation!.titleId === info.titleId) : undefined) ??
+      emulated.find((g) => g.missing && !g.emulation!.titleId && info.fileSize != null && g.emulation!.fileSize === info.fileSize && basename(g.emulation!.file).toLowerCase() === basename(file).toLowerCase())
+    )
+  }
+
+  /** Ajoute un jeu émulé ; sa Fiche est cherchée ensuite, sur IGDB pour son système (le jeu reste jouable sans). */
+  addEmulated(emulation: EmulatedGame, name: string, findFiche = true): Game {
+    const game = this.newGame(dirname(emulation.file), basename(emulation.file), emulation.fileSize)
+    game.emulation = emulation
+    game.customName = name.trim() || basename(emulation.file)
+    this.data.games.push(game)
+    this.changed()
+    if (findFiche) void this.findEmulatedFiche(game.id).catch((err) => console.warn('Fiche du jeu émulé :', err))
+    return game
+  }
+
+  /** Fiche d'un jeu émulé, cherchée sur IGDB pour son système ; sans résultat sûr, le jeu garde son nom. */
+  async findEmulatedFiche(id: string): Promise<void> {
+    const g = this.data.games.find((x) => x.id === id)
+    if (!g?.emulation || g.fiche) return
+    const m = await findMatch(this.settings, g.customName ?? '', { igdbPlatforms: IGDB_PLATFORMS[g.emulation.system] })
+    if (!m.match || m.confidence < 80 || !this.data.games.some((x) => x.id === id)) return
+    await this.applyMatch(id, m.match)
+    g.customName = undefined
+    this.changed()
+  }
+
+  /** Nouvel emplacement du Fichier de jeu (déplacé ou renommé) : Fiche, sessions et collections sont gardées. */
+  relinkEmulated(id: string, file: string, info: Partial<Pick<EmulatedGame, 'format' | 'titleId' | 'version' | 'fileSize'>>): void {
+    const g = this.game(id)
+    if (!g.emulation) throw new Error('Ce jeu n’est pas un jeu émulé')
+    if (info.titleId && g.emulation.titleId && info.titleId !== g.emulation.titleId) throw new Error('Ce fichier contient un autre jeu')
+    g.emulation = {
+      ...g.emulation,
+      file,
+      format: info.format ?? g.emulation.format,
+      titleId: g.emulation.titleId ?? info.titleId,
+      version: info.version ?? g.emulation.version,
+      fileSize: info.fileSize ?? g.emulation.fileSize
+    }
+    g.folder = dirname(file)
+    g.exe = basename(file)
+    g.sizeBytes = info.fileSize ?? g.sizeBytes
+    g.missing = !existsSync(file)
+    this.changed()
+  }
+
+  /** Version du jeu lue pendant la partie (fenêtre de l'émulateur). */
+  setEmulatedVersion(id: string, version: string): void {
+    const g = this.data.games.find((x) => x.id === id)
+    if (!g?.emulation || g.emulation.version === version) return
+    g.emulation = { ...g.emulation, version }
+    this.changed()
+  }
+
+  /** Réglages d'émulation (chemins des émulateurs, dossiers) : modifiés seulement par le processus principal. */
+  setEmulation(patch: Partial<Settings['emulation']>): void {
+    this.data.settings = { ...this.data.settings, emulation: { ...this.data.settings.emulation, ...patch } }
+    this.changed()
   }
 
   /* ---------- Export / import ---------- */
@@ -570,7 +648,7 @@ export class Library {
     let tagged = false
     for (const p of found) {
       // Jeu déjà ajouté à la main dans ce dossier : il prend l'étiquette de sa Plateforme, son lancement ne change pas.
-      const manual = this.data.games.find((g) => !g.platform && samePath(g.folder, p.folder))
+      const manual = this.data.games.find((g) => !g.platform && isPc(g) && samePath(g.folder, p.folder))
       if (manual) {
         manual.platform = p.platform
         manual.platformId = p.platformId
@@ -578,7 +656,7 @@ export class Library {
         continue
       }
       const known =
-        this.data.games.some((g) => samePath(g.folder, p.folder) || (g.platform === p.platform && g.platformId === p.platformId)) ||
+        this.data.games.some((g) => (isPc(g) && samePath(g.folder, p.folder)) || (g.platform === p.platform && g.platformId === p.platformId)) ||
         this.settings.ignored.some((x) => samePath(x, p.folder))
       if (known) continue
       const game: Game = {
@@ -622,6 +700,7 @@ export class Library {
 
   relocate(id: string, folder: string): void {
     const g = this.game(id)
+    if (g.emulation) throw new Error('Choisis le fichier du jeu, pas un dossier')
     const exeName = basename(g.exe)
     const exe = existsSync(join(folder, g.exe)) ? g.exe : exeName
     this.updateGame(id, { folder, exe })
@@ -629,6 +708,15 @@ export class Library {
 
   async recomputeSize(id: string): Promise<void> {
     const g = this.game(id)
+    // Jeu émulé : le Poids est celui de son seul fichier (le dossier peut contenir d'autres jeux).
+    if (g.emulation) {
+      const s = await stat(g.emulation.file).catch(() => null)
+      if (!s) return
+      g.sizeBytes = s.size
+      g.sizeAt = Date.now()
+      this.changed()
+      return
+    }
     if (!existsSync(g.folder)) return
     g.sizeBytes = await dirSize(g.folder)
     g.sizeAt = Date.now()
@@ -773,8 +861,12 @@ export class Library {
   /** Portions déjà enregistrées de la partie en cours (la durée minimale ne vaut que pour une partie entière). */
   private segments = 0
 
-  sessionStarted(gameId: string, startedAt: number): void {
-    this.running = { gameId, startedAt }
+  /**
+   * Début d'une Session. `starting` : jeu émulé pas encore affiché, rappelé sans phase à la confirmation (le
+   * Temps de jeu part de là : un lancement qui échoue avant ne compte rien).
+   */
+  sessionStarted(gameId: string, startedAt: number, phase?: 'starting'): void {
+    this.running = phase ? { gameId, startedAt, phase } : { gameId, startedAt }
     this.segmentStart = startedAt
     this.segments = 0
     this.data.activeSession = { gameId, startedAt, lastSeenAt: startedAt }

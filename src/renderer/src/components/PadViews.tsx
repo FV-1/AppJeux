@@ -3,7 +3,7 @@ import { formatReleaseDate } from '@shared/dates'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { PLATFORM_NAMES, type Game } from '@shared/types'
 import { useSettled, visual } from '../lib/visual'
-import { ago, displayName, hue, playtime, size } from '../lib/format'
+import { ago, displayName, hue, playtime, size, sourceName, sourceTag } from '../lib/format'
 import { glyph, type PadStyle } from '../lib/gamepad'
 import { RequirementsTable } from './FicheParts'
 import { Description } from './Description'
@@ -65,7 +65,7 @@ export function Spotlight({ game: g, style, running }: { game: Game; style: PadS
         <h1 className="bp-title">{displayName(g)}</h1>
       )}
       <div className="bp-meta">
-        {g.platform && <span className="bp-chip">{PLATFORM_NAMES[g.platform]}</span>}
+        {sourceTag(g) && <span className="bp-chip">{sourceTag(g)}</span>}
         <span>
           {g.playtimeSec ? (
             <>
@@ -130,7 +130,7 @@ export function LibraryGrid({
         {g && (
           <span className="bp-lib-current">
             <b>{displayName(g)}</b> · {playtime(g.playtimeSec)}
-            {g.platform ? ` · ${PLATFORM_NAMES[g.platform]}` : ''}
+            {sourceTag(g) ? ` · ${sourceTag(g)}` : ''}
             <span className="bp-letter">{letterOf(g)}</span>
           </span>
         )}
@@ -176,7 +176,7 @@ export function ActionPanel({ game: g, items, index, sub }: { game: Game; items:
         <Cover src={g.fiche?.cover} title={displayName(g)} missing={g.missing} />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
           <h2>{displayName(g)}</h2>
-          <span className="muted">{g.platform ? PLATFORM_NAMES[g.platform] : 'Hors plateforme'}</span>
+          <span className="muted">{sourceName(g)}</span>
         </div>
       </div>
       <dl>
@@ -245,7 +245,7 @@ export function FicheView({
           </h1>
         )}
         <div className="bp-meta">
-          {g.platform && <span className="bp-chip">{PLATFORM_NAMES[g.platform]}</span>}
+          {sourceTag(g) && <span className="bp-chip">{sourceTag(g)}</span>}
           <span>
             {g.playtimeSec ? (
               <>

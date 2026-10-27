@@ -4,6 +4,69 @@
 
 ## Non publié
 
+## 0.9.8 — 27/10/2026
+
+Jaquettes epurees avec icones de plateforme, progression des telechargements dans les fiches et textes redondants retires.
+
+- Jaquettes : suppression du liseré de temps de jeu et remplacement des lettres de plateforme par des icônes PC ou Nintendo Switch.
+- Téléchargements : progression directement dans la fiche, avec poids transféré, débit, temps restant et commandes compactes de pause, reprise et arrêt ; accès aux détails conservé.
+- Interface allégée : retrait de « Jamais joué » sur les cartes sans session, des plateformes répétées sous les cartes de Découvrir et des doublons de date et de genres dans la fiche.
+
+## 0.9.7 — 27/10/2026
+
+Bibliotheque simplifiee : menus Ajouter, Affichage et actions, filtres repliables et collections.
+
+- Bibliothèque : barre allégée, ajout PC/émulé regroupé, affichages dans un menu compact et actions secondaires dans « … » ; retrait du poids total et du nombre de dossiers de l’en-tête.
+- Filtres rangés en sections repliables avec collections et pastilles actives ; le système PC/Switch n’est plus dupliqué dans les filtres et reste sélectionné après effacement des autres critères. Menus accessibles au clavier.
+
+## 0.9.6 — 27/10/2026
+
+Decouvrir Switch epure, descriptions structurees (Steam FR ou IGDB) et jaquettes plus compactes.
+
+- Découvrir : retrait de l’édition des fiches Switch (réservée aux jeux de la Bibliothèque), du bandeau de téléchargement, du texte de destination et du compteur redondant ; poids dans les statistiques de la fiche, suivi des transferts dans Téléchargements.
+- Descriptions Switch mises en valeur et structurées ; description française Steam à la demande sur correspondance IGDB confirmée, sinon texte IGDB avec section histoire.
+- Jaquettes Switch plus compactes avec rognage léger et coins masqués pour éviter les bordures qui dépassent.
+
+## 0.9.5 — 27/10/2026
+
+Fiches Switch : choix manuel IGDB et visuels SteamGridDB ; panneau de telechargement simplifie avec poids et progression.
+
+- Fiches Switch de Découvrir : choix manuel d’une fiche IGDB Nintendo Switch et des jaquettes, bannières et logos fixes SteamGridDB ; images en cache local et choix protégés des actualisations automatiques.
+- Fiches de téléchargement : suppression du nom du fichier et du bouton Télécharger en double dans le petit panneau ; conservation du poids et de la progression, choix des fichiers depuis l’action principale.
+
+## 0.9.4 — 27/10/2026
+
+Suppression des prix et promotions, filtres PC et Switch separes, grandes licences Switch et telechargements directement dans le dossier Eden.
+
+- Suppression des prix, promotions, tris commerciaux et alertes de prix, y compris en mode manette ; nettoyage des anciennes données de prix dans le cache.
+- Découvrir : onglets PC et Switch avec filtres indépendants et recherche/tri mémorisés ; filtres Switch Grandes licences, Nintendo, LEGO, Mario, Zelda, Pokémon et exclusivités confirmées par IGDB.
+- Téléchargements Switch dirigés vers le premier dossier de jeux Switch d’Émulation : NSP/XCI directement dans le dossier Eden, archives extraites dans un sous-dossier par jeu, puis import automatique dans la Bibliothèque.
+
+## 0.9.3 — 27/10/2026
+
+Fiches Switch : jaquettes, fonds et logos SteamGridDB, videos Steam et lecteur YouTube integre.
+
+- Fiches Switch : SteamGridDB prioritaire pour les jaquettes, fonds et logos ; récupération des vidéos Steam sur correspondance IGDB confirmée et lecture YouTube intégrée dans Médias. Migration du cache pour réévaluer les anciennes fiches immédiatement.
+
+## 0.9.2 — 26/10/2026
+
+Enrichissement IGDB des fiches Switch : titres, jaquettes, fonds, descriptions, captures et videos avec cache persistant.
+
+- Catalogue Switch : enrichissement IGDB des titres, jaquettes, fonds, descriptions, captures et bandes-annonces ; recherche limitée à Nintendo Switch et cache persistant.
+
+## 0.9.1 — 26/10/2026
+
+Catalogue Nintendo Switch NX Archive dans Decouvrir, telechargement depuis les fiches et import dans la bibliotheque.
+
+## 0.9.0 — 26/10/2026
+
+Émulation Nintendo Switch avec Eden : jeux NSP/XCI dans la Bibliothèque, filtre PC / Nintendo Switch, Paramètres › Émulation, lancement direct en plein écran (aussi à la manette) et Temps de jeu suivi.
+
+- Émulation Nintendo Switch avec Eden : les jeux NSP et XCI rejoignent la Bibliothèque (Fiche IGDB, jaquette, favoris, collections, Temps de jeu), filtre Système « PC / Nintendo Switch », pastille Switch sur les jaquettes.
+- Paramètres › Émulation : détection d'Eden (ou choix de son exécutable, vérifié), test de lancement, dossiers de jeux (scan récursif ou non, au démarrage), plein écran, fermeture d'Eden après le jeu, bilan du dernier scan.
+- « Ajouter un jeu émulé » dans la Bibliothèque. Les mises à jour et DLC sont reconnus et écartés ; doublons évités par l'identifiant de titre ; un fichier déplacé est retrouvé au scan. Aucun fichier n'est copié, déplacé ni supprimé.
+- Lancement direct `eden.exe -f -g <jeu>` (sans shell), aussi à la manette en mode manette : le Temps de jeu compte dès que le jeu est affiché et s'arrête quand il est quitté, même si Eden reste ouvert ; retour automatique dans AppJeux. Un Eden déjà ouvert n'est jamais fermé.
+
 ## 0.8.37 — 25/10/2026
 
 Statistiques : calendrier adapté à la largeur de la fenêtre, chiffres de l'année sur une ligne.

@@ -1,6 +1,7 @@
-// Onglet Découvrir : une liste de titres rapprochée des pages Steam officielles (prix, promos, gratuits).
+import { NxMetadata } from './nxMetadata'
+// Onglet Découvrir : une liste de titres rapprochée des pages Steam officielles (fiches, genres et médias).
 import { app } from 'electron'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { DiscoverDetails, DiscoverItem, DiscoverState, Settings } from '@shared/types'
@@ -18,13 +19,6 @@ const SPACING_MS = 1600
 const cacheFile = () => join(app.getPath('userData'), 'decouvrir.json')
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-interface Price {
-  final: number
-  initial: number
-  /** Fourni par appdetails, mais pas par la recherche : on le recalcule alors. */
-  discount_percent?: number
-}
-
 async function getJson<T>(url: string): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     const res = await debugFetch(url, { headers: UA, signal: AbortSignal.timeout(15000) }, 'Découvrir / Steam')
@@ -37,29 +31,26 @@ async function getJson<T>(url: string): Promise<T> {
   }
 }
 
-const discountOf = (final: number, initial: number) => (initial > final ? Math.round((1 - final / initial) * 100) : 0)
-
-const toPrice = (p?: Price) =>
-  p ? { final: p.final, initial: p.initial, discount: p.discount_percent ?? discountOf(p.final, p.initial) } : undefined
-
 /** Version de la recherche des noms : la relever relance la recherche des jeux restés introuvables. */
 const MATCHING = 2
 
 export class Discover {
+  private nx: NxMetadata
   private items: DiscoverItem[]
   private busy = false
-  private pricesAt?: number
   private details = new Map<number, DiscoverDetails>()
   private others = new Map<string, DiscoverDetails>()
   private listeners = new Set<(s: DiscoverState) => void>()
 
   constructor(private settings: () => Settings) {
+    this.nx = new NxMetadata(settings, () => this.emit())
     const cached = new Map<string, DiscoverItem>()
     if (existsSync(cacheFile())) {
       try {
-        const c = JSON.parse(readFileSync(cacheFile(), 'utf8')) as { items: DiscoverItem[]; pricesAt?: number; matching?: number }
+        const c = JSON.parse(readFileSync(cacheFile(), 'utf8')) as { items: (DiscoverItem & { price?: unknown })[]; matching?: number }
+        const hadPrices = 'pricesAt' in c || c.items.some(it => 'price' in it)
         for (const it of c.items) {
-          if (it.price && it.price.discount == null) it.price.discount = discountOf(it.price.final, it.price.initial)
+          delete it.price
           // Recherche des noms améliorée depuis : les jeux restés introuvables sont cherchés à nouveau.
           if ((c.matching ?? 1) < MATCHING && it.notFound) {
             it.notFound = undefined
@@ -67,7 +58,10 @@ export class Discover {
           }
           cached.set(it.title, it)
         }
-        this.pricesAt = c.pricesAt
+        if (hadPrices) {
+          writeFileSync(cacheFile() + '.tmp', JSON.stringify({ items: c.items, matching: c.matching }), 'utf8')
+          renameSync(cacheFile() + '.tmp', cacheFile())
+        }
       } catch {
         // cache illisible : on repart de zéro
       }
@@ -81,13 +75,12 @@ export class Discover {
 
   state(): DiscoverState {
     return {
-      items: this.items,
+      items: [...this.items, ...this.nx.items()],
       resolved: this.items.filter(isResolved).length,
       detailed: this.items.filter((i) => i.detailsChecked).length,
       withSteam: this.items.filter((i) => i.appId).length,
       total: this.items.length,
-      busy: this.busy,
-      pricesAt: this.pricesAt
+      busy: this.busy
     }
   }
 
@@ -99,12 +92,13 @@ export class Discover {
   private async save(): Promise<void> {
     // Fichier temporaire puis renommage : une coupure pendant l'écriture ne laisse pas un cache tronqué.
     const tmp = cacheFile() + '.tmp'
-    await writeFile(tmp, JSON.stringify({ items: this.items, pricesAt: this.pricesAt, matching: MATCHING }), 'utf8')
+    await writeFile(tmp, JSON.stringify({ items: this.items, matching: MATCHING }), 'utf8')
     await rename(tmp, cacheFile())
   }
 
   /** Rapproche progressivement chaque titre de sa page Steam (une seule fois, résultat mis en cache). */
   async resolveAll(): Promise<void> {
+    void this.nx.fill().catch(err => console.warn('IGDB Switch :', err))
     if (this.busy) return
     this.busy = true
     this.emit()
@@ -126,7 +120,6 @@ export class Discover {
         await sleep(SPACING_MS)
       }
       await this.fillArt()
-      if (!this.pricesAt) this.pricesAt = Date.now()
       await this.save()
     } finally {
       this.busy = false
@@ -230,7 +223,6 @@ export class Discover {
         item.notFound = false
         item.appId = info.steamAppId
         item.name = d.name
-        item.price = d.price
         item.free = d.free
         item.comingSoon = d.comingSoon
         item.delisted = d.delisted
@@ -246,10 +238,10 @@ export class Discover {
 
   private async searchSteam(item: DiscoverItem): Promise<void> {
     // Le nom du catalogue porte souvent une mention d'édition (« ALL DLC », « Remake »…) : plusieurs essais.
-    let best: { i: { type: string; id: number; name: string; price?: Price } } | undefined
+    let best: { i: { type: string; id: number; name: string } } | undefined
     for (const [n, { term, strict }] of titleVariants(item.title).entries()) {
       if (n) await sleep(SPACING_MS)
-      const r = await getJson<{ items?: { type: string; id: number; name: string; price?: Price }[] }>(
+      const r = await getJson<{ items?: { type: string; id: number; name: string }[] }>(
         `${STORE}/storesearch/?term=${encodeURIComponent(term)}&l=french&cc=FR`
       )
       const apps = (r.items ?? []).filter((i) => i.type === 'app')
@@ -263,52 +255,16 @@ export class Discover {
     }
     item.appId = best.i.id
     item.name = best.i.name
-    item.price = toPrice(best.i.price)
-    if (!item.price) {
-      // Sans prix : gratuit, ou pas encore sorti. Seule la page détaillée le dit.
-      await sleep(SPACING_MS)
-      const d = await this.fetchDetails(best.i.id)
-      item.free = d?.free ?? false
-      item.comingSoon = d?.comingSoon ?? false
-      item.price = d?.price
-    }
-  }
-
-  /** Met à jour prix et promos de tous les jeux trouvés, par lots. */
-  async refreshPrices(): Promise<void> {
-    if (this.busy) return
-    this.busy = true
-    this.emit()
-    try {
-      const found = this.items.filter((i) => i.appId)
-      for (let i = 0; i < found.length; i += 50) {
-        const chunk = found.slice(i, i + 50)
-        const ids = chunk.map((x) => x.appId).join(',')
-        const r = await getJson<Record<string, { success: boolean; data?: { price_overview?: Price } | [] }>>(
-          `${STORE}/appdetails?appids=${ids}&filters=price_overview&cc=FR`
-        )
-        for (const item of chunk) {
-          const e = r[String(item.appId)]
-          if (!e?.success) continue
-          const p = Array.isArray(e.data) ? undefined : e.data?.price_overview
-          if (p) item.price = toPrice(p)
-          else if (item.price) item.price = undefined // n'est plus vendu, ou devenu gratuit
-        }
-        this.emit()
-        await sleep(SPACING_MS)
-      }
-      this.pricesAt = Date.now()
-      await this.save()
-    } finally {
-      this.busy = false
-      this.emit()
-    }
+    await sleep(SPACING_MS)
+    const d = await this.fetchDetails(best.i.id)
+    item.free = d?.free ?? false
+    item.comingSoon = d?.comingSoon ?? false
   }
 
   async fetchDetails(appId: number): Promise<DiscoverDetails | null> {
     const cached = this.details.get(appId)
     if (cached) return cached
-    const r = await getJson<Record<string, { success: boolean; data?: SteamApp }>>(`${STORE}/appdetails?appids=${appId}&l=french&cc=FR`)
+    const r = await getJson<Record<string, { success: boolean; data?: SteamApp }>>(`${STORE}/appdetails?appids=${appId}&l=french&cc=FR&filters=basic,genres,categories,developers,publishers,release_date,header_image,screenshots,movies,pc_requirements,metacritic,recommendations,supported_languages,website,required_age,is_free,about_the_game,short_description`)
     const d = r[String(appId)]?.data
     if (!d) return null
     const cdn = `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}`
@@ -319,8 +275,6 @@ export class Discover {
       appId,
       onSteam: true,
       source: 'steam',
-      // Ni prix, ni gratuit, ni à venir : la page existe encore mais le jeu n'est plus vendu.
-      delisted: !d.price_overview && !free && !comingSoon,
       name: d.name,
       summary: htmlToText(d.short_description) ?? '',
       description: htmlToText(d.about_the_game),
@@ -344,8 +298,7 @@ export class Discover {
       website: d.website ?? undefined,
       requiredAge: Number(d.required_age) || undefined,
       free,
-      comingSoon,
-      price: toPrice(d.price_overview)
+      comingSoon
     }
     this.details.set(appId, details)
     return details
@@ -353,6 +306,8 @@ export class Discover {
 
   /** Page d'un jeu absent de Steam, assemblée depuis IGDB (textes, médias) et SteamGridDB (visuels). */
   async fetchOther(title: string): Promise<DiscoverDetails> {
+    const nx = await this.nx.get(title)
+    if (nx) return nx
     const cached = this.others.get(title)
     if (cached) return cached
     const s = this.settings()
@@ -413,7 +368,6 @@ interface SteamApp {
   header_image?: string
   screenshots?: { path_full: string }[]
   movies?: SteamMovie[]
-  price_overview?: Price
 }
 
 const isResolved = (i: DiscoverItem) => !!i.appId || !!i.notFound

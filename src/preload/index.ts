@@ -22,6 +22,16 @@ const api: Api = {
   downloadAction: call('downloadAction'),
   virusTotalConfigured: call('virusTotalConfigured'),
   virusTotalSetKey: call('virusTotalSetKey'),
+  emulators: call('emulators'),
+  emulatorDetect: call('emulatorDetect'),
+  emulatorPick: call('emulatorPick'),
+  emulatorTest: call('emulatorTest'),
+  emuOptions: call('emuOptions'),
+  emuAddFolder: call('emuAddFolder'),
+  emuRemoveFolder: call('emuRemoveFolder'),
+  emuScan: call('emuScan'),
+  emuPickGame: call('emuPickGame'),
+  emuAddGame: call('emuAddGame'),
   getState: call('getState'),
   onState: (cb) => {
     const listener = (_e: unknown, s: AppState) => cb(s)
@@ -64,7 +74,6 @@ const api: Api = {
     ipcRenderer.on('discover', listener)
     return () => ipcRenderer.removeListener('discover', listener)
   },
-  discoverRefreshPrices: call('discoverRefreshPrices'),
   discoverDetails: call('discoverDetails'),
   discoverOther: call('discoverOther'),
   openSteam: call('openSteam'),

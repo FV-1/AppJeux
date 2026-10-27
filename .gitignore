@@ -3,3 +3,16 @@ out/
 dist/
 *.log
 .checks-downloads/
+
+# Secrets et données locales de l'application
+.env
+.env.*
+!.env.example
+cles-api.bin
+bibliotheque.json
+bibliotheque.precedente.json
+telechargements.json
+*.pem
+*.key
+*.p12
+*.pfx

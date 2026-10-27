@@ -12,7 +12,13 @@ const KINDS: [VisualKind, string][] = [
 ]
 
 /** Galerie des visuels de la communauté SteamGridDB pour un jeu ; un clic applique le visuel. */
-export function SgdbPicker({ game, initialKind = 'cover', onClose }: { game: Game; initialKind?: VisualKind; onClose: () => void }) {
+export interface SgdbTarget {
+  title: string
+  assets(kind: VisualKind): Promise<SgdbImage[]>
+  apply(kind: VisualKind, image: SgdbImage): Promise<void>
+}
+type PickerProps = { initialKind?: VisualKind; onClose: () => void } & ({ game: Game; target?: never } | { game?: never; target: SgdbTarget })
+export function SgdbPicker({ game, target, initialKind = 'cover', onClose }: PickerProps) {
   const { run, toast, go } = useApp()
   const [kind, setKind] = useState<VisualKind>(initialKind)
   const [animated, setAnimated] = useState(false)
@@ -26,11 +32,14 @@ export function SgdbPicker({ game, initialKind = 'cover', onClose }: { game: Gam
     const k = key(kind, animated)
     if (cache[k]) return
     setError(null)
-    window.api.sgdbAssets(game.id, kind, animated).then(
-      (list) => setCache((c) => ({ ...c, [k]: list })),
-      (err) => setError(errorMessage(err))
+    let alive = true
+    const request = target ? target.assets(kind) : window.api.sgdbAssets(game!.id, kind, animated)
+    request.then(
+      (list) => alive && setCache((c) => ({ ...c, [k]: list })),
+      (err) => alive && setError(errorMessage(err))
     )
-  }, [kind, animated, game.id, cache])
+    return () => { alive = false }
+  }, [kind, animated, game?.id, target, cache])
 
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -40,7 +49,7 @@ export function SgdbPicker({ game, initialKind = 'cover', onClose }: { game: Gam
 
   const apply = async (img: SgdbImage) => {
     setApplying(img.id)
-    const ok = await run(window.api.setRemoteImage(game.id, kind, img.url, img.animated).then(() => true))
+    const ok = await run((target ? target.apply(kind, img) : window.api.setRemoteImage(game!.id, kind, img.url, img.animated)).then(() => true))
     setApplying(null)
     if (ok) toast(`${KINDS.find((k) => k[0] === kind)![1].slice(0, -1)}${img.animated ? ' animée' : ''} appliquée`)
   }
@@ -51,7 +60,7 @@ export function SgdbPicker({ game, initialKind = 'cover', onClose }: { game: Gam
         <div className="row between">
           <div>
             <h2>Visuels SteamGridDB</h2>
-            <span className="muted">{displayName(game)} · proposés par la communauté</span>
+            <span className="muted">{target?.title ?? displayName(game!)} · proposés par la communauté</span>
           </div>
           <button className="btn btn-sm" aria-label="Fermer" onClick={onClose}>
             <Icon name="x" size={16} />
@@ -67,14 +76,14 @@ export function SgdbPicker({ game, initialKind = 'cover', onClose }: { game: Gam
               </button>
             ))}
           </div>
-          <div className="view-switch sgdb-anim" role="radiogroup" aria-label="Type de visuels">
+          {!target && <div className="view-switch sgdb-anim" role="radiogroup" aria-label="Type de visuels">
             <button role="radio" aria-checked={!animated} className={!animated ? 'on' : ''} onClick={() => setAnimated(false)}>
               Fixes
             </button>
             <button role="radio" aria-checked={animated} className={animated ? 'on' : ''} onClick={() => setAnimated(true)}>
               Animés
             </button>
-          </div>
+          </div>}
         </div>
         {animated && (
           <p className="dim" style={{ margin: 0, fontSize: 12.5 }}>

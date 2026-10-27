@@ -32,9 +32,27 @@ Le script augmente la version, construit l'installateur et le dépose avec `dern
 
 `out/` est le dossier de compilation d'Electron (processus principal, preload et interface). Il est nécessaire au lancement de la version compilée et à la fabrication de l'installateur ; il est recréé depuis `src/` à chaque compilation et ignoré par Git. La publication le nettoie avant compilation pour éviter d'embarquer d'anciens fichiers. `dist/` contient les installateurs et la version décompressée utilisée pour leur création. La publication conserve les deux derniers installateurs dans `dist/` et dans le dossier de mises à jour. Les fichiers temporaires d'essai ne sont pas inclus dans l'application.
 
+## Catalogue Nintendo Switch et IGDB
+
+Dans Découvrir, les onglets PC et Nintendo Switch ont chacun leurs filtres, leur recherche et leur tri mémorisés. L’onglet Switch donne accès au catalogue NX Archive, avec les filtres Grandes licences, Nintendo, LEGO, Mario, Zelda et Pokémon, ainsi qu’un filtre Exclusivités Switch confirmé par les plateformes IGDB. Le tri Grandes licences en premier privilégie une sélection de séries connues ; il ne correspond pas à la taille des fichiers. Les prix, promotions et alertes commerciales ont été retirés de l’interface et du mode manette ; les anciennes données de prix sont supprimées du cache au chargement.
+
+Avec les clés IGDB enregistrées dans Paramètres › Clés API, les titres, jaquettes verticales, images de fond, descriptions, captures et bandes-annonces sont enrichis progressivement. La recherche est limitée à Nintendo Switch ; les liens de téléchargement gardent leur identité NX Archive, même si le titre IGDB diffère.
+
+Le cache `nxarchive-igdb.json` du dossier de données est conservé entre les lancements et actualisé après sept jours. Une fiche ouverte est enrichie à la demande. Sans clé ou sans correspondance, les informations NX restent disponibles ; une erreur réseau conserve les métadonnées déjà obtenues. Les textes IGDB sont affichés dans leur langue d’origine.
+
+Avec la clé SteamGridDB de Paramètres › Clés API, les fiches et cartes Switch privilégient les jaquettes verticales, fonds et logos de SteamGridDB, avec IGDB en secours. SteamGridDB peut être utilisé sans clé IGDB. Le cache précédent est réévalué automatiquement lors de cette évolution.
+
+La modification manuelle d’une fiche IGDB et des visuels SteamGridDB est réservée aux jeux présents dans la Bibliothèque, dans **Réglages › Fiche et visuels**. Découvrir sert à parcourir les fiches et télécharger les jeux, sans onglet d’édition. Les anciens choix manuels du catalogue restent conservés.
+
+La présentation Switch est mise en valeur dans un bloc dédié avec introduction, paragraphes et section pour l’histoire lorsqu’IGDB la fournit. Si IGDB identifie aussi la version Steam, la fiche ouverte récupère à la demande la description française Steam mise en forme et nettoyée ; elle est conservée sept jours dans le cache. Pour les exclusivités, le texte IGDB est structuré sans en changer le contenu. Les informations techniques NX (firmware, identifiant de titre…) ne servent plus de description.
+
+Les bandes-annonces YouTube référencées par IGDB se lisent dans l’onglet Médias, avec un bouton pour ouvrir YouTube si la vidéo ne permet pas la lecture intégrée. Pour un jeu également sur Steam, l’identifiant Steam confirmé par IGDB permet de récupérer les bandes-annonces HLS et la vidéo de fond ; ces vidéos sont signalées comme provenant de la version PC. Les exclusivités Switch ne reçoivent pas les médias d’un autre jeu PC.
+
 ## Téléchargements
 
-Les boutons de Découvrir utilisent `liens_extraits_clean.json`, intégré à la construction de l’application. Les liens directs et les fichiers MEGA (liens de fichier ou de dossier) sont pris en charge. Le dossier est choisi une seule fois et peut être changé dans Téléchargements ou Paramètres. Un sous-dossier est créé par jeu et le dossier choisi est aussi enregistré comme Dossier de bibliothèque. Les fichiers déjà téléchargés restent à leur emplacement si ce réglage change.
+Les boutons PC de Découvrir utilisent `liens_extraits_clean.json`, intégré à la construction de l’application. Les liens directs et les fichiers MEGA (liens de fichier ou de dossier) sont pris en charge. Le dossier PC est choisi une seule fois et peut être changé dans Téléchargements ou Paramètres. Un sous-dossier est créé par jeu PC et le dossier choisi est aussi enregistré comme Dossier de bibliothèque. Les fichiers déjà téléchargés restent à leur emplacement si ce réglage change.
+
+Les téléchargements NX Archive utilisent le premier dossier Nintendo Switch configuré dans Paramètres › Émulation (sur cette installation : `C:\Emulation\Switch\Games`). Un NSP/XCI autonome est enregistré directement dans ce dossier pour être visible par Eden ; une archive est extraite dans un sous-dossier portant le nom du jeu, puis supprimée après succès. En l’absence de dossier Switch, le premier téléchargement demande de choisir celui utilisé avec Eden. Les jeux de base sont ajoutés à la Bibliothèque après validation ; les mises à jour et DLC restent à installer dans Eden. Le dossier des téléchargements PC reste indépendant.
 
 À la fin du téléchargement, les archives ZIP, RAR, 7z ou TAR sont extraites dans un dossier temporaire, puis les fichiers sont placés directement dans le dossier du jeu : par exemple `D:\STG Games\Abzu\AbzuGame.exe`, sans dossier `contenu` ni enveloppe supplémentaire portant le nom de l’archive. Les sous-dossiers techniques (`bin`, `Engine`, `Content`…) sont conservés. Aucun fichier existant n’est remplacé en cas de collision. Un Scan ciblé ajoute ensuite le jeu à la Bibliothèque avec sa Fiche recherchée en arrière-plan.
 
@@ -43,6 +61,8 @@ Pour les RAR, AppJeux utilise automatiquement `UnRAR.exe` si WinRAR est install�
 Après extraction et Scan réussis, l’archive téléchargée et toutes ses parties sont supprimées. En cas d’échec, elles sont conservées. « Ouvrir le dossier du jeu » remplace alors « Afficher le fichier ». Le cache d’extraction permet de retraiter le jeu même après suppression de l’archive et conserve le rapport VirusTotal précédent. Les anciennes extractions dans `contenu` sont remises à plat lors du retraitement, en actualisant les chemins du jeu sans perdre sa fiche ni son historique. Si le contenu ne contient qu’un installateur, il faut installer le jeu puis ajouter son Dossier d’installation ; les installateurs ne sont jamais exécutés automatiquement.
 
 L’onglet Téléchargements et la Fiche affichent la progression, le volume transféré, la taille totale, le débit et le temps restant estimé, avec Pause, Reprendre, Arrêter et Afficher le fichier. L’historique est conservé dans `telechargements.json` dans le dossier de données. Fermer la fenêtre pendant un transfert garde AppJeux dans la zone de notification ; Quitter arrête les transferts. Après avoir quitté, les transferts interrompus doivent être relancés.
+
+La fiche d’un jeu garde une seule action principale **Télécharger**. Le poids apparaît dans la ligne de statistiques avec la sortie, la note IGDB et les genres. Pendant un transfert, une barre compacte apparaît directement dans la fiche, avec progression, débit et commandes de pause, reprise et arrêt. **Voir le téléchargement** ramène à cette barre ; le bouton **Détails** ouvre le suivi central dans Téléchargements. Le suivi reste disponible pendant le chargement des métadonnées. Si plusieurs fichiers sont proposés, le bouton principal ouvre le choix des fichiers. La grille Switch utilise des jaquettes plus compactes, rognées dans leur cadre arrondi, sans texte de destination ni compteur de jeux supplémentaire au-dessus des filtres.
 
 GoFile : lorsqu’un lien renvoie d’abord une page HTML, AppJeux charge le site normal dans sa propre session de navigation puis réessaie le téléchargement (trois tentatives maximum). Les cookies de Chrome ne sont pas importés, et aucune API Premium n’est utilisée. Si une intervention sur le site est nécessaire, une fenêtre GoFile s’ouvre ; le téléchargement du fichier choisi rejoint ensuite le suivi d’AppJeux. Arrêter annule également la préparation. Les liens du catalogue sont conservés : une redirection HTML n’est pas considérée à elle seule comme la preuve d’un lien expiré.
 
@@ -86,11 +106,17 @@ Essais manuels conseillés : DualSense en USB puis en Bluetooth ; un jeu Steam ;
 
 ## Temps de jeu, statuts et sauvegardes
 
+La Bibliothèque garde une barre principale avec recherche, Tous / PC / Nintendo Switch, Filtres et tri. Le bouton **Ajouter** propose un jeu PC ou un jeu émulé. Le menu d’affichage regroupe Grille, Liste et Bannières ; le menu **…** contient Sélectionner, Au hasard, Rescanner et Gérer les dossiers. Le poids total et le nombre de dossiers se consultent dans Stockage et Paramètres.
+
+Les jaquettes utilisent une pastille graphique PC ou Nintendo Switch, sans lettres de boutique ni liseré de temps de jeu. Le temps joué reste affiché sous les jeux concernés ; les cartes sans session n’ajoutent plus « Jamais joué ». Les rappels de plateforme sous les cartes de Découvrir et les répétitions de date et de genres dans la fiche sont retirés.
+
+Les filtres de la Bibliothèque sont rangés dans des sections repliables : genres et styles, collections, statut et notes, favoris et disponibilité, puis autres critères. Les filtres actifs apparaissent en pastilles supprimables. Effacer ces filtres conserve le système PC/Switch choisi dans la barre principale. Les actions de gestion des collections et la création d’une collection automatique restent dans le menu **…**.
+
 - **Temps de jeu** : la mise en veille du PC n'est jamais comptée (la partie s'arrête à la veille et reprend au réveil). Les parties de moins d'une minute sont ignorées et l'inactivité peut être exclue (Paramètres › Général › Temps de jeu). Avec une clé Steam, le temps relevé par Steam sert de total pour un jeu Steam s'il est plus grand.
 - **Statut et note** : chaque jeu a un statut (À jouer, En cours, Terminé, 100 %, Abandonné ; déduit du temps de jeu tant qu'il n'est pas choisi) et une note sur 5, utilisés par les filtres, le tri, « À finir » et la loterie.
-- **Collections automatiques** : depuis des filtres de la Bibliothèque, « Collection automatique » enregistre une collection qui se remplit seule.
+- **Collections automatiques** : depuis des filtres de la Bibliothèque, le menu **… › Créer une collection automatique** enregistre une collection qui se remplit seule.
 - **Sauvegardes** : la version précédente de `bibliotheque.json` est gardée à chaque enregistrement (`bibliotheque.precedente.json`), et une copie par jour dans `sauvegardes` (7 gardées). Si le fichier est illisible au démarrage, la copie lisible la plus récente est reprise et un popup le signale. Paramètres › Général › Sauvegardes : exporter ou importer toute la bibliothèque.
-- **Liste de souhaits** : le cœur d'un jeu de Découvrir le suit ; les prix sont relus chaque jour et une notification annonce chaque nouvelle promo.
+- **Liste de souhaits** : le cœur d’un jeu PC dans Découvrir permet de le retrouver dans une liste personnelle, sans suivi de prix ni notification commerciale.
 
 ## Debug
 

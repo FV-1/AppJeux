@@ -44,6 +44,28 @@ _Avoid_: Import, synchronisation
 Un regroupement de Jeux choisi par l'utilisateur, par exemple « Coop » ou « À finir » ; un Jeu peut appartenir à plusieurs Collections.
 _Avoid_: Catégorie, tag, liste
 
+## Émulation
+
+**Jeu émulé**:
+Un Jeu de console (Nintendo Switch…) dont le Fichier de jeu est lancé par un Émulateur ; il a sa Fiche, ses Collections et son Temps de jeu comme un jeu PC.
+_Avoid_: ROM (dans l'interface), jeu console
+
+**Système**:
+La machine à laquelle un Jeu est destiné : PC, ou la console d'un Jeu émulé. À ne pas confondre avec la Plateforme, qui est un service de distribution de jeux PC.
+_Avoid_: Plateforme (pour une console), support
+
+**Émulateur**:
+Le programme qui fait tourner les Jeux émulés d'un Système, par exemple Eden pour la Nintendo Switch.
+_Avoid_: Lanceur, core
+
+**Fichier de jeu**:
+Le fichier (NSP, XCI) qui contient un Jeu émulé ; AppJeux le référence à son emplacement et ne le copie, déplace ni supprime jamais. Les mises à jour et contenus additionnels ne sont pas des Jeux : ils s'installent dans l'Émulateur.
+_Avoid_: ROM, image, archive
+
+**Dossier de jeux émulés**:
+Un dossier déclaré dans Paramètres › Émulation, dont les Fichiers de jeu sont ajoutés à la Bibliothèque lors de son Scan.
+_Avoid_: Dossier de bibliothèque (réservé aux jeux PC)
+
 ## Lancement
 
 **Exécutable principal**:

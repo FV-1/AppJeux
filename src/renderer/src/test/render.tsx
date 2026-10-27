@@ -26,7 +26,7 @@ export const appState = (patch: Partial<AppState> = {}, settings: Partial<Settin
     scanning: false,
     themeProgress: null,
     ...patch,
-    settings: { accent: '#6b4eff', libraryView: 'grid', coverSize: 'medium', libraryFolders: [], wishlist: [], wishlistSeen: {}, importPlatforms: {}, ...settings }
+    settings: { accent: '#6b4eff', libraryView: 'grid', coverSize: 'medium', libraryFolders: [], wishlist: [], importPlatforms: {}, ...settings }
   }) as unknown as AppState
 
 export function renderWithApp(ui: ReactNode, state: AppState) {

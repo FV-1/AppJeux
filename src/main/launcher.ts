@@ -57,6 +57,15 @@ export class SessionTracker {
   idleSeconds?: () => number
   /** Au-delà, le temps n'est plus compté (0 = jamais). */
   idleLimitSec = 0
+  /**
+   * Remplace la recherche des programmes du Dossier d'installation (jeu émulé : le jeu tourne tant que la fenêtre
+   * de l'émulateur lancé par AppJeux affiche un jeu). Une erreur compte comme un tour sans réponse.
+   */
+  probe?: () => Promise<boolean>
+  /** Remplace la reconnaissance des programmes du jeu (fermeture, son, overlay) : ex. le seul émulateur lancé. */
+  matcher?: (p: { ProcessId: number; Name: string; ExecutablePath: string | null }) => boolean
+  /** Premier tour où le jeu tourne : lancement confirmé. */
+  onSeen?: (at: number) => void
   /** Mise en veille du PC signalée : heure de la mise en veille. */
   private suspendedAt = 0
   /** Inactivité en cours : heure de la dernière action. */
@@ -85,7 +94,8 @@ export class SessionTracker {
     this.timer = null
   }
 
-  matches(p: { Name: string; ExecutablePath: string | null }): boolean {
+  matches(p: { ProcessId: number; Name: string; ExecutablePath: string | null }): boolean {
+    if (this.matcher) return this.matcher(p)
     const folder = this.game.folder.toLowerCase().replace(/[\\/]+$/, '') + '\\'
     if (p.ExecutablePath && p.ExecutablePath.toLowerCase().startsWith(folder)) return true
     const name = p.Name.toLowerCase()
@@ -101,7 +111,7 @@ export class SessionTracker {
     this.busy = true
     let running: boolean
     try {
-      running = (await listProcesses()).some((p) => this.matches(p))
+      running = this.probe ? await this.probe() : (await listProcesses()).some((p) => this.matches(p))
     } catch {
       return // PowerShell indisponible un instant : on réessaie au prochain tour
     } finally {
@@ -130,6 +140,7 @@ export class SessionTracker {
           this.onPause?.(since, now - idle * 1000)
         }
       }
+      if (!this.seen) this.onSeen?.(now)
       this.seen = true
       this.misses = 0
       this.lastSeenAt = now

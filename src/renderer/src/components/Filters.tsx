@@ -1,7 +1,7 @@
 // Filtres regroupés derrière un seul bouton : chaque famille (Plateforme, Genre, Mode de jeu…) se choisit
 // en pastilles. Plusieurs valeurs d'une même famille s'additionnent (l'une OU l'autre), les familles se
 // combinent entre elles (l'une ET l'autre). Les compteurs tiennent compte des autres familles choisies.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icon'
 
 export interface Facet<T> {
@@ -11,7 +11,10 @@ export interface Facet<T> {
   values: (item: T) => string[]
   /** Ordre fixe des valeurs ; sinon de la plus fréquente à la plus rare. */
   order?: string[]
+  valueLabel?: (value: string) => string
 }
+
+export interface FilterGroup { label: string; keys: string[] }
 
 export type Selection = Record<string, string[]>
 
@@ -27,13 +30,16 @@ export function passes<T>(item: T, facets: Facet<T>[], sel: Selection, except?: 
   })
 }
 
-export function FiltersButton<T>({ items, facets, sel, onChange }: { items: T[]; facets: Facet<T>[]; sel: Selection; onChange: (s: Selection) => void }) {
+export function FiltersButton<T>({ items, facets, sel, onChange, groups }: { items: T[]; facets: Facet<T>[]; sel: Selection; onChange: (s: Selection) => void; groups?: FilterGroup[] }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const pop = useRef<HTMLDivElement>(null)
   // Décalage horizontal de la fenêtre pour qu'elle reste entière dans la fenêtre d'AppJeux (marge de 16 px).
   const [left, setLeft] = useState(0)
-  const n = activeCount(sel)
+  const n = facets.reduce((sum, f) => sum + (sel[f.key]?.length ?? 0), 0)
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const id = useId()
+  const clear = () => onChange(Object.fromEntries(Object.entries(sel).filter(([key]) => !facets.some(f => f.key === key))))
 
   useLayoutEffect(() => {
     if (!open) return
@@ -86,31 +92,29 @@ export function FiltersButton<T>({ items, facets, sel, onChange }: { items: T[];
     onChange({ ...sel, [key]: chosen.includes(value) ? chosen.filter((v) => v !== value) : [...chosen, value] })
   }
 
+  const sectionContent = ({ facet, values }: (typeof sections)[number], heading = true) => <section key={facet.key} aria-label={facet.label}>
+    {heading && <h3 className="label-up">{facet.label}</h3>}
+    <div className="chips">{values.map(([value, count]) => <button key={value} className={'chip chip-sm' + (sel[facet.key]?.includes(value) ? ' on' : '')} aria-pressed={!!sel[facet.key]?.includes(value)} disabled={!count && !sel[facet.key]?.includes(value)} onClick={() => toggle(facet.key, value)}>{facet.valueLabel?.(value) ?? value} <span className="chip-count">{count}</span></button>)}</div>
+  </section>
+
   return (
     <div ref={box} className="filters">
-      <button className={'btn' + (n ? ' active' : '')} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
+      <button className={'btn' + (n ? ' active' : '')} aria-expanded={open} aria-haspopup="dialog" onClick={() => { if (!open) setExpanded(new Set(groups?.filter(g => g.keys.some(key => sel[key]?.length)).map(g => g.label))); setOpen(!open) }}>
         <Icon name="sliders" size={17} /> Filtres
         {n > 0 && <span className="count-badge">{n}</span>}
       </button>
       {open && (
-        <div ref={pop} className="filters-pop fade-in" role="dialog" aria-label="Filtres" style={{ left }}>
-          {sections.map(({ facet, values }) => (
-            <section key={facet.key} aria-label={facet.label}>
-              <h3 className="label-up">{facet.label}</h3>
-              <div className="chips">
-                {values.map(([v, count]) => {
-                  const on = !!sel[facet.key]?.includes(v)
-                  return (
-                    <button key={v} className={'chip chip-sm' + (on ? ' on' : '')} aria-pressed={on} disabled={!count && !on} onClick={() => toggle(facet.key, v)}>
-                      {v} <span className="chip-count">{count}</span>
-                    </button>
-                  )
-                })}
-              </div>
+        <div ref={pop} className={'filters-pop fade-in' + (groups ? ' filters-grouped' : '')} role="dialog" aria-label="Filtres" style={{ left }}>
+          {groups ? groups.map((group, index) => {
+            const children = sections.filter(s => group.keys.includes(s.facet.key))
+            const count = group.keys.reduce((sum, key) => sum + (sel[key]?.length ?? 0), 0)
+            return <section className="filters-group" key={group.label}>
+              <button className="filters-group-toggle" aria-expanded={expanded.has(group.label)} aria-controls={`${id}-${index}`} onClick={() => setExpanded(previous => { const next = new Set(previous); if (next.has(group.label)) next.delete(group.label); else next.add(group.label); return next })}><span>{group.label}</span>{count > 0 && <span className="count-badge">{count}</span>}<Icon name="chevron" size={15} className={expanded.has(group.label) ? 'up' : ''} /></button>
+              <div id={`${id}-${index}`} className="filters-group-body" hidden={!expanded.has(group.label)}>{children.length ? children.map(child => sectionContent(child, children.length > 1)) : <p className="muted">Aucun choix disponible pour ces jeux.</p>}</div>
             </section>
-          ))}
+          }) : sections.map(section => sectionContent(section))}
           {n > 0 && (
-            <button className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => onChange({})}>
+            <button className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={clear}>
               <Icon name="x" size={14} /> Tout effacer
             </button>
           )}
@@ -122,17 +126,17 @@ export function FiltersButton<T>({ items, facets, sel, onChange }: { items: T[];
 
 /** Filtres choisis, en pastilles retirables sous la barre d'outils. */
 export function ActiveFilters<T>({ facets, sel, onChange, shown }: { facets: Facet<T>[]; sel: Selection; onChange: (s: Selection) => void; shown: string }) {
-  if (!activeCount(sel)) return null
+  if (!facets.some(f => sel[f.key]?.length)) return null
   return (
     <div className="row wrap active-filters" aria-label="Filtres actifs">
       {facets.flatMap((f) =>
         (sel[f.key] ?? []).map((v) => (
-          <button key={f.key + v} className="chip chip-sm on" title={`Retirer le filtre ${f.label} : ${v}`} onClick={() => onChange({ ...sel, [f.key]: sel[f.key].filter((x) => x !== v) })}>
-            {v} <Icon name="x" size={12} />
+          <button key={f.key + v} className="chip chip-sm on" title={`Retirer le filtre ${f.label} : ${f.valueLabel?.(v) ?? v}`} onClick={() => onChange({ ...sel, [f.key]: sel[f.key].filter((x) => x !== v) })}>
+            {f.valueLabel?.(v) ?? v} <Icon name="x" size={12} />
           </button>
         ))
       )}
-      <button className="link" onClick={() => onChange({})}>
+      <button className="link" onClick={() => onChange(Object.fromEntries(Object.entries(sel).filter(([key]) => !facets.some(f => f.key === key))))}>
         Tout effacer
       </button>
       <span className="muted" style={{ marginLeft: 'auto', fontSize: 13 }}>

@@ -107,3 +107,44 @@ describe('SessionTracker', () => {
     expect(pause.mock.calls[0][0]).toBe(start + 3000 - 120_000)
   })
 })
+
+describe('SessionTracker avec une sonde (jeu émulé)', () => {
+  it('confirme le lancement au premier passage, une seule fois, et termine quand la sonde ne voit plus le jeu', async () => {
+    vi.useFakeTimers()
+    const start = Date.now()
+    // Émulateur ouvert, jeu pas encore affiché, puis affiché 3 tours, puis revenu à la liste des jeux.
+    const answers = [false, false, true, true, true, false, false]
+    const onEnd = vi.fn()
+    const t = new SessionTracker(game, start, onEnd, 60_000, 1000)
+    t.probe = async () => answers.shift() ?? false
+    const seen = vi.fn()
+    t.onSeen = seen
+    t.start()
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(list).not.toHaveBeenCalled()
+    expect(seen).toHaveBeenCalledTimes(1)
+    expect(seen.mock.calls[0][0]).toBe(start + 3000)
+    expect(onEnd).toHaveBeenCalledTimes(1)
+    expect(onEnd.mock.calls[0]).toEqual([start + 5000 + 500, true])
+  })
+
+  it('jeu jamais affiché : fin sans Session au bout du délai de grâce', async () => {
+    vi.useFakeTimers()
+    const onEnd = vi.fn()
+    const t = new SessionTracker(game, Date.now(), onEnd, 10_000, 1000)
+    t.probe = async () => false
+    const seen = vi.fn()
+    t.onSeen = seen
+    t.start()
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(seen).not.toHaveBeenCalled()
+    expect(onEnd.mock.calls[0][1]).toBe(false)
+  })
+
+  it('reconnaît seulement le programme choisi par matcher', () => {
+    const t = new SessionTracker(game, 0, vi.fn())
+    t.matcher = (p) => p.ProcessId === 7
+    expect(t.matches(raft)).toBe(false)
+    expect(t.matches({ ...raft, ProcessId: 7 })).toBe(true)
+  })
+})

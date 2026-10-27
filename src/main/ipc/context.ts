@@ -1,7 +1,8 @@
 import { app, dialog, type BrowserWindow } from 'electron'
-import type { Api, AppState, AskOptions, Settings } from '@shared/types'
+import type { Api, AppState, AskOptions, EmuScanReport, Settings } from '@shared/types'
 import type { ControllerCompat } from '../controllerCompat'
 import type { DebugService } from '../debugService'
+import type { EmulationManager } from '../emulation/manager'
 import type { Discover } from '../discover'
 import type { Downloads } from '../downloads'
 import type { Library } from '../library'
@@ -28,11 +29,14 @@ export interface MainContext {
   readonly updater: Updater
   readonly overlay: Overlay
   readonly compat: ControllerCompat
+  readonly emulation: EmulationManager
   readonly startInPadMode: boolean
   fullState(): AppState
   askUser(o: AskOptions): Promise<number>
   answerAsk(id: number, response: number): void
   scan(): Promise<void>
+  /** Scan des dossiers de jeux émulés, suivi d'un popup s'il a ajouté ou retrouvé des jeux. */
+  emuScan(): Promise<EmuScanReport>
   launch(gameId: string, actionId?: string): Promise<void>
   stopGame(): Promise<number>
   showWindow(): void
@@ -40,7 +44,6 @@ export interface MainContext {
   gamePids(): Promise<number[]>
   unmuteGame(): Promise<boolean>
   coverColor(id: string): Promise<[number, number, number] | null>
-  checkWishlist(): void
   applyLoginItem(s: Settings): void
   applyOverlayHotkey(): void
   /** Quitte AppJeux pour de bon (pas de repli dans la zone de notification). */

@@ -7,7 +7,7 @@ import { app } from 'electron'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import type { ProcessInfo } from './windows'
+import { powershell, type ProcessInfo } from './windows'
 
 const SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
@@ -373,6 +373,14 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
       'sx' { $out = [AppJeuxStats]::Stop() }
       'sw' { $out = [AppJeuxStats]::Watch([int[]]($p[1].Split(','))) }
       'sq' { $out = [AppJeuxStats]::Last() }
+      'w' {
+        $pr = $null; try { $pr = [Diagnostics.Process]::GetProcessById([int]$p[1]) } catch { }
+        if ($pr -eq $null -or $pr.HasExited) { $out = 'gone' } else { $out = 'ok ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pr.MainWindowTitle)) }
+      }
+      'c' {
+        $pr = $null; try { $pr = [Diagnostics.Process]::GetProcessById([int]$p[1]) } catch { }
+        if ($pr -ne $null -and $pr.CloseMainWindow()) { $out = 'ok' } else { $out = 'non' }
+      }
       default { $out = 'erreur' }
     }
   } catch { $out = 'erreur' }
@@ -578,4 +586,31 @@ export async function unmuteProcesses(pids: number[]): Promise<number> {
   if (!list) return 0
   const r = await command(`u ${list}`)
   return r.startsWith('ok ') ? parseInt(r.slice(3), 10) || 0 : 0
+}
+
+/**
+ * Titre de la fenêtre principale d'un programme : `gone` s'il ne tourne plus, null si la lecture a échoué.
+ * Par le processus d'aide (pas un nouveau PowerShell toutes les 5 s), sinon par un PowerShell ponctuel.
+ */
+export async function windowTitle(pid: number): Promise<{ title: string } | 'gone' | null> {
+  if (!Number.isInteger(pid) || pid <= 0) return 'gone'
+  let r = await command(`w ${pid}`)
+  if (r === 'erreur') {
+    r = await powershell(`$p = Get-Process -Id ${pid} -ErrorAction SilentlyContinue; if ($p) { 'ok ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($p.MainWindowTitle)) } else { 'gone' }`)
+      .then((out) => out.trim())
+      .catch(() => 'erreur')
+  }
+  if (r === 'gone') return 'gone'
+  if (r === 'ok' || r.startsWith('ok ')) return { title: Buffer.from(r.slice(3), 'base64').toString('utf8') }
+  return null
+}
+
+/** Demande à un programme de fermer sa fenêtre principale, comme le bouton ✕ (jamais de fermeture forcée). */
+export async function closeMainWindow(pid: number): Promise<boolean> {
+  if (!Number.isInteger(pid) || pid <= 0) return false
+  const r = await command(`c ${pid}`)
+  if (r !== 'erreur') return r === 'ok'
+  return powershell(`$p = Get-Process -Id ${pid} -ErrorAction SilentlyContinue; if ($p -and $p.CloseMainWindow()) { 'ok' }`)
+    .then((out) => out.trim() === 'ok')
+    .catch(() => false)
 }

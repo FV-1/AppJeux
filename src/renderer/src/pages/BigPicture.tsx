@@ -1,7 +1,7 @@
 // Mode manette : interface plein écran pensée pour le canapé (façon Big Picture).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { CONTROLLER_MODE_LABELS, CONTROLLER_MODES, PLATFORM_NAMES, type ControllerMode, type Game, type Platform } from '@shared/types'
+import { CONTROLLER_MODE_LABELS, CONTROLLER_MODES, PLATFORM_NAMES, SYSTEM_NAMES, type ControllerMode, type EmuSystem, type Game, type Platform } from '@shared/types'
 import { useApp } from '../lib/app'
 import { heroOf, useSettled } from '../lib/visual'
 import { displayName } from '../lib/format'
@@ -89,13 +89,16 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   const liveQuery = kb?.purpose === 'search' ? kb.value : query
   const chips = useMemo<Chip[]>(() => {
     const platforms = [...new Set(state.games.map((g) => g.platform).filter(Boolean))] as Platform[]
+    // Consoles émulées présentes : filtres PC / Nintendo Switch…
+    const systems = [...new Set(state.games.map((g) => g.emulation?.system).filter(Boolean))] as EmuSystem[]
     return [
       { key: 'search', label: query ? `« ${query} »` : 'Rechercher' },
       { key: 'all', label: 'Tous' },
       { key: 'fav', label: 'Favoris' },
       { key: 'never', label: 'Jamais joués' },
+      ...(systems.length ? [{ key: 'pc', label: 'PC' }, ...systems.map((s) => ({ key: 's:' + s, label: SYSTEM_NAMES[s] }))] : []),
       ...platforms.map((p) => ({ key: 'p:' + p, label: PLATFORM_NAMES[p] })),
-      ...(state.games.some((g) => !g.platform) ? [{ key: 'local', label: 'Hors plateforme' }] : []),
+      ...(state.games.some((g) => !g.platform && !g.emulation) ? [{ key: 'local', label: 'Hors plateforme' }] : []),
       ...state.collections.map((c) => ({ key: 'c:' + c.id, label: c.name }))
     ]
   }, [state.games, state.collections, query])
@@ -111,7 +114,9 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
     const keep = (g: Game): boolean => {
       if (filter === 'fav') return g.favorite
       if (filter === 'never') return !g.playtimeSec
-      if (filter === 'local') return !g.platform
+      if (filter === 'local') return !g.platform && !g.emulation
+      if (filter === 'pc') return !g.emulation
+      if (filter.startsWith('s:')) return g.emulation?.system === filter.slice(2)
       if (filter.startsWith('p:')) return g.platform === filter.slice(2)
       if (filter.startsWith('c:')) return !!inCollection.get(filter.slice(2))?.has(g.id)
       return true
@@ -121,7 +126,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   }, [state.games, libSort, filter, liveQuery, inCollection])
 
   /* ---------- Découvrir et Téléchargements ---------- */
-  const [discFilter, setDiscFilter] = useState<PadDiscoverFilter>('promo')
+  const [discFilter, setDiscFilter] = useState<PadDiscoverFilter>('all')
   const [discIndex, setDiscIndex] = useState(0)
   const [dlIndex, setDlIndex] = useState(0)
   const [dlConfirm, setDlConfirm] = useState(false)
@@ -201,7 +206,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   const launching = useRef(false)
   const launch = useCallback(
     (g: Game) => {
-      if (g.missing) return toast('Dossier d’installation introuvable : localise-le depuis la Bibliothèque', true)
+      if (g.missing) return toast(g.emulation ? 'Fichier du jeu introuvable : retrouve-le depuis la Bibliothèque (ou relance le Scan des jeux émulés)' : 'Dossier d’installation introuvable : localise-le depuis la Bibliothèque', true)
       // Le jeu est déjà ouvert : A le reprend (retour à sa fenêtre, son rétabli).
       if (state.running?.gameId === g.id) {
         play('select')
@@ -293,14 +298,15 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         hint: state.collections.some((c) => !c.rules) ? `${game.collectionIds?.length ?? 0} / ${state.collections.filter((c) => !c.rules).length}` : 'Aucune',
         run: () => setPanel({ index: 0, collections: true })
       },
-      {
+      // Jeu émulé : la manette se règle dans l'émulateur (pas de DS4Windows ni de Steam Input).
+      ...(game.emulation ? [] : [{
         key: 'manette',
         label: 'Compatibilité manette',
         value: CONTROLLER_MODE_LABELS[game.controllerMode ?? 'auto'],
         hint: padPlan?.gameId === game.id && padPlan.mode !== (game.controllerMode ?? 'auto') ? `→ ${CONTROLLER_MODE_LABELS[padPlan.mode]}` : undefined,
-        adjust: (step) => setControllerMode(game, cycle(CONTROLLER_MODES, game.controllerMode ?? 'auto', step)),
+        adjust: (step: number) => setControllerMode(game, cycle(CONTROLLER_MODES, game.controllerMode ?? 'auto', step)),
         run: () => setControllerMode(game, cycle(CONTROLLER_MODES, game.controllerMode ?? 'auto', 1))
-      },
+      }]),
       {
         key: 'fiche',
         label: 'Voir la Fiche complète',
@@ -310,7 +316,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         }
       },
       { key: 'dossier', label: 'Ouvrir le dossier', run: () => void run(window.api.openFolder(game.folder)) },
-      ...(game.missing
+      ...(game.missing || game.emulation
         ? []
         : [
             {
@@ -519,7 +525,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         } else if (a === 'y' && item?.appId) {
           play('select')
           const on = (s.wishlist ?? []).includes(item.appId)
-          void run(toggleWish(item.appId, s.wishlist ?? [], s.wishlistSeen ?? {}, item.price?.discount ?? 0), on ? 'Retiré de ta liste de souhaits' : 'Ajouté à ta liste de souhaits')
+          void run(toggleWish(item.appId, s.wishlist ?? []), on ? 'Retiré de ta liste de souhaits' : 'Ajouté à ta liste de souhaits')
         } else if (a === 'a' && item?.appId) {
           play('select')
           const sources = sourcesOf(item)
@@ -679,7 +685,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [saver, kb, kbSubmit, menu, menuItems, panel, panelItems, fiche, tab, options, optIndex, libBar, chips, filter, query, game, launch, toggleFav, current, homeCol, rows.length, library, libIndex, libSort, cols, tops.length, toast, play, style, state.games, runningGame, lottery, discItems, discIndex, dlTasks, dlIndex, dlConfirm, s.wishlist, s.wishlistSeen, sourcesOf]
+    [saver, kb, kbSubmit, menu, menuItems, panel, panelItems, fiche, tab, options, optIndex, libBar, chips, filter, query, game, launch, toggleFav, current, homeCol, rows.length, library, libIndex, libSort, cols, tops.length, toast, play, style, state.games, runningGame, lottery, discItems, discIndex, dlTasks, dlIndex, dlConfirm, s.wishlist, sourcesOf]
   )
 
   const connected = useGamepad(act, !test)

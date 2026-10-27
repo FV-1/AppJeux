@@ -12,7 +12,9 @@ import type { Handlers, MainContext } from './context'
 export const systemHandlers = (ctx: MainContext) =>
   ({
     updateSettings: (raw: Partial<Settings>) => {
-      const patch = unmaskPatch(raw)
+      // Chemins des émulateurs et dossiers de jeux émulés : seulement par les appels emu… (vérifiés).
+      const { emulation: _emulation, ...rest } = raw ?? {}
+      const patch = unmaskPatch(rest)
       debugLog.protect(patch.igdbClientSecret || '', patch.steamGridDbKey || '', patch.igdbClientId || '', patch.steamApiKey || '')
       const steamChanged = (patch.steamApiKey !== undefined && patch.steamApiKey !== ctx.library.settings.steamApiKey) || (patch.steamId !== undefined && patch.steamId !== ctx.library.settings.steamId)
       ctx.library.updateSettings(patch)

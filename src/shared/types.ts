@@ -189,10 +189,102 @@ export const PLATFORM_NAMES: Record<Platform, string> = {
   xbox: 'Xbox'
 }
 
+/* ---------- Émulation ---------- */
+
+/** Système émulé (console). D'autres viendront : GameCube, PS2, Wii U… */
+export type EmuSystem = 'switch'
+export const SYSTEM_NAMES: Record<EmuSystem, string> = { switch: 'Nintendo Switch' }
+
+/** Émulateurs pris en charge. */
+export type EmulatorId = 'eden'
+export const EMULATOR_NAMES: Record<EmulatorId, string> = { eden: 'Eden' }
+
+/** Contenu d'un fichier de jeu : jeu de base, mise à jour ou contenu additionnel. */
+export type RomContent = 'base' | 'update' | 'dlc' | 'unknown'
+
+/** Jeu émulé : son Fichier de jeu (NSP, XCI…) lancé par un Émulateur. */
+export interface EmulatedGame {
+  system: EmuSystem
+  emulatorId: EmulatorId
+  /** Chemin absolu du Fichier de jeu ; jamais copié, déplacé ni modifié par AppJeux. */
+  file: string
+  format: 'nsp' | 'xci'
+  /** Identifiant de titre Nintendo (16 chiffres hexadécimaux, ex. 0100000000010000), s'il a pu être lu. */
+  titleId?: string
+  /** Version du jeu (lue dans le fichier, son nom ou la fenêtre de l'émulateur). */
+  version?: string
+  /** Taille du fichier à l'import : sert à le reconnaître après un déplacement. */
+  fileSize?: number
+}
+
+/** Un Dossier de jeux émulés, scanné à la recherche de Fichiers de jeu. */
+export interface EmuFolder {
+  path: string
+  system: EmuSystem
+  lastScanAt?: number
+}
+
+/** Bilan d'un Scan des dossiers de jeux émulés. */
+export interface EmuScanReport {
+  at: number
+  /** Fichiers de jeu examinés (extensions reconnues). */
+  files: number
+  added: number
+  /** Déjà dans la Bibliothèque. */
+  known: number
+  /** Jeux introuvables retrouvés à un nouvel emplacement. */
+  relinked: number
+  /** Mises à jour et contenus additionnels : à installer dans l'émulateur, pas des jeux à part. */
+  extras: { file: string; content: RomContent }[]
+  /** Fichiers refusés (corrompus, illisibles, doublons) et dossiers inaccessibles. */
+  problems: { path: string; message: string }[]
+}
+
+export interface EmulationSettings {
+  /** Chemin choisi ou détecté pour chaque émulateur. */
+  emulators: Partial<Record<EmulatorId, string>>
+  folders: EmuFolder[]
+  /** Sous-dossiers parcourus aussi lors du Scan. */
+  recursive: boolean
+  scanOnStart: boolean
+  /** Le jeu démarre directement en plein écran. */
+  fullscreen: boolean
+  /** L'émulateur ouvert par AppJeux est refermé (normalement, jamais de force) quand le jeu s'arrête. */
+  closeAfterGame: boolean
+  lastScan?: EmuScanReport
+}
+
+/** État d'un émulateur pour l'écran Paramètres › Émulation. */
+export interface EmulatorStatus {
+  id: EmulatorId
+  name: string
+  systems: EmuSystem[]
+  path: string | null
+  state: 'ok' | 'missing' | 'invalid' | 'not-configured'
+  message?: string
+}
+
+/** Fichier de jeu choisi pour un ajout manuel, lu par le processus principal. */
+export interface EmuFileInfo {
+  file: string
+  system: EmuSystem
+  emulatorId: EmulatorId
+  format: 'nsp' | 'xci'
+  name: string
+  titleId?: string
+  version?: string
+  content: RomContent
+  sizeBytes: number
+  /** Jeu de la Bibliothèque qui correspond déjà à ce fichier. */
+  duplicateOf?: string
+}
+
 export interface Game {
   id: string
   /** Absent : jeu installé hors plateforme. */
   platform?: Platform
+  /** Jeu émulé (Nintendo Switch…) ; absent : jeu PC. */
+  emulation?: EmulatedGame
   platformId?: string
   /** Lancement via la Plateforme (steam://, com.epicgames.launcher://, uplay://). */
   launchUri?: string
@@ -328,8 +420,6 @@ export interface Settings {
   countSteamPlaytime: boolean
   /** Liste de souhaits de Découvrir (numéros d'app Steam). */
   wishlist: number[]
-  /** Dernière réduction annoncée pour chaque jeu de la liste de souhaits (pas de nouvelle alerte pour la même promo). */
-  wishlistSeen: Record<string, number>
   /** Mode manette : sons de navigation et vibrations. */
   padSounds: boolean
   /** Timbre des sons de navigation. */
@@ -364,6 +454,8 @@ export interface Settings {
   overlayOpacity: number
   /** Éléments affichés et leur forme (nombre ou graphique). */
   overlayItems: Record<OverlayItemKey, OverlayItemSetting>
+  /** Émulateurs et dossiers de jeux émulés (modifiés par les appels emu…, pas par updateSettings). */
+  emulation: EmulationSettings
 }
 
 export type OverlayPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
@@ -455,9 +547,9 @@ export type PopupEvent =
   | { kind: 'download-done' | 'download-failed' | 'import-failed'; title: string; text?: string }
   /** Fin d'un Scan : jeux de Plateforme ajoutés et dossiers à valider. */
   | { kind: 'scan'; added: number; candidates: number }
+  /** Fin d'un Scan des dossiers de jeux émulés qui a ajouté ou retrouvé des jeux. */
+  | { kind: 'emu-scan'; added: number; relinked: number }
   | { kind: 'update'; version: string }
-  /** Jeu de la liste de souhaits en promotion. */
-  | { kind: 'wishlist-sale'; appId: number; title: string; discount: number; price?: number }
   /** Bibliothèque illisible au démarrage : la dernière copie de secours a été reprise. */
   | { kind: 'library-restored'; date: string }
 
@@ -504,8 +596,11 @@ export interface AppState {
   games: Game[]
   candidates: Candidate[]
   settings: Settings
-  running: { gameId: string; startedAt: number } | null
+  /** `starting` : émulateur ouvert, jeu pas encore confirmé (le Temps de jeu ne compte pas encore). */
+  running: { gameId: string; startedAt: number; phase?: 'starting' | 'running' } | null
   scanning: boolean
+  /** Scan des dossiers de jeux émulés en cours. */
+  emuScanning?: boolean
   /** Recherche des jaquettes de la teinte choisie en cours. */
   themeProgress: { color: string; done: number; total: number } | null
 }
@@ -516,11 +611,12 @@ export type GamePatch = Partial<
 
 /** Un jeu de l'onglet Découvrir, rapproché de sa page Steam officielle. */
 export interface DiscoverItem {
+  system?: 'switch'
+  /** Confirmé par IGDB : aucune autre plateforme que Nintendo Switch. */
+  switchExclusive?: boolean
   title: string
   appId?: number
   name?: string
-  /** Prix en centimes d'euro ; absent si gratuit, à venir ou introuvable. */
-  price?: { final: number; initial: number; discount: number }
   free?: boolean
   comingSoon?: boolean
   /** Recherché sur Steam sans résultat suffisamment proche. */
@@ -552,16 +648,20 @@ export interface DiscoverState {
   withSteam: number
   total: number
   busy: boolean
-  pricesAt?: number
 }
 
 export interface DiscoverDetails {
+  system?: 'switch'
+  igdbId?: number
+  downloadBytes?: number
+  storyline?: string
+  presentationSource?: 'steam' | 'igdb'
   /** Absent pour un jeu qui n'est pas sur Steam. */
   appId?: number
   onSteam: boolean
   delisted?: boolean
   /** Origine des informations quand le jeu n'est pas sur Steam. */
-  source: 'steam' | 'igdb' | 'none'
+  source: 'steam' | 'igdb' | 'none' | 'nxarchive'
   igdbSlug?: string
   rating?: number
   platforms?: string[]
@@ -592,7 +692,6 @@ export interface DiscoverDetails {
   requiredAge?: number
   free: boolean
   comingSoon: boolean
-  price?: { final: number; initial: number; discount: number }
 }
 
 export interface Api {
@@ -621,7 +720,8 @@ export interface Api {
   acceptCandidate(id: string, exe: string, match?: MatchResult): Promise<void>
   ignoreCandidate(id: string): Promise<void>
   unignore(path: string): Promise<void>
-  search(query: string): Promise<MatchResult[]>
+  /** `gameId` : recherche pour ce jeu (jeu émulé : seulement les jeux de sa console). */
+  search(query: string, gameId?: string): Promise<MatchResult[]>
   addGameManually(): Promise<string | null>
   updateGame(id: string, patch: GamePatch): Promise<void>
   rematch(id: string, match: MatchResult): Promise<void>
@@ -655,7 +755,6 @@ export interface Api {
   refreshSteamLibrary(): Promise<number>
   discoverState(): Promise<DiscoverState>
   onDiscover(cb: (s: DiscoverState) => void): () => void
-  discoverRefreshPrices(): Promise<void>
   discoverDetails(appId: number): Promise<DiscoverDetails>
   /** Page d'un jeu de Découvrir absent de la boutique Steam (IGDB + SteamGridDB). */
   discoverOther(title: string): Promise<DiscoverDetails>
@@ -729,6 +828,25 @@ export interface Api {
   fpsInstall(): Promise<FpsStatus>
   /** Ajoute le compte Windows au groupe « Utilisateurs du journal de performances » (demande d'autorisation Windows). */
   fpsAllow(): Promise<FpsStatus>
+
+  /* Émulation : seuls des appels contrôlés, aucun chemin d'exécutable ni commande ne vient de l'interface. */
+  /** Émulateurs pris en charge et état de leur installation. */
+  emulators(): Promise<EmulatorStatus[]>
+  /** Cherche l'émulateur dans les emplacements courants (sans parcourir tout le disque). */
+  emulatorDetect(id: EmulatorId): Promise<EmulatorStatus>
+  /** Choix manuel de l'exécutable de l'émulateur (fenêtre de Windows), vérifié avant d'être enregistré. */
+  emulatorPick(id: EmulatorId): Promise<EmulatorStatus | null>
+  /** Ouvre l'émulateur seul, sans jeu, pour vérifier qu'il démarre. */
+  emulatorTest(id: EmulatorId): Promise<void>
+  /** Réglages d'émulation modifiables par l'interface (pas les chemins). */
+  emuOptions(patch: Partial<Pick<EmulationSettings, 'recursive' | 'scanOnStart' | 'fullscreen' | 'closeAfterGame'>>): Promise<void>
+  emuAddFolder(system: EmuSystem): Promise<void>
+  emuRemoveFolder(path: string): Promise<void>
+  emuScan(): Promise<EmuScanReport>
+  /** Choisit un Fichier de jeu à ajouter et le lit (rien n'est encore ajouté). */
+  emuPickGame(system: EmuSystem): Promise<EmuFileInfo | null>
+  /** Ajoute le fichier lu par emuPickGame ; renvoie l'identifiant du jeu (existant s'il est déjà là). */
+  emuAddGame(file: string, name: string): Promise<string>
 }
 
 export interface DownloadSource { id: string; title: string; name: string; bytes: number; direct: boolean }

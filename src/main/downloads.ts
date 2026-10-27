@@ -1,3 +1,4 @@
+import { nxEntries, nxTitle } from './nxCatalogue'
 import { app, dialog, shell, type DownloadItem, type Session } from 'electron'
 import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync, createWriteStream } from 'node:fs'
 import { join, basename, dirname, extname, normalize } from 'node:path'
@@ -54,10 +55,17 @@ export class Downloads {
       url: f.directDownloadUrl || (files.length === 1 ? entry.directDownloadUrl : null), external: entry.hosterUrl,
       gofile: entry.fournisseur === 'gofile',
       mega: entry.fournisseur === 'mega' && !!entry.hosterUrl?.startsWith('https://mega.nz/') }))
-  })
+  }).concat(nxEntries.flatMap(entry => entry.files.map((file, index) => {
+    const f = file as { directDownloadUrl?: string; resolvedDownloadUrl?: string; resolvedUrlExpiresAt?: string; hosterUrl?: string; size?: number; type?: string }
+    const url = f.resolvedDownloadUrl || f.directDownloadUrl
+    let name = `${entry.id}-${index}.nsp`
+    try { if (f.directDownloadUrl) name = decodeURIComponent(new URL(f.directDownloadUrl).pathname.split('/').pop()!) || name } catch { /* nom de secours */ }
+    return { id: `nx:${entry.id}:${index}`, fileId: String(index), title: nxTitle(entry.title), name, bytes: f.size ?? 0,
+      url: url ?? null, external: f.hosterUrl || entry.ficheUrl, gofile: false, mega: false }
+  })))
 
   constructor(private session: Session, private options: {
-    folder?: () => string
+    folder?: (sourceId: string) => string
     /** Question posée dans une fenêtre de l'appli ; renvoie l'indice du bouton choisi. */
     ask?: (o: AskOptions) => Promise<number>
     gofile?: GoFileAccess
@@ -164,6 +172,14 @@ export class Downloads {
   async start(id: string) {
     const source = this.sources.find(s => s.id === id)
     if (!source) throw new Error('Lien de téléchargement inconnu')
+    if (id.startsWith('nx:')) {
+      const [, entryId, index] = id.split(':')
+      const file = nxEntries.find(e => e.id === entryId)?.files[Number(index)] as { resolvedUrlExpiresAt?: string } | undefined
+      if (file?.resolvedUrlExpiresAt && Date.parse(file.resolvedUrlExpiresAt) <= Date.now()) {
+        if (source.external) await shell.openExternal(hosterPage(source.external))
+        throw new Error('Lien NX Archive expiré : la page source a été ouverte pour récupérer un lien à jour.')
+      }
+    }
     if (!source.url && !source.mega) {
       if (source.external && /^https:\/\//.test(source.external)) { await shell.openExternal(hosterPage(source.external)); return }
       throw new Error('Aucun lien disponible pour ce fichier')
@@ -172,18 +188,22 @@ export class Downloads {
     if (source.url && this.pending.has(source.url)) throw new Error('Le précédent transfert est encore en préparation. Réessaie dans un instant.')
     this.starting.add(id)
     try {
-      const configuredFolder = this.options.folder?.().trim()
+      const configuredFolder = this.options.folder?.(id).trim()
+      const gameName = id.startsWith('nx:') ? source.title.replace(/ · Nintendo Switch$/, '') : source.title
+      // Les ROM seules vont directement dans le dossier déjà visible par Eden.
+      // Les archives conservent le rangement et l'extraction dans un sous-dossier par jeu.
+      const standaloneSwitch = id.startsWith('nx:') && /\.(nsp|xci)$/i.test(source.name)
+      const gameFolder = configuredFolder && (standaloneSwitch ? configuredFolder : join(configuredFolder, safeDownloadName(gameName)))
       let result: { canceled: boolean; filePath?: string }
       if (configuredFolder) {
-        const gameFolder = join(configuredFolder, safeDownloadName(source.title))
-        mkdirSync(gameFolder, { recursive: true })
-        const filePath = join(gameFolder, safeDownloadName(basename(source.name)))
+        mkdirSync(gameFolder!, { recursive: true })
+        const filePath = join(gameFolder!, safeDownloadName(basename(source.name)))
         result = existsSync(filePath) ? await dialog.showSaveDialog({ title: 'Ce fichier existe déjà : choisir où enregistrer', defaultPath: filePath }) : { canceled: false, filePath }
       } else result = await dialog.showSaveDialog({ title: 'Enregistrer le téléchargement', defaultPath: join(app.getPath('downloads'), safeDownloadName(basename(source.name))) })
       if (result.canceled || !result.filePath) return
       if (this.tasks.some(t => samePath(t.path, result.filePath!) && (t.status === 'downloading' || t.status === 'paused' || this.active.has(t.id) || this.mega.has(t.id)))) throw new Error('Un téléchargement utilise déjà ce fichier')
       const task: DownloadTask = { id: randomUUID(), sourceId: id, title: source.title, name: source.name, path: result.filePath, received: 0, total: source.bytes, speed: 0, status: 'downloading' }
-      if (configuredFolder && samePath(dirname(task.path), join(configuredFolder, safeDownloadName(source.title)))) task.gameFolder = dirname(task.path)
+      if (gameFolder && samePath(dirname(task.path), gameFolder)) task.gameFolder = dirname(task.path)
       this.tasks.unshift(task); this.save()
       if (source.mega && !source.url) { void this.startMega(task, source.external!, source.fileId) }
       else {

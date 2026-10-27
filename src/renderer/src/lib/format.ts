@@ -1,6 +1,12 @@
-import type { Game } from '@shared/types'
+import { PLATFORM_NAMES, SYSTEM_NAMES, type Game } from '@shared/types'
 
 export const displayName = (g: Game) => g.customName || g.fiche?.title || g.folder.split(/[\\/]/).pop() || 'Jeu'
+
+/** D'où vient le jeu : sa console (jeu émulé), sa Plateforme, ou « Hors plateforme ». */
+export const sourceName = (g: Game) => (g.emulation ? SYSTEM_NAMES[g.emulation.system] : g.platform ? PLATFORM_NAMES[g.platform] : 'Hors plateforme')
+
+/** Source affichée en complément (vide pour un jeu PC hors plateforme). */
+export const sourceTag = (g: Game) => (g.emulation || g.platform ? sourceName(g) : '')
 
 export function playtime(sec: number): string {
   if (!sec) return 'Jamais joué'

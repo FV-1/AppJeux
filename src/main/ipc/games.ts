@@ -5,7 +5,7 @@ import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { BatchOp, CollectionRules, GamePatch, MatchResult, Trailer, VisualKind } from '@shared/types'
 import { reinstallUri, uninstallUri } from '../platformUris'
-import { igdbTrailers, searchMatches, steamTrailers } from '../sources'
+import { IGDB_PLATFORMS, igdbTrailers, searchMatches, steamTrailers } from '../sources'
 import { backupDir } from '../store'
 import { pickFolder, today, type Handlers, type MainContext } from './context'
 
@@ -41,6 +41,8 @@ export const gamesHandlers = (ctx: MainContext) =>
     stopGame: () => ctx.stopGame(),
     uninstallGame: async (id: string) => {
       const g = ctx.library.game(id)
+      // Jeu émulé : son fichier n'est jamais supprimé ni « désinstallé » par AppJeux.
+      if (g.emulation) throw new Error('Un jeu émulé ne se désinstalle pas : retire-le de la bibliothèque (son fichier reste en place).')
       // Jeux de Plateforme : c'est elle qui désinstalle proprement.
       const uri = uninstallUri(g)
       if (uri) {
@@ -85,7 +87,11 @@ export const gamesHandlers = (ctx: MainContext) =>
     acceptCandidate: (id: string, exe: string, match?: MatchResult) => ctx.library.acceptCandidate(id, exe, match),
     ignoreCandidate: (id: string) => ctx.library.ignoreCandidate(id),
     unignore: (path: string) => ctx.library.unignore(path),
-    search: (q: string) => searchMatches(ctx.library.settings, q),
+    search: (q: string, gameId?: string) => {
+      // Jeu émulé : seulement les jeux sortis sur sa console (IGDB), jamais un jeu PC homonyme de Steam.
+      const g = typeof gameId === 'string' ? ctx.library.games.find((x) => x.id === gameId) : undefined
+      return searchMatches(ctx.library.settings, q, g?.emulation ? { igdbPlatforms: IGDB_PLATFORMS[g.emulation.system] } : {})
+    },
     addGameManually: async () => {
       const r = await dialog.showOpenDialog(ctx.win!, {
         title: "Choisir l'exécutable du jeu",
@@ -107,6 +113,17 @@ export const gamesHandlers = (ctx: MainContext) =>
       ctx.library.batchGames(ids, op)
     },
     relocateGame: async (id: string) => {
+      const g = ctx.library.game(id)
+      if (g.emulation) {
+        const r = await dialog.showOpenDialog(ctx.win!, {
+          title: 'Nouvel emplacement du fichier du jeu',
+          defaultPath: g.folder,
+          properties: ['openFile'],
+          filters: [{ name: 'Jeux', extensions: [g.emulation.format] }, { name: 'Tous les jeux', extensions: ['nsp', 'xci'] }]
+        })
+        if (!r.canceled && r.filePaths[0]) await ctx.emulation.relocate(id, r.filePaths[0])
+        return
+      }
       const path = await pickFolder(ctx, "Nouvel emplacement du Dossier d'installation")
       if (path) ctx.library.relocate(id, path)
     },

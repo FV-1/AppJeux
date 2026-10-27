@@ -67,7 +67,9 @@ export function PopupHost() {
           if (!game) return null
           return {
             tone: 'warn', icon: 'warn', gameId: game.id, kicker: 'Le jeu ne semble pas avoir démarré', title: name,
-            text: 'Aucun temps de jeu compté. S’il tourne quand même, indique son processus dans ses Réglages.',
+            text: game.emulation
+              ? 'L’émulateur n’a pas affiché le jeu (fermé avant, ou message d’erreur dans sa fenêtre). Aucun temps de jeu compté.'
+              : 'Aucun temps de jeu compté. S’il tourne quand même, indique son processus dans ses Réglages.',
             actions: [{ label: 'Réessayer', run: launch }, { label: 'Réglages du jeu', run: fiche, desktopOnly: true }]
           }
         case 'download-ready':
@@ -104,20 +106,18 @@ export function PopupHost() {
             ]
           }
         }
+        case 'emu-scan':
+          return {
+            tone: 'info', icon: 'inbox', kicker: 'Jeux émulés',
+            title: e.added ? `${e.added} jeu${e.added > 1 ? 'x ajoutés' : ' ajouté'} à ta bibliothèque` : `${plural(e.relinked, 'jeu')} retrouvé${e.relinked > 1 ? 's' : ''}`,
+            text: e.added && e.relinked ? `${plural(e.relinked, 'jeu')} déplacé${e.relinked > 1 ? 's' : ''} retrouvé${e.relinked > 1 ? 's' : ''}` : undefined,
+            actions: [{ label: 'Bibliothèque', run: () => go({ page: 'library' }), desktopOnly: true }]
+          }
         case 'update':
           return {
             tone: 'info', icon: 'refresh', kicker: 'Mise à jour disponible', title: `AppJeux ${e.version}`,
             text: latest.current.update.available?.notes || 'Une nouvelle version est prête à être installée.',
             actions: [{ label: 'Installer et redémarrer', run: () => void run(window.api.installUpdate()) }]
-          }
-        case 'wishlist-sale':
-          return {
-            tone: 'ok', icon: 'heart', kicker: `Liste de souhaits · -${e.discount} %`, title: e.title,
-            text: e.price != null ? `En promo sur Steam à ${(e.price / 100).toFixed(2).replace('.', ',')} €` : 'En promo sur Steam',
-            actions: [
-              { label: 'Voir la fiche', run: () => go({ page: 'discoverGame', appId: e.appId, title: e.title }), desktopOnly: true },
-              { label: 'Page Steam', run: () => void run(window.api.openSteam(e.appId, 'store')) }
-            ]
           }
         case 'library-restored':
           return {

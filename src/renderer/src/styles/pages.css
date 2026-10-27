@@ -4,13 +4,13 @@
 .discover-download-tile { display: flex; flex-direction: column; }
 .download-remove { margin-left: auto; }
 
-/* Prix Steam discret sous les boutons de la page d'un jeu de Découvrir. */
-.hero-price { display: flex; align-items: center; gap: 8px; margin-top: -4px; font-size: 13px; color: var(--muted); }
-.hero-price > span:first-child { font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: 13px; }
-.hero-price .pill { font-size: 13px; padding: 2px 7px; }
-.hero-price b, .hero-price span { font-size: 13px; }
 .download-remove:hover:not(:disabled) { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
 .discover-open { display: flex; flex-direction: column; gap: 12px; text-align: left; background: none; border: 0; padding: 0; width: 100%; }
+.discover-switch { --cover-min: 156px; }
+.discover-switch .discover-open { color: inherit; min-width: 0; }
+.discover-switch .cover-wrap { width: 100%; border-radius: 12px; }
+.discover-switch .cover { width: 100%; border-radius: 12px; overflow: hidden; isolation: isolate; }
+.discover-switch .cover img { object-fit: cover; object-position: center; transform: scale(1.025); }
 .downloads-page { display: flex; flex-direction: column; }
 .download-card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 16px; margin-bottom: 18px; }
 .download-sources { display: flex; flex-direction: column; gap: 20px; }

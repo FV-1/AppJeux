@@ -48,7 +48,6 @@ export const DEFAULT_SETTINGS: Settings = {
   idlePauseMin: 0,
   countSteamPlaytime: true,
   wishlist: [],
-  wishlistSeen: {},
   padSounds: true,
   padSoundTheme: 'doux',
   padRumble: true,
@@ -80,7 +79,8 @@ export const DEFAULT_SETTINGS: Settings = {
     session: { show: true, mode: 'text' },
     clock: { show: true, mode: 'text' },
     battery: { show: true, mode: 'text' }
-  }
+  },
+  emulation: { emulators: {}, folders: [], recursive: true, scanOnStart: true, fullscreen: true, closeAfterGame: true }
 }
 
 const file = () => join(app.getPath('userData'), 'bibliotheque.json')
@@ -89,6 +89,7 @@ const previousFile = () => join(app.getPath('userData'), 'bibliotheque.precedent
 
 /** Réglages d'anciennes versions : accents remplacés par une teinte plus contrastée. */
 function migrateSettings(s: Settings): Settings {
+  delete (s as Settings & { wishlistSeen?: unknown }).wishlistSeen
   const accent = ACCENT_MIGRATIONS[s.accent.toLowerCase()]
   return accent ? { ...s, accent } : s
 }
@@ -112,7 +113,9 @@ export function fromRaw(raw: Partial<PersistedData>): PersistedData {
       ...DEFAULT_SETTINGS,
       ...raw.settings,
       importPlatforms: { ...DEFAULT_SETTINGS.importPlatforms, ...raw.settings?.importPlatforms },
-      overlayItems: { ...DEFAULT_SETTINGS.overlayItems, ...raw.settings?.overlayItems }
+      overlayItems: { ...DEFAULT_SETTINGS.overlayItems, ...raw.settings?.overlayItems },
+      // Bibliothèques d'avant l'émulation : réglages par défaut, rien d'autre ne change.
+      emulation: { ...DEFAULT_SETTINGS.emulation, ...raw.settings?.emulation }
     })
   }
 }

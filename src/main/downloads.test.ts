@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({ getPath: vi.fn(), dialog: vi.fn(), confirm: vi
 vi.mock('electron', () => ({ app: { getPath: mocks.getPath }, dialog: { showSaveDialog: mocks.dialog, showMessageBox: mocks.confirm }, shell: { showItemInFolder: mocks.show, openPath: mocks.openPath, openExternal: mocks.external } }))
 vi.mock('megajs', () => ({ File: { fromURL: mocks.mega } }))
 import { Downloads } from './downloads'
+import { downloadFolderFor } from '@shared/downloadFolders'
+import { DEFAULT_SETTINGS } from './store'
 
 class Item extends EventEmitter {
   paused = false
@@ -61,6 +63,25 @@ afterEach(() => {
 })
 
 describe('Gestionnaire de téléchargements', () => {
+  it('enregistre les ROM Switch dans le dossier Eden et garde les téléchargements PC séparés', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-10-27T00:00:00Z'))
+    const pcFolder = join(directory, 'PC')
+    const switchFolder = join(directory, 'Switch', 'Games')
+    const settings = { ...DEFAULT_SETTINGS, downloadFolder: pcFolder, emulation: { ...DEFAULT_SETTINGS.emulation, folders: [{ path: switchFolder, system: 'switch' as const }] } }
+    const configured = new Downloads(session as unknown as Session, { folder: sourceId => downloadFolderFor(settings, sourceId) })
+    try {
+      const rom = configured.listSources().find(s => s.id.startsWith('nx:') && /\.nsp$/i.test(s.name))!
+      await configured.start(rom.id)
+      const task = configured.list()[0]
+      expect(task.path).toBe(join(switchFolder, rom.name))
+      expect(task.gameFolder).toBe(switchFolder)
+      expect(mocks.dialog).not.toHaveBeenCalled()
+      await configured.start(direct)
+      expect(configured.list()[0].path.startsWith(pcFolder)).toBe(true)
+      expect(downloadFolderFor(settings, direct)).toBe(pcFolder)
+    } finally { configured.stop() }
+  })
   it('ouvre le dossier du jeu après suppression de l’archive', async () => {
     writeFileSync(join(directory, 'telechargements.json'), JSON.stringify([{ id: 'old', path: join(directory, 'deleted.rar'), gameFolder: directory, archiveDeleted: true, status: 'completed' }]))
     const configured = new Downloads(session as unknown as Session)

@@ -1,11 +1,12 @@
 import { createPortal } from 'react-dom'
 import { memo, useEffect, useState } from 'react'
-import { PLATFORM_NAMES, type Game, type MatchResult, type Platform } from '@shared/types'
+import { PLATFORM_NAMES, type EmuSystem, type Game, type MatchResult, type Platform } from '@shared/types'
 import { useActions, useApp } from '../lib/app'
 import { displayName, hue, playtime } from '../lib/format'
 import { Icon } from './Icon'
 import { useGameMenu } from './GameMenu'
 import { visual } from '../lib/visual'
+import { DeviceIcon } from './DeviceIcon'
 
 /** Jaquette avec visuel de secours (dégradé + titre) si l'image manque ou ne charge pas. */
 export function Cover({
@@ -45,67 +46,21 @@ export function Logo({ game }: { game: Game }) {
   return <img decoding="async" className="logo" src={game.fiche.logo} alt={name} onError={() => setFailed(true)} />
 }
 
-/** Badges posés sur une jaquette : Plateforme, verdict de compatibilité, part du temps de jeu. */
-export function CoverBadges({ game, maxPlaytime }: { game: Game; maxPlaytime?: number }) {
-  const share = maxPlaytime ? Math.min(1, game.playtimeSec / maxPlaytime) : 0
-  return (
-    <>
-      {game.platform && <PlatformIcon platform={game.platform} className="badge-platform" />}
-      {share > 0 && (
-        <span className="badge-time" title={`${playtime(game.playtimeSec)} de jeu`}>
-          <i style={{ width: `${Math.max(4, share * 100)}%` }} />
-        </span>
-      )}
-    </>
-  )
+/** Une seule icône de système par jaquette, sans liseré de temps de jeu. */
+export function CoverBadges({ game }: { game: Game }) {
+  return game.emulation ? <SystemIcon system={game.emulation.system} className="badge-platform" /> : <DeviceIcon system="pc" className="badge-platform" label={game.platform ? `PC · ${PLATFORM_NAMES[game.platform]}` : 'PC'} />
 }
 
-const PLATFORM_GLYPH: Record<Platform, { letter: string; bg: string; fg: string }> = {
-  steam: { letter: 'S', bg: '#1b2838', fg: '#66c0f4' },
-  epic: { letter: 'E', bg: '#f2f2f2', fg: '#121212' },
-  gog: { letter: 'G', bg: '#86328a', fg: '#ffffff' },
-  ubisoft: { letter: 'U', bg: '#0070ff', fg: '#ffffff' },
-  ea: { letter: 'EA', bg: '#ff4747', fg: '#ffffff' },
-  battlenet: { letter: 'B', bg: '#148eff', fg: '#ffffff' },
-  riot: { letter: 'R', bg: '#d13639', fg: '#ffffff' },
-  xbox: { letter: 'X', bg: '#107c10', fg: '#ffffff' }
-}
-
-/** Petite pastille de la Plateforme d'un jeu, avec son nom en infobulle. */
 export function PlatformIcon({ platform, className = '' }: { platform: Platform; className?: string }) {
-  const g = PLATFORM_GLYPH[platform]
-  return (
-    <span className={'platform-icon ' + className} style={{ background: g.bg, color: g.fg }} title={PLATFORM_NAMES[platform]} aria-label={PLATFORM_NAMES[platform]}>
-      {g.letter}
-    </span>
-  )
+  return <DeviceIcon system="pc" className={className} label={`PC · ${PLATFORM_NAMES[platform]}`} />
 }
 
-/** Légende des pastilles posées sur les jaquettes. */
-export function CoverLegend() {
-  return (
-    <div className="cover-legend" aria-label="Légende des jaquettes">
-      <span>
-        <span className="verdict-icon ok">✓</span> Ton PC atteint la config recommandée
-      </span>
-      <span>
-        <span className="verdict-icon warn">!</span> Seulement le minimum
-      </span>
-      <span>
-        <span className="verdict-icon bad">✕</span> En dessous du minimum
-      </span>
-      <span>
-        <span className="legend-bar" /> Part du temps de jeu
-      </span>
-      <span>
-        <PlatformIcon platform="steam" /> Plateforme (Steam, Epic…)
-      </span>
-    </div>
-  )
+export function SystemIcon({ system, className = '' }: { system: EmuSystem; className?: string }) {
+  return <DeviceIcon system={system} className={className} />
 }
 
 /** Mémorisée : redessinée seulement quand son jeu change (voir `reconcile`). */
-export const GameTile = memo(function GameTile({ game, maxPlaytime, letter, meta, selected }: { game: Game; maxPlaytime?: number; letter?: string; meta?: string; selected?: boolean }) {
+export const GameTile = memo(function GameTile({ game, letter, meta, selected }: { game: Game; letter?: string; meta?: string; selected?: boolean }) {
   const { go, run } = useActions()
   // Jaquette animée : fixe au repos, animée seulement au survol.
   const [hover, setHover] = useState(false)
@@ -124,13 +79,11 @@ export const GameTile = memo(function GameTile({ game, maxPlaytime, letter, meta
       <button className="tile-open" onClick={() => go({ page: 'game', id: game.id })}>
         <span className="cover-wrap">
           <Cover src={visual(game, 'cover', hover)} title={name} missing={game.missing} />
-          {!game.missing && <CoverBadges game={game} maxPlaytime={maxPlaytime} />}
+          {!game.missing && <CoverBadges game={game} />}
         </span>
         <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
           <span className="tile-name">{name}</span>
-          <span className="tile-meta">
-            {meta ?? (game.missing ? 'Dossier introuvable' : game.playtimeSec ? playtime(game.playtimeSec) : 'Jamais joué')}
-          </span>
+          {(meta || game.missing || game.playtimeSec > 0) && <span className="tile-meta">{meta ?? (game.missing ? (game.emulation ? 'Fichier introuvable' : 'Dossier introuvable') : playtime(game.playtimeSec))}</span>}
         </span>
       </button>
       {menu}
@@ -154,6 +107,8 @@ export function PlayButton({ game, label = 'Jouer' }: { game: Game; label?: stri
       </button>
     )
   const isRunning = state.running?.gameId === game.id
+  // Jeu émulé : l'émulateur est ouvert mais le jeu pas encore affiché.
+  const starting = isRunning && state.running?.phase === 'starting'
   return (
     <button
       className={'btn btn-play' + (isRunning ? ' is-running' : '')}
@@ -162,7 +117,7 @@ export function PlayButton({ game, label = 'Jouer' }: { game: Game; label?: stri
       onClick={() => run(window.api.launch(game.id), state.settings.minimizeToTray ? undefined : `${displayName(game)} est lancé`)}
     >
       {isRunning ? <span className="dot" /> : <Icon name="play" size={16} />}
-      {isRunning ? 'En cours' : label}
+      {starting ? 'Démarrage…' : isRunning ? 'En cours' : label}
     </button>
   )
 }
@@ -171,11 +126,16 @@ export function PlayButton({ game, label = 'Jouer' }: { game: Game; label?: stri
 export function MatchPicker({
   initial,
   title,
+  gameId,
+  search: customSearch,
   onPick,
   onClose
 }: {
   initial: string
   title: string
+  /** Jeu concerné : un jeu émulé ne cherche que parmi les jeux de sa console. */
+  gameId?: string
+  search?: (query: string) => Promise<MatchResult[]>
   onPick: (m: MatchResult) => void
   onClose: () => void
 }) {
@@ -187,7 +147,7 @@ export function MatchPicker({
   const search = async (term: string) => {
     if (!term.trim()) return
     setBusy(true)
-    const r = await run(window.api.search(term.trim()))
+    const r = await run(customSearch ? customSearch(term.trim()) : window.api.search(term.trim(), gameId))
     setResults(r ?? [])
     setBusy(false)
   }

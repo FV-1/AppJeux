@@ -166,3 +166,20 @@ describe('Extraction et Scan après téléchargement', () => {
     expect(safeDownloadName('..')).toBe('Jeu')
   })
 })
+
+
+describe('Switch download import routing', () => {
+  it('imports a standalone ROM through emulation and preserves the downloaded file', async () => {
+    const path = join(root, 'base.nsp')
+    writeFileSync(path, 'fixture, never executed')
+    const download = task(path, 'nx:demo:0')
+    const pcImport = vi.fn()
+    const importSwitch = vi.fn().mockResolvedValue({ gameId: 'switch-demo', message: 'Added' })
+    await importCompletedDownload(download, [download], [{ id: download.sourceId, title: download.title, name: 'base.nsp' }], { importDownloaded: pcImport }, { importSwitch })
+    expect(importSwitch).toHaveBeenCalledWith(root, download)
+    expect(pcImport).not.toHaveBeenCalled()
+    expect(download.gameId).toBe('switch-demo')
+    expect(download.importStatus).toBe('added')
+    expect(existsSync(path)).toBe(true)
+  })
+})

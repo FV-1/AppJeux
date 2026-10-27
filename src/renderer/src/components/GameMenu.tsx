@@ -117,7 +117,7 @@ function GameMenu({ game: g, x, y, onClose }: { game: Game; x: number; y: number
       <button role="menuitem" onClick={act(() => run(window.api.openFolder(g.folder)))}>
         <Icon name="folder" size={16} /> Ouvrir le dossier
       </button>
-      {!g.missing && (
+      {!g.missing && !g.emulation && (
         <button
           role="menuitem"
           className="danger"

@@ -87,6 +87,17 @@ button.lib-th:hover { color: var(--text); }
 .filters-pop { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; width: min(620px, 86vw); max-height: 70vh; overflow-y: auto; padding: 18px; border-radius: 16px; background: #171b25; border: 1px solid var(--line2); box-shadow: 0 24px 48px rgba(0, 0, 0, .55); display: flex; flex-direction: column; gap: 16px; }
 .filters-pop section { display: flex; flex-direction: column; gap: 10px; }
 .filters-pop h3 { margin: 0; }
+.filters-pop.filters-grouped { width: min(460px, 86vw); padding: 8px; gap: 0; }
+.filters-grouped > .filters-group { gap: 0; border-bottom: 1px solid var(--line); }
+.filters-grouped > .filters-group:last-of-type { border-bottom: 0; }
+.filters-group-toggle { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; padding: 14px 12px; border-radius: 9px; background: none; color: var(--text); text-align: left; font-size: 14px; font-weight: 700; }
+.filters-group-toggle:hover, .filters-group-toggle:focus-visible { background: var(--panel3); }
+.filters-group-toggle > svg { margin-left: auto; }
+.filters-group-toggle .up { transform: rotate(180deg); }
+.filters-group-body:not([hidden]) { display: flex; flex-direction: column; gap: 18px; padding: 4px 12px 18px; }
+.filters-group-body[hidden] { display: none; }
+.filters-group-body p { margin: 0; font-size: 13px; }
+.filters-grouped > .btn { margin: 8px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip-sm { height: 32px; padding: 0 12px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
 .chip-sm:disabled { opacity: .4; cursor: default; }
@@ -101,14 +112,22 @@ button.lib-th:hover { color: var(--text); }
 
 /* ---------- Barre d'outils de la Bibliothèque ---------- */
 .lib-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.lib-toolbar > .select { width: 260px; }
+.lib-toolbar > .select { width: 200px; flex: none; }
 .lib-toolbar-end { display: flex; align-items: center; gap: 10px; margin-left: auto; }
-.lib-search { flex: 1 1 200px; min-width: 0; max-width: 380px; height: 44px; padding: 0 10px 0 14px; border-radius: 11px; background: var(--panel2); border: 1px solid var(--control-line); color: #8b93a7; }
+.lib-search { flex: 1 1 230px; min-width: 180px; height: 44px; padding: 0 10px 0 14px; border-radius: 11px; background: var(--panel2); border: 1px solid var(--control-line); color: #8b93a7; }
 .lib-search:focus-within { border-color: var(--accent); }
 .lib-search input { flex: 1; width: 0; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text); }
 .search-clear { width: 26px; height: 26px; border: 0; border-radius: 7px; display: grid; place-items: center; background: transparent; color: var(--muted); }
 .search-clear:hover { background: var(--panel3); color: var(--text); }
 .lottery-btn.active { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
+.library-more-glyph { font-size: 26px; line-height: 18px; transform: translateY(-3px); }
+.library-action-menu { min-width: 220px; max-width: calc(100vw - 16px); }
+.library-menu-item > button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; border-radius: 8px; padding: 11px 12px; background: none; text-align: left; color: var(--soft); font: inherit; font-size: 14px; font-weight: 600; }
+.library-menu-item > button > span { flex: 1; }
+.library-menu-item > button:hover:not(:disabled), .library-menu-item > button:focus-visible { background: var(--panel3); color: var(--text); }
+.library-menu-item > button.danger { color: var(--bad); }
+.library-menu-item > button:disabled { opacity: .45; cursor: default; }
+.lib-toolbar-end > .btn { min-width: 44px; padding: 0 12px; }
 
 /* Fenêtre étroite : les boutons secondaires passent en icône seule et le tri perd son préfixe, pour tenir sur une ligne. */
 @media (max-width: 1499px) {
@@ -117,8 +136,12 @@ button.lib-th:hover { color: var(--text); }
 @media (max-width: 1180px) {
   .lib-toolbar .select-prefix { display: none; }
   .lib-toolbar > .select { width: 200px; }
-  .lib-search { flex-basis: 170px; }
+  .library-page .lib-search { flex-basis: 100%; }
   .lib-toolbar, .lib-toolbar-end { gap: 8px; }
+}
+@media (max-width: 900px) {
+  .library-page .lib-toolbar > .seg { flex-basis: 100%; justify-content: flex-start; }
+  .library-page .lib-toolbar > .select { width: 180px; }
 }
 
 /* ---------- Sélection multiple ---------- */

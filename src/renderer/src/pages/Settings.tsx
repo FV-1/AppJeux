@@ -10,6 +10,7 @@ import { VirusTotalSettings } from '../components/VirusTotal'
 import { Controller } from '../components/settings/ControllerSettings'
 import { OverlayDisplay, OverlayFps, OverlayItems } from '../components/settings/OverlaySettings'
 import { Platforms } from '../components/settings/PlatformSettings'
+import { EmulationFolders, EmulationOptions, Emulators } from '../components/settings/EmulationSettings'
 import { Updates } from '../components/settings/UpdatesSettings'
 import { Keys } from '../components/settings/KeysSettings'
 import { BackupSettings, PlaytimeSettings } from '../components/settings/PlaytimeBackup'
@@ -26,6 +27,7 @@ const ACCENTS = [
 /** Onglets des Paramètres : un seul est affiché à la fois (la recherche, elle, parcourt tout). */
 const TABS = [
   ['bibliotheque', 'Bibliothèque', 'grid', 'Dossiers scannés, Plateformes et dossiers ignorés'],
+  ['emulation', 'Émulation', 'gamepad', 'Émulateurs (Eden), dossiers de jeux Nintendo Switch et lancement'],
   ['telechargements', 'Téléchargements', 'download', 'Dossier des jeux téléchargés et vérification VirusTotal'],
   ['apparence', 'Apparence', 'image', 'Couleurs, jaquettes et taille de l’interface'],
   ['manette', 'Manette', 'gamepad', 'Vibrations, sons, sticks et mode manette'],
@@ -38,6 +40,7 @@ type Tab = (typeof TABS)[number][0]
 /** Ancienne section (liens depuis le reste de l'appli) → onglet qui la contient. */
 const SECTION_TAB: Record<string, Tab> = {
   dossiers: 'bibliotheque', plateformes: 'bibliotheque', ignores: 'bibliotheque',
+  emulation: 'emulation', emulateurs: 'emulation',
   telechargements: 'telechargements', virustotal: 'telechargements',
   apparence: 'apparence', manette: 'manette', cles: 'cles',
   comportement: 'general', tempsdejeu: 'general', sauvegardes: 'general', overlay: 'overlay', fps: 'overlay', maj: 'general', developpeur: 'general'
@@ -151,7 +154,7 @@ export function Settings({ section }: { section?: string }) {
             </p>
             <div>
               {s.libraryFolders.map((f) => {
-                const count = state.games.filter((g) => g.folder.toLowerCase().startsWith(f.path.toLowerCase().replace(/\\?$/, '\\'))).length
+                const count = state.games.filter((g) => !g.emulation && g.folder.toLowerCase().startsWith(f.path.toLowerCase().replace(/\\?$/, '\\'))).length
                 return (
                   <div key={f.path} className="folder-row">
                     <span className="folder-ico">
@@ -206,13 +209,26 @@ export function Settings({ section }: { section?: string }) {
                   className="btn btn-sm"
                   onClick={async () => {
                     await run(window.api.unignore(p))
-                    void run(window.api.scan())
+                    // Fichier de jeu émulé retiré : il revient au prochain Scan des jeux émulés.
+                    if (/\.(nsp|xci)$/i.test(p)) void run(window.api.emuScan())
+                    else void run(window.api.scan())
                   }}
                 >
                   Réactiver
                 </button>
               </div>
             ))}
+          </section>
+
+          {/* ---------- Émulation ---------- */}
+          <section className="card" data-tab="emulation" ref={(e) => void (refs.current.emulation = e)} style={{ gap: 0 }}>
+            <Emulators />
+          </section>
+          <section className="card" data-tab="emulation" style={{ gap: 0 }}>
+            <EmulationFolders />
+          </section>
+          <section className="card" data-tab="emulation" style={{ gap: 0 }}>
+            <EmulationOptions />
           </section>
 
           {/* ---------- Téléchargements ---------- */}

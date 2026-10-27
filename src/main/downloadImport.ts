@@ -187,7 +187,7 @@ export interface DownloadImporter {
   relocateDownloaded?(folder: string, previousContent: string): Promise<void>
 }
 
-export async function importCompletedDownload(task: DownloadTask, siblings: DownloadTask[], sources: { id: string; title: string; name?: string }[], library: DownloadImporter, options: { verify?: (task: DownloadTask) => Promise<boolean>; allowUnverified?: boolean; changed?: () => void } = {}): Promise<void> {
+export async function importCompletedDownload(task: DownloadTask, siblings: DownloadTask[], sources: { id: string; title: string; name?: string }[], library: DownloadImporter, options: { importSwitch?: (content: string, task: DownloadTask) => Promise<{ gameId?: string; message: string }>; verify?: (task: DownloadTask) => Promise<boolean>; allowUnverified?: boolean; changed?: () => void } = {}): Promise<void> {
   const folder = dirname(task.path)
   const originalName = sources.find(s => s.id === task.sourceId)?.name ?? task.name
   const multipart = originalName.match(/^(.*)\.part\d+\.rar$/i)?.[1]?.toLowerCase()
@@ -229,7 +229,7 @@ export async function importCompletedDownload(task: DownloadTask, siblings: Down
       for (const file of archives) file.archiveIntegrity = 'error'
       throw error
     }
-  } else if (!task.gameFolder) {
+  } else if (!task.gameFolder && !task.sourceId.startsWith('nx:')) {
     task.importStatus = 'manual'; task.importMessage = 'Fichier téléchargé. Ajoute le dossier d’installation du jeu ou utilise Ajouter un jeu manuellement pour un jeu autonome.'; return
   }
   task.importStatus = 'scanning'; task.importMessage = 'Scan du dossier du jeu…'
@@ -240,7 +240,9 @@ export async function importCompletedDownload(task: DownloadTask, siblings: Down
   }
   // Un exécutable téléchargé peut être un installateur. Seuls les fichiers présents
   // après extraction/installation sont éligibles à l'ajout automatique.
-  const result = await library.importDownloaded(content, task.title, files.map(file => file.path))
+  const result = task.sourceId.startsWith('nx:') && options.importSwitch
+    ? await options.importSwitch(content, task)
+    : await library.importDownloaded(content, task.title, files.map(file => file.path))
   if (!result.gameId && !archives.length && files.some(t => /\.(exe|msi)$/i.test(t.path))) result.message = 'Exécutable téléchargé : installe le jeu puis ajoute son dossier d’installation, ou utilise Ajouter un jeu manuellement pour un jeu autonome.'
   for (const file of files) {
     file.importStatus = result.gameId ? 'added' : 'manual'; file.importMessage = result.message; file.gameId = result.gameId

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { DownloadAction, DownloadTask } from '@shared/types'
 import { useApp } from '../lib/app'
 import { downloadBytes, downloadTitle, useDownloads } from '../lib/downloads'
@@ -13,7 +14,7 @@ const duration = (seconds: number) => {
   return s < 60 ? `${s} s` : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`
 }
 
-export function DownloadProgress({ task }: { task: DownloadTask }) {
+export function DownloadProgress({ task, hidePath = false }: { task: DownloadTask; hidePath?: boolean }) {
   const { run, go } = useApp()
   const { refresh } = useDownloads()
   const [busy, setBusy] = useState(false)
@@ -49,11 +50,11 @@ export function DownloadProgress({ task }: { task: DownloadTask }) {
       {task.status === 'error' && <button className="btn btn-sm" disabled={busy} onClick={() => action('host')}><Icon name="external" size={15} /> Ouvrir l’hébergeur</button>}
       <button className="btn btn-sm download-remove" disabled={busy || importing} title={importing ? 'Attends la fin du traitement' : undefined} onClick={() => action('remove')}><Icon name="trash" size={15} /> Supprimer</button>
     </div>
-    <small className="dim selectable download-path">{task.archiveDeleted ? `Dossier du jeu : ${task.gameFolder}` : `Fichier : ${task.path}`}</small>
+    {!hidePath && <small className="dim selectable download-path">{task.archiveDeleted ? `Dossier du jeu : ${task.gameFolder}` : `Fichier : ${task.path}`}</small>}
   </div>
 }
 
-const FOLDER_HELP = 'Un sous-dossier est créé par jeu. Les fichiers sont placés directement dans ce dossier, sans dossiers intermédiaires. Après extraction et scan réussis, les archives sont supprimées. Le jeu est ajouté automatiquement si un exécutable jouable est trouvé ; un installateur doit d’abord être installé.'
+const FOLDER_HELP = 'Pour les jeux PC, un sous-dossier est créé par jeu. Après extraction et scan réussis, les archives sont supprimées. Le jeu est ajouté automatiquement si un exécutable jouable est trouvé ; un installateur doit d’abord être installé. Les jeux Switch utilisent leur dossier configuré dans Paramètres › Émulation.'
 
 /** Dossier des téléchargements. `compact` : une seule ligne (page Téléchargements), l'explication en infobulle. */
 export function DownloadFolder({ compact = false }: { compact?: boolean }) {
@@ -75,48 +76,43 @@ export function DownloadFolder({ compact = false }: { compact?: boolean }) {
   </section>
 }
 
-export function DownloadButton({ title }: { title: string }) {
-  const { sourcesByTitle, tasks, refresh } = useDownloads()
-  const { run, toast } = useApp()
-  const [busy, setBusy] = useState(false)
+export function DownloadSize({ title, fallbackBytes }: { title: string; fallbackBytes?: number }) {
+  const { sourcesByTitle, tasks } = useDownloads()
   const matches = sourcesByTitle.get(downloadTitle(title)) ?? []
-  const current = tasks.find(t => matches.some(s => s.id === t.sourceId) && (t.status === 'downloading' || t.status === 'paused'))
-  if (!matches.length) return <p className="muted">Aucun lien de téléchargement disponible pour ce jeu.</p>
-  return <div className="download-sources">
-    {matches.map(source => {
-      const task = tasks.find(t => t.sourceId === source.id)
-      const active = task && (task.status === 'downloading' || task.status === 'paused' || task.resumable || task.importStatus === 'waiting' || task.importStatus === 'checking' || task.importStatus === 'extracting' || task.importStatus === 'scanning')
-      return <div key={source.id} className="download-source">
-        <div className="row between wrap"><div className="download-filename"><strong>{source.name}</strong><span className="muted">{source.bytes ? size(source.bytes) : 'Taille inconnue'}</span></div>
-          {!active && <button className="btn btn-primary" disabled={busy} onClick={async () => {
-            setBusy(true)
-            try { await run(window.api.downloadStart(source.id)); await refresh(); if (!source.direct) toast('Lien ouvert chez l’hébergeur : le suivi reste dans son navigateur.') } finally { setBusy(false) }
-          }}><Icon name="inbox" size={16} />{source.direct ? task?.status === 'error' || task?.status === 'cancelled' ? 'Relancer' : 'Télécharger' : 'Ouvrir chez l’hébergeur'}</button>}
-        </div>
-        {task && <DownloadProgress task={task} />}
-        {!source.direct && <small className="muted">Ce lien nécessite le site de l’hébergeur. Sa progression ne peut pas être suivie ici.</small>}
-      </div>
-    })}
-  </div>
+  const bytes = matches.map(source => tasks.find(t => t.sourceId === source.id && t.total > 0)?.total || source.bytes).filter(n => n > 0)
+  const allKnown = bytes.length === matches.length
+  const multipart = matches.length > 1 && matches.every(s => s.name.match(/^(.*)\.part\d+\.rar$/i)?.[1]?.toLowerCase() === matches[0].name.match(/^(.*)\.part\d+\.rar$/i)?.[1]?.toLowerCase()) && /\.part\d+\.rar$/i.test(matches[0].name)
+  let label = fallbackBytes ? size(fallbackBytes) : 'Non renseigné'
+  if (allKnown && bytes.length) label = multipart ? size(bytes.reduce((sum, n) => sum + n, 0)) : Math.min(...bytes) === Math.max(...bytes) ? size(bytes[0]) : `${size(Math.min(...bytes))} – ${size(Math.max(...bytes))}`
+  if (!matches.length && !fallbackBytes) return null
+  return <div className="stat"><dt className="label-up">Poids</dt><dd style={{ margin: 0 }}><b>{label}</b></dd></div>
 }
 
 /**
- * Bouton principal de la page d'un jeu de Découvrir. Un seul fichier direct : le téléchargement démarre ;
- * sinon (plusieurs fichiers, lien chez l'hébergeur, transfert en cours) : la section Téléchargement est affichée.
+ * Action unique de la fiche : démarre le fichier ou ouvre le choix des sources.
+ * Le suivi des transferts reste dans la page Téléchargements.
  */
 export function DownloadHeroButton({ title }: { title: string }) {
   const { sourcesByTitle, tasks, refresh } = useDownloads()
-  const { run } = useApp()
+  const { run, toast, go } = useApp()
   const [busy, setBusy] = useState(false)
+  const [choosing, setChoosing] = useState(false)
   const matches = sourcesByTitle.get(downloadTitle(title)) ?? []
-  const current = tasks.find(t => matches.some(s => s.id === t.sourceId) && (t.status === 'downloading' || t.status === 'paused'))
-  const showCard = () => document.querySelector('.download-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  const single = !current && matches.length === 1 && matches[0].direct ? matches[0] : undefined
-  return <button className="btn btn-play" disabled={!matches.length || busy} onClick={async () => {
-    if (single) {
-      setBusy(true)
-      try { await run(window.api.downloadStart(single.id)); await refresh() } finally { setBusy(false) }
-    }
-    showCard()
+  const current = tasks.find(t => matches.some(s => s.id === t.sourceId) && (t.status === 'downloading' || t.status === 'paused' || t.resumable))
+  const reveal = () => {
+    const progress = document.querySelector<HTMLElement>('[data-game-download]')
+    if (progress) { progress.scrollIntoView({ behavior: 'smooth', block: 'center' }); progress.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true }) }
+    else go({ page: 'downloads' })
+  }
+  const start = async (source: (typeof matches)[number]) => {
+    setChoosing(false); setBusy(true)
+    try { await run(window.api.downloadStart(source.id)); await refresh(); if (!source.direct) toast('Lien ouvert chez l’hébergeur.') } finally { setBusy(false) }
+  }
+  return <><button className="btn btn-play" disabled={!matches.length || busy} onClick={() => {
+    if (matches.length > 1) setChoosing(true)
+    else if (current) reveal()
+    else void start(matches[0])
   }}><Icon name="inbox" size={16} />{current ? 'Voir le téléchargement' : !matches.length ? 'Aucun lien' : 'Télécharger'}</button>
+    {choosing && createPortal(<div className="overlay" onMouseDown={e => e.target === e.currentTarget && setChoosing(false)} onKeyDown={e => e.key === 'Escape' && setChoosing(false)}><div className="modal fade-in" role="dialog" aria-modal="true" aria-label="Choisir le téléchargement"><div className="row between"><h2>Choisir le téléchargement</h2><button className="btn btn-sm" autoFocus onClick={() => setChoosing(false)}>Fermer</button></div>{matches.map(source => <button className="btn" key={source.id} onClick={() => void start(source)}>{source.name} · {source.bytes ? size(source.bytes) : 'Taille inconnue'}</button>)}</div></div>, document.body)}
+  </>
 }

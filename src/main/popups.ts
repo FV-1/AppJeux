@@ -6,8 +6,8 @@ export function systemNotice(e: PopupEvent): { title: string; body: string } | n
   if (e.kind === 'download-done') return { title: 'Téléchargement terminé', body: e.title }
   if (e.kind === 'download-failed') return { title: 'Téléchargement interrompu', body: `${e.title}${e.text ? ` : ${e.text}` : ''}` }
   if (e.kind === 'import-failed') return { title: 'Extraction impossible', body: e.title }
+  if (e.kind === 'emu-scan' && e.added) return { title: 'Jeux émulés', body: `${e.added} jeu${e.added > 1 ? 'x ajoutés' : ' ajouté'} à ta bibliothèque.` }
   if (e.kind === 'update') return { title: 'Mise à jour disponible', body: `AppJeux ${e.version} est prêt à être installé.` }
-  if (e.kind === 'wishlist-sale') return { title: `${e.title} : -${e.discount} %`, body: e.price != null ? `En promo sur Steam à ${(e.price / 100).toFixed(2).replace('.', ',')} €` : 'En promo sur Steam' }
   return null
 }
 

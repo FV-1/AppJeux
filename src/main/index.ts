@@ -1,3 +1,7 @@
+import { installYoutubeIdentity } from './youtube'
+import { downloadFolderFor } from '@shared/downloadFolders'
+import { nxEntries } from './nxCatalogue'
+import { findGameFiles } from './emulation/scanner'
 import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, net, Notification, powerMonitor, protocol, session, shell, Tray } from 'electron'
 import { execFile } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -21,6 +25,7 @@ import { launchExe, SessionTracker } from './launcher'
 import { Library } from './library'
 import { Overlay } from './overlay'
 import { downloadPopupEvent, systemNotice } from './popups'
+import { EmulationManager, EmuError, EmuSession, missingFileMessage } from './emulation/manager'
 import { SteamLibrary } from './steamLibrary'
 import { withSteamPlaytime } from './steamPlaytime'
 import { restoredFrom } from './store'
@@ -28,7 +33,7 @@ import { Updater } from './updater'
 import { VirusTotal } from './virusTotal'
 import { virusTotalConfigured, virusTotalKey } from './virusTotalKey'
 import { listProcesses, setFastProcessList } from './windows'
-import { focusProcesses, helperProcesses, muteProcesses, onGuideButton, startPadHelper, stopXInput, unmuteProcesses, xinputBattery } from './xinput'
+import { closeMainWindow, focusProcesses, helperProcesses, muteProcesses, onGuideButton, startPadHelper, stopXInput, unmuteProcesses, windowTitle, xinputBattery } from './xinput'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'appjeux', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }
@@ -54,6 +59,9 @@ let compat: ControllerCompat
 /** Préparation de la manette pour la partie en cours (DS4Windows ouvert par AppJeux, à refermer). */
 let compatLease: CompatLease | null = null
 let overlay: Overlay
+let emulation: EmulationManager
+/** Session du jeu émulé en cours (émulateur lancé par AppJeux), null pour un jeu PC. */
+let emuSession: EmuSession | null = null
 /** Raccourci global de l'overlay actuellement enregistré auprès de Windows. */
 let overlayKey = ''
 
@@ -78,38 +86,6 @@ let quitting = false
 let padMode = false
 /** Lancé au démarrage de Windows directement en mode manette. */
 const startInPadMode = process.argv.includes('--manette')
-
-/**
- * Jeux de la liste de souhaits passés en promo (ou mieux soldés qu'à la dernière alerte) : popup et notification
- * Windows, une seule fois par promo.
- */
-function checkWishlist(): void {
-  const s = library.settings
-  if (!s.wishlist?.length) return
-  const items = discover.state().items
-  const seen = { ...s.wishlistSeen }
-  let changed = false
-  for (const appId of s.wishlist) {
-    const item = items.find((i) => i.appId === appId)
-    if (!item) continue
-    const discount = item.price?.discount ?? 0
-    const before = seen[appId] ?? 0
-    if (discount > before) popup({ kind: 'wishlist-sale', appId, title: item.name ?? item.title, discount, price: item.price?.final })
-    if (discount !== before) {
-      seen[appId] = discount
-      changed = true
-    }
-  }
-  if (changed) library.updateSettings({ wishlistSeen: seen })
-}
-
-/** Prix de Découvrir relus s'ils datent de plus d'un jour, puis alertes de la liste de souhaits. */
-async function refreshPricesIfOld(): Promise<void> {
-  const at = discover.state().pricesAt ?? 0
-  if (Date.now() - at < 86_400_000) return
-  await discover.refreshPrices().catch(() => undefined)
-  checkWishlist()
-}
 
 const iconPath = () => join(app.getAppPath(), 'resources', 'icon.png')
 
@@ -189,6 +165,7 @@ function applyLoginItem(s: Settings): void {
 /** Ferme les programmes du jeu en cours (ceux que suit la Session). */
 async function stopGame(): Promise<number> {
   if (!tracker) throw new Error('Aucun jeu en cours')
+  if (emuSession) return stopEmulated(emuSession)
   // Son rétabli avant la fermeture : sinon Windows garderait le jeu muet pour la prochaine partie. Windows
   // n'enregistre ce changement qu'après un court délai : le jeu est fermé ensuite.
   if (await unmuteGame()) await new Promise((r) => setTimeout(r, 3000))
@@ -207,6 +184,26 @@ async function stopGame(): Promise<number> {
   const left = await running().catch(() => pids)
   if (left.length) await kill(left, true)
   return pids.length
+}
+
+/**
+ * Fermeture d'un jeu émulé : l'émulateur lancé par AppJeux est prié de fermer sa fenêtre (il peut demander de
+ * confirmer l'arrêt du jeu : il passe alors devant). Jamais de fermeture forcée, qui ferait perdre la partie.
+ */
+async function stopEmulated(session: EmuSession): Promise<number> {
+  const pid = session.pid
+  if (!pid || session.exited) throw new Error('Programme du jeu introuvable')
+  session.to('stopping')
+  await unmuteGame()
+  await closeMainWindow(pid)
+  for (let waited = 0; waited < 6000; waited += 1000) {
+    await new Promise((r) => setTimeout(r, 1000))
+    if (session.exited) return 1
+  }
+  // Toujours ouvert : une question de l'émulateur attend sûrement une réponse.
+  await focusProcesses([pid])
+  notice(`${session.adapter.name} demande de confirmer l'arrêt du jeu dans sa fenêtre.`)
+  return 1
 }
 
 const colorCache = new Map<string, [number, number, number] | null>()
@@ -318,7 +315,7 @@ function createTray(): void {
 
 const fullState = (): AppState => {
   const snap = library.snapshot()
-  return { ...snap, games: withSteamPlaytime(snap.games, steamLibrary.state.games, library.settings.countSteamPlaytime !== false), update: updater.status, steam: steamLibrary.state }
+  return { ...snap, games: withSteamPlaytime(snap.games, steamLibrary.state.games, library.settings.countSteamPlaytime !== false), update: updater.status, steam: steamLibrary.state, emuScanning: emulation?.scanning ?? false }
 }
 
 let broadcastQueued = false
@@ -417,6 +414,8 @@ async function launch(gameId: string, actionId?: string): Promise<void> {
 }
 
 async function startGame(game: Game, action: Game['actions'][number] | undefined): Promise<void> {
+  // Jeu émulé : l'émulateur gère lui-même la manette (pas de DS4Windows), AppJeux suit la Session.
+  if (game.emulation) return startEmulated(game)
   // Compatibilité manette : préparée avant le jeu (sauf pour les Actions secondaires), jamais bloquante.
   if (!action) {
     await compat.release(compatLease)
@@ -444,20 +443,8 @@ async function startGame(game: Game, action: Game['actions'][number] | undefined
     game,
     startedAt,
     (endedAt, seen) => {
-      tracker = null
-      // Partie finie son coupé : Windows le retiendrait pour ce jeu, il sera rétabli au prochain lancement.
-      if (mutedGame) setSoundToRestore([...soundToRestore(), game.id])
-      mutedGame = null
-      // Chronomètre affiché : décalé des pauses (veille, inactivité), il donne le temps réellement joué.
-      const shownStart = library.running?.startedAt ?? startedAt
-      // Aucun programme du jeu vu (plantage au démarrage, UAC refusé…) : pas de Session ni de temps de jeu.
-      // Partie plus courte que la durée minimale : pas comptée non plus, et pas de bilan.
-      const counted = library.sessionEnded(game.id, startedAt, seen ? endedAt : startedAt)
-      overlay.hide()
+      finishSession(game, startedAt, endedAt, seen)
       void releaseCompat()
-      if (library.settings.restoreAfterSession || padMode) showWindow()
-      if (seen && counted) win?.webContents.send('session-ended', { gameId: game.id, sec: Math.round((endedAt - shownStart) / 1000) })
-      else if (!seen) popup({ kind: 'game-not-started', gameId: game.id })
     },
     graceMs
   )
@@ -469,6 +456,114 @@ async function startGame(game: Game, action: Game['actions'][number] | undefined
   tracker.start()
   restoreSoundLater(game.id)
   if (library.settings.overlayAutoShow) overlay.show()
+}
+
+/** Fin d'une Session (jeu PC ou émulé) : Temps de jeu enregistré, AppJeux revient, bilan ou avertissement. */
+function finishSession(game: Game, startedAt: number, endedAt: number, seen: boolean): void {
+  tracker = null
+  // Partie finie son coupé : Windows le retiendrait pour ce jeu, il sera rétabli au prochain lancement.
+  if (mutedGame) setSoundToRestore([...soundToRestore(), game.id])
+  mutedGame = null
+  // Chronomètre affiché : décalé des pauses (veille, inactivité), il donne le temps réellement joué.
+  const shownStart = library.running?.startedAt ?? startedAt
+  // Aucun programme du jeu vu (plantage au démarrage, UAC refusé…) : pas de Session ni de temps de jeu.
+  // Partie plus courte que la durée minimale : pas comptée non plus, et pas de bilan.
+  const counted = library.sessionEnded(game.id, startedAt, seen ? endedAt : startedAt)
+  overlay.hide()
+  if (library.settings.restoreAfterSession || padMode) showWindow()
+  if (seen && counted) win?.webContents.send('session-ended', { gameId: game.id, sec: Math.round((endedAt - shownStart) / 1000) })
+  else if (!seen) popup({ kind: 'game-not-started', gameId: game.id })
+}
+
+/**
+ * Lancement d'un jeu émulé : émulateur et fichier vérifiés, instance déjà ouverte signalée, démarrage sans shell,
+ * puis Session suivie par la fenêtre de l'émulateur (le Temps de jeu commence quand le jeu y est affiché).
+ */
+async function startEmulated(game: Game): Promise<void> {
+  let prepared
+  try {
+    prepared = await emulation.prepare(game)
+  } catch (e) {
+    if (e instanceof EmuError && e.code === 'missing-file') {
+      library.refreshMissing()
+      library.changed(false)
+      const answer = await askUser({ tone: 'warning', title: 'Jeu introuvable', message: missingFileMessage, detail: game.emulation!.file, buttons: ['Annuler', 'Rechercher'], defaultId: 1, cancelId: 0 })
+      if (answer === 1) await relocateEmulated(game)
+      return
+    }
+    debugLog.event('warn', 'Émulation', e instanceof Error ? e.message : String(e), { jeu: game.id })
+    throw e
+  }
+  const { adapter, command } = prepared
+  // Une fenêtre de l'émulateur déjà ouverte n'est jamais fermée ni réutilisée : l'utilisateur choisit.
+  const already = await emulation.runningInstances(command.executable)
+  if (already.length) {
+    const answer = await askUser({
+      tone: 'warning',
+      title: `${adapter.name} est déjà ouvert`,
+      message: `${adapter.name} est déjà ouvert. Lancer le jeu dans une nouvelle fenêtre de ${adapter.name} ?`,
+      detail: `Deux fenêtres de ${adapter.name} partagent les mêmes sauvegardes : si une partie est en cours dans la première, ferme-la d'abord. AppJeux ne la fermera pas.`,
+      buttons: ['Annuler', 'Lancer quand même'],
+      defaultId: 0,
+      cancelId: 0
+    })
+    if (answer !== 1) return
+    if (library.running) throw new Error('Un jeu est déjà en cours')
+  }
+  const session = new EmuSession(game.id, adapter)
+  debugLog.event('info', 'Émulation', `Lancement avec ${adapter.name}`, { jeu: game.id, format: game.emulation!.format, pleinEcran: command.args.includes('-f') })
+  await emulation.start(session, command)
+  emuSession = session
+  const startedAt = Date.now()
+  library.sessionStarted(game.id, startedAt, 'starting')
+  // Fenêtre cachée : la manette n'est plus lue par AppJeux pendant la partie (pas de double action).
+  if (library.settings.minimizeToTray || padMode) win?.hide()
+  tracker = new SessionTracker(
+    game,
+    startedAt,
+    (endedAt, seen) => {
+      emuSession = null
+      session.to('stopping')
+      // Le jeu est arrêté mais l'émulateur reste sur sa liste de jeux : AppJeux referme celui qu'il a ouvert.
+      // S'il n'a jamais affiché le jeu, il reste ouvert (son message d'erreur doit rester lisible).
+      if (seen && !session.exited && session.pid && library.settings.emulation.closeAfterGame) void closeMainWindow(session.pid)
+      session.to(seen ? 'completed' : 'failed')
+      debugLog.event(seen ? 'info' : 'warn', 'Émulation', seen ? 'Fin de la partie' : 'Jeu jamais affiché par l’émulateur', { jeu: game.id, codeSortie: session.exitCode })
+      finishSession(game, startedAt, endedAt, seen)
+    },
+    // Premier lancement d'un jeu : l'émulateur peut compiler ses shaders un moment avant de l'afficher.
+    90_000
+  )
+  tracker.probe = emulation.probe(session, windowTitle, (v) => library.setEmulatedVersion(game.id, v))
+  tracker.matcher = (p) => p.ProcessId === session.pid
+  tracker.onSeen = (at) => {
+    session.to('running')
+    session.confirmedAt = at
+    library.sessionStarted(game.id, at)
+  }
+  tracker.onAlive = (at) => library.sessionAlive(at)
+  tracker.onPause = (end, resumedAt) => library.sessionPaused(end, resumedAt)
+  // Pas de pause pour inactivité : Windows ne voit pas les appuis de la manette, seule entrée d'un jeu émulé.
+  tracker.idleLimitSec = 0
+  tracker.start()
+  if (library.settings.overlayAutoShow) overlay.show()
+}
+
+/** Choix du nouvel emplacement du Fichier d'un jeu émulé introuvable. */
+async function relocateEmulated(game: Game): Promise<void> {
+  const r = await dialog.showOpenDialog(win!, {
+    title: 'Nouvel emplacement du fichier du jeu',
+    properties: ['openFile'],
+    filters: [{ name: 'Jeux', extensions: ['nsp', 'xci'] }]
+  })
+  if (!r.canceled && r.filePaths[0]) await emulation.relocate(game.id, r.filePaths[0])
+}
+
+/** Scan des dossiers de jeux émulés, suivi d'un popup s'il a ajouté ou retrouvé des jeux. */
+async function emuScan() {
+  const report = await emulation.scan()
+  if (report.added || report.relinked) popup({ kind: 'emu-scan', added: report.added, relinked: report.relinked })
+  return report
 }
 
 /** Referme ce qu'AppJeux a ouvert pour la manette (rien si DS4Windows était déjà ouvert). */
@@ -489,6 +584,7 @@ const ctx: MainContext = {
   get updater() { return updater },
   get overlay() { return overlay },
   get compat() { return compat },
+  get emulation() { return emulation },
   startInPadMode,
   fullState,
   askUser,
@@ -499,6 +595,7 @@ const ctx: MainContext = {
     pending.resolve(Number.isInteger(response) ? response : pending.cancelId)
   },
   scan,
+  emuScan,
   launch,
   stopGame,
   showWindow,
@@ -510,7 +607,6 @@ const ctx: MainContext = {
   gamePids,
   unmuteGame,
   coverColor,
-  checkWishlist,
   applyLoginItem,
   applyOverlayHotkey,
   quit: () => {
@@ -550,19 +646,31 @@ app.whenReady().then(() => {
   // Jeux Steam possédés : affichés depuis le fichier, puis relus en arrière-plan s'ils datent.
   void steamLibrary.load().then(() => steamLibrary.refresh()).catch(() => undefined)
   stopChromiumDebug = captureChromiumNetwork(session.defaultSession)
+  installYoutubeIdentity(session.defaultSession, id => id === win?.webContents.id)
   library.onChange(broadcast)
   discover = new Discover(() => library.settings)
   discover.onChange((s) => win?.webContents.send('discover', s))
   const virusTotal = new VirusTotal(virusTotalKey)
   downloads = new Downloads(session.defaultSession, {
     gofile: new GoFileBrowser(session.defaultSession),
-    folder: () => library.settings.downloadFolder,
+    folder: sourceId => downloadFolderFor(library.settings, sourceId),
     ask: (o) => askUser(o),
     onSecurityCheck: (task, upload, changed) => virusTotal.check(task, upload, changed),
     onFinished: downloadPopup,
     stopSecurity: () => virusTotal.stop(),
     onComplete: (task, tasks, sources, allowUnverified, changed) => importCompletedDownload(task, tasks, sources, library, {
       allowUnverified, changed,
+      importSwitch: async (content, task) => {
+        const entry = nxEntries.find(e => task.sourceId.startsWith(`nx:${e.id}:`))
+        const paths = /\.(nsp|xci)$/i.test(task.path) ? [task.path] : (await findGameFiles(content, ['nsp', 'xci'], true)).files
+        let gameId: string | undefined
+        for (const path of paths) {
+          const info = await emulation.inspect(path, 'switch')
+          if (info.content === 'update' || info.content === 'dlc') continue
+          gameId ??= await emulation.addManual(path, 'switch', entry?.title ?? task.title)
+        }
+        return { gameId, message: gameId ? 'Jeu Nintendo Switch ajouté à la bibliothèque.' : 'Aucun jeu de base trouvé. Les mises à jour et DLC doivent être installés dans Eden (Fichier > Installer des fichiers).' }
+      },
       verify: async file => {
         if (!(library.settings.virusTotalAutoCheck && virusTotalConfigured()) && !file.virusTotal) return true
         await virusTotal.check(file, false, changed)
@@ -570,6 +678,7 @@ app.whenReady().then(() => {
       }
     })
   })
+  emulation = new EmulationManager({ library, log: (level, message, detail) => debugLog.event(level, 'Émulation', message, detail) })
   compat = new ControllerCompat(systemDeps(join(app.getPath('userData'), 'manette-session.json'), (level, message, detail) => debugLog.event(level, 'Manette', message, detail)))
   // DS4Windows laissé ouvert par AppJeux avant un plantage ou une coupure : refermé.
   void compat.recover()
@@ -614,6 +723,11 @@ app.whenReady().then(() => {
   })
   updater.start()
   if (library.settings.scanOnStart && library.settings.libraryFolders.length) void scan()
+  // Émulateurs : détectés s'ils ne sont pas encore configurés (ou déplacés), puis Scan des dossiers de jeux émulés.
+  void emulation
+    .detectMissing()
+    .then(() => (library.settings.emulation.scanOnStart && library.settings.emulation.folders.length ? emuScan() : undefined))
+    .catch((err) => debugLog.event('warn', 'Émulation', 'Détection ou Scan au démarrage impossible', String(err)))
   // Durées pour finir manquantes, en arrière-plan.
   setTimeout(() => void library.fillTimeToBeat().catch(() => undefined), 20_000)
   // Modes de jeu et thèmes des Fiches qui ne les ont pas (filtres de la Bibliothèque).
@@ -623,8 +737,6 @@ app.whenReady().then(() => {
   // Une seule fois : réduction des visuels enregistrés avant la réduction automatique (rien ensuite).
   setTimeout(() => void library.shrinkAllImages().catch((err) => console.error('Réduction des images', err)), 90_000)
   // Prix de Découvrir et alertes de la liste de souhaits : au démarrage puis toutes les 6 h, si plus vieux d'un jour.
-  setTimeout(() => void refreshPricesIfOld(), 120_000)
-  setInterval(() => void refreshPricesIfOld(), 6 * 3600_000)
   // Veille du PC : la partie en cours s'arrête là (le temps de veille n'est pas compté) et la bibliothèque est enregistrée.
   powerMonitor.on('suspend', () => {
     tracker?.suspend()
@@ -642,7 +754,9 @@ app.on('before-quit', () => {
   downloads?.stop()
   stopExtractions()
   tracker?.stop()
-  if (library?.running) library.sessionEnded(library.running.gameId, library.running.startedAt, Date.now())
+  // Jeu émulé pas encore affiché : rien n'a été joué, rien n'est compté.
+  const r = library?.running
+  if (r) library.sessionEnded(r.gameId, r.startedAt, r.phase === 'starting' ? r.startedAt : Date.now())
 })
 
 app.on('will-quit', (e) => {

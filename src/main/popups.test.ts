@@ -11,8 +11,4 @@ describe('Popups', () => {
     expect(downloadPopupEvent(task({}))).toBeNull()
   })
 
-  it('formate le prix d’une promo en euros', () => {
-    expect(systemNotice({ kind: 'wishlist-sale', appId: 1, title: 'Hades', discount: 50, price: 1249 })).toEqual({ title: 'Hades : -50 %', body: 'En promo sur Steam à 12,49 €' })
-    expect(systemNotice({ kind: 'scan', added: 1, candidates: 0 })).toBeNull()
-  })
 })

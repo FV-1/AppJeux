@@ -163,16 +163,16 @@ select.input { padding: 0 10px; font-weight: 500; }
 .tile .cover { transition: box-shadow .2s; box-shadow: 0 16px 34px -18px rgba(0, 0, 0, .9); }
 .tile:hover .cover-wrap { transform: translateY(-6px) scale(1.02); }
 .tile:hover .cover { box-shadow: 0 22px 40px -14px rgba(0, 0, 0, .9), 0 0 0 2px var(--accent); }
-.platform-icon { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-family: var(--display); font-size: 11.5px; font-weight: 800; flex: none; vertical-align: middle; }
-.badge-platform { position: absolute; right: 10px; bottom: 14px; z-index: 2; box-shadow: 0 0 0 3px rgba(11, 13, 18, .7); }
+.platform-icon { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; flex: none; vertical-align: middle; color: #fff; background: #1d2633; }
+.device-icon svg { width: 17px; height: 17px; display: block; }
+.device-switch { background: #d90920; }
+.device-playstation { background: #174bba; }
+.badge-platform { position: absolute; right: 8px; bottom: 8px; z-index: 2; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
 .cover-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; color: var(--muted); font-size: 13px; font-weight: 600; }
 .cover-legend > span { display: inline-flex; align-items: center; gap: 7px; }
 .cover-legend .verdict-icon { width: 18px; height: 18px; font-size: 10.5px; }
 .cover-legend .platform-icon { width: 18px; height: 18px; font-size: 10px; }
-.legend-bar { width: 22px; height: 4px; border-radius: 2px; background: var(--accent); }
 .badge-pc { position: absolute; left: 10px; bottom: 14px; z-index: 2; box-shadow: 0 0 0 3px rgba(11, 13, 18, .7); }
-.badge-time { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(11, 13, 18, .55); z-index: 2; }
-.badge-time i { display: block; height: 100%; background: var(--accent); border-radius: 0 2px 2px 0; }
 
 /* ---------- Barre latérale repliable ---------- */
 .sidebar { transition: width .2s ease, padding .2s ease; }

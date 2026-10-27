@@ -245,7 +245,9 @@ export function MediaSection({ trailers, shots, loading }: { trailers: Trailer[]
   const playable = trailers.filter((t) => t.hls)
   const youtube = trailers.filter((t) => t.youtube)
   const [current, setCurrent] = useState(0)
+  const [youtubeId, setYoutubeId] = useState<string | null>(null)
   const [zoom, setZoom] = useState<number | null>(null)
+  const visible = useAppVisible()
 
   if (!trailers.length && !shots.length)
     return (
@@ -258,11 +260,11 @@ export function MediaSection({ trailers, shots, loading }: { trailers: Trailer[]
     <div style={{ display: 'flex', flexDirection: 'column', gap: 26 }}>
       {playable.length > 0 && (
         <section className="trailers">
-          <TrailerPlayer key={playable[current].hls} trailer={playable[current]} autoPlay={current > 0} />
+          {!youtubeId && <TrailerPlayer key={playable[current].hls} trailer={playable[current]} autoPlay={current > 0} />}
           {playable.length > 1 && (
             <div className="trailer-list">
               {playable.map((t, i) => (
-                <button key={t.hls} className={'trailer-thumb' + (i === current ? ' on' : '')} onClick={() => setCurrent(i)}>
+                <button key={t.hls} className={'trailer-thumb' + (i === current && !youtubeId ? ' on' : '')} onClick={() => { setYoutubeId(null); setCurrent(i) }}>
                   <img decoding="async" src={t.thumb} alt="" loading="lazy" />
                   <span>{t.name}</span>
                 </button>
@@ -274,13 +276,28 @@ export function MediaSection({ trailers, shots, loading }: { trailers: Trailer[]
       {youtube.length > 0 && (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <h3 className="card-title">Bandes-annonces</h3>
+          {youtubeId && (
+            <>
+              <div className="player" style={{ minHeight: 200 }}>
+                {visible &&
+                <iframe className="player-video" title="Bande-annonce YouTube"
+                  src={`https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&rel=0&hl=fr`}
+                  allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+                  referrerPolicy="strict-origin-when-cross-origin" allowFullScreen style={{ border: 0 }} />}
+              </div>
+              <div className="row wrap">
+                <button className="btn btn-sm" onClick={() => setYoutubeId(null)}>Fermer la vidéo</button>
+                <button className="btn btn-sm" onClick={() => run(window.api.openExternal(`https://www.youtube.com/watch?v=${youtubeId}`))}>Ouvrir sur YouTube</button>
+              </div>
+            </>
+          )}
           <div className="medias">
             {youtube.map((t) => (
               <button
                 key={t.youtube}
                 className="yt-thumb"
-                title="Ouvrir sur YouTube"
-                onClick={() => run(window.api.openExternal(`https://www.youtube.com/watch?v=${t.youtube}`))}
+                title="Lire la bande-annonce"
+                onClick={() => /^[A-Za-z0-9_-]{11}$/.test(t.youtube!) && setYoutubeId(t.youtube!)}
               >
                 <img decoding="async" src={t.thumb} alt="" loading="lazy" />
                 <span className="yt-play">
