@@ -32,9 +32,19 @@ Le script augmente la version, construit l'installateur et le dépose avec `dern
 
 `out/` est le dossier de compilation d'Electron (processus principal, preload et interface). Il est nécessaire au lancement de la version compilée et à la fabrication de l'installateur ; il est recréé depuis `src/` à chaque compilation et ignoré par Git. La publication le nettoie avant compilation pour éviter d'embarquer d'anciens fichiers. `dist/` contient les installateurs et la version décompressée utilisée pour leur création. La publication conserve les deux derniers installateurs dans `dist/` et dans le dossier de mises à jour. Les fichiers temporaires d'essai ne sont pas inclus dans l'application.
 
+## Transition au lancement d’un jeu
+
+L’option **Paramètres › Général › Animation plein écran au lancement des jeux**, activée par défaut, affiche la bannière et le logo du jeu avec un indicateur animé. La page est peinte avant de masquer AppJeux et de lancer le jeu PC ou Eden. Elle s’affiche sur l’écran du launcher ; les autres écrans restent disponibles. Sans logo, la jaquette et le titre prennent le relais. L’animation respecte la préférence système de réduction des mouvements.
+
+La transition attend une fenêtre de jeu visible, suffisamment grande et stable, sans boîte modale ni blocage détecté ; pour Eden, son titre doit aussi identifier un jeu. Elle ne se retire pas à la seule apparition du processus. Le passage au jeu est une demande normale de premier plan, autorisée seulement si l’écran de lancement est encore actif : aucun « toujours au premier plan », ni récupération du focus après Alt+Tab. La disponibilité de la première image jouable reste propre à chaque jeu.
+
+**Échap**, **B / Retour** à la manette ou **Masquer** retirent l’écran sans arrêter le jeu. Après vingt secondes, **Afficher les fenêtres** facilite l’accès à une connexion, une mise à jour ou une question du jeu. Après trois minutes au maximum, la transition se retire même si la sonde native ne répond plus ; le lancement et le suivi de session continuent. Un échec de lancement réaffiche AppJeux. Les actions secondaires, comme Configurer, ne déclenchent pas cette transition.
+
 ## Catalogue Nintendo Switch et IGDB
 
 Dans Découvrir, les onglets PC et Nintendo Switch ont chacun leurs filtres, leur recherche et leur tri mémorisés. L’onglet Switch donne accès au catalogue NX Archive, avec les filtres Grandes licences, Nintendo, LEGO, Mario, Zelda et Pokémon, ainsi qu’un filtre Exclusivités Switch confirmé par les plateformes IGDB. Le tri Grandes licences en premier privilégie une sélection de séries connues ; il ne correspond pas à la taille des fichiers. Les prix, promotions et alertes commerciales ont été retirés de l’interface et du mode manette ; les anciennes données de prix sont supprimées du cache au chargement.
+
+L’onglet PC propose aussi **Grandes licences**, **AAA** et le tri **Grandes licences en premier**. Le premier filtre regroupe les séries connues (GTA, Assassin’s Creed, LEGO, Minecraft, Hollow Knight…), le second une sélection éditoriale de grandes productions (Cyberpunk 2077, Elden Ring, Call of Duty…). Une licence connue ne rend pas tous ses jeux AAA : les productions indépendantes populaires et les petits jeux dérivés restent distincts. Cette sélection est maintenue dans `src/shared/discoverFilters.ts`, à partir des titres du catalogue et des noms résolus ; elle ne dépend ni d’une clé API, ni du prix, ni du poids des fichiers. Le menu **Filtres › Licence** permet de choisir une série PC précise, en combinaison avec le genre et les filtres rapides. Les critères PC et Switch restent indépendants.
 
 Avec les clés IGDB enregistrées dans Paramètres › Clés API, les titres, jaquettes verticales, images de fond, descriptions, captures et bandes-annonces sont enrichis progressivement. La recherche est limitée à Nintendo Switch ; les liens de téléchargement gardent leur identité NX Archive, même si le titre IGDB diffère.
 

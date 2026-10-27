@@ -31,6 +31,7 @@ export const DEFAULT_SETTINGS: Settings = {
   accent: '#6B4EFF',
   coverSize: 'medium',
   minimizeToTray: true,
+  launchTransition: true,
   restoreAfterSession: true,
   autoStart: false,
   scanOnStart: true,

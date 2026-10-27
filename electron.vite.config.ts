@@ -9,7 +9,8 @@ export default defineConfig({
     resolve: { alias: shared }
   },
   preload: {
-    resolve: { alias: shared }
+    resolve: { alias: shared },
+    build: { rollupOptions: { input: { index: resolve(__dirname, 'src/preload/index.ts'), launch: resolve(__dirname, 'src/preload/launch.ts') } } }
   },
   renderer: {
     resolve: { alias: { ...shared, '@': resolve(__dirname, 'src/renderer/src') } },

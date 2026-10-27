@@ -10,15 +10,35 @@ describe('Discover platform filters', () => {
   it('separates platform filters and remembers each platform view without prices', async () => {
     vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} })
     Element.prototype.scrollIntoView = vi.fn()
-    const d: DiscoverState = { busy: false, total: 1, resolved: 1, detailed: 1, withSteam: 1, items: [
+    const d: DiscoverState = { busy: false, total: 5, resolved: 5, detailed: 5, withSteam: 5, items: [
       { title: 'PC Adventure', appId: 10, comingSoon: true },
+      { title: 'Grand Theft Auto V', appId: 20, genres: ['Action'] },
+      { title: 'Hollow Knight Silksong', appId: 30, genres: ['Adventure'] },
+      { title: 'LEGO Star Wars', appId: 40, genres: ['Adventure'] },
+      { title: 'Tiny Puzzle', appId: 50, genres: ['Puzzle'] },
       { title: 'Super Mario Odyssey · Nintendo Switch', name: 'Super Mario Odyssey', system: 'switch', notFound: true, switchExclusive: true },
       { title: 'LEGO Star Wars · Nintendo Switch', name: 'LEGO Star Wars', system: 'switch', notFound: true },
       { title: 'Tiny Puzzle · Nintendo Switch', name: 'Tiny Puzzle', system: 'switch', notFound: true }
     ] }
     fakeApi({ discoverState: async () => d })
     const { container } = renderWithApp(<Discover />, appState())
-    await screen.findByRole('group', { name: 'Filtres PC' })
+    const pcFilters = await screen.findByRole('group', { name: 'Filtres PC' })
+    const visibleTitles = () => [...container.querySelectorAll('.grid .tile-name')].map(e => e.textContent)
+    expect(within(pcFilters).getByRole('button', { name: /^AAA/ }).textContent).toContain('1')
+    fireEvent.click(within(pcFilters).getByRole('button', { name: /^AAA/ }))
+    expect(visibleTitles()).toEqual(['Grand Theft Auto V'])
+    fireEvent.click(within(pcFilters).getByRole('button', { name: /^Grandes licences/ }))
+    expect(visibleTitles()).toEqual(['Grand Theft Auto V', 'Hollow Knight Silksong', 'LEGO Star Wars'])
+    fireEvent.click(screen.getByRole('button', { name: 'Filtres' }))
+    const dialog = screen.getByRole('dialog', { name: 'Filtres' })
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Grand Theft Auto/ }))
+    expect(visibleTitles()).toEqual(['Grand Theft Auto V'])
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Tout effacer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Filtres' }))
+    fireEvent.click(within(pcFilters).getByRole('button', { name: /^Tous/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Trier les jeux' }))
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'Grandes licences en premier' }))
+    expect(visibleTitles()).toEqual(['Grand Theft Auto V', 'Hollow Knight Silksong', 'LEGO Star Wars', 'PC Adventure', 'Tiny Puzzle'])
     fireEvent.click(screen.getByRole('button', { name: /^À venir/ }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Rechercher un jeu' }), { target: { value: 'Adventure' } })
     fireEvent.click(screen.getByRole('tab', { name: 'Nintendo Switch' }))
@@ -27,6 +47,7 @@ describe('Discover platform filters', () => {
     expect(container.textContent).not.toContain('3 jeux Nintendo Switch')
     expect(within(filters).getByRole('button', { name: /^Tous/ }).textContent).toContain('3')
     expect(screen.queryByRole('group', { name: 'Filtres PC' })).toBeNull()
+    expect(within(filters).queryByRole('button', { name: /^AAA/ })).toBeNull()
     expect(screen.getByRole('textbox').getAttribute('value')).toBe('')
     fireEvent.click(within(filters).getByRole('button', { name: /^Grandes licences/ }))
     expect([...container.querySelectorAll('.grid .tile-name')].map(e => e.textContent)).toEqual(['LEGO Star Wars', 'Super Mario Odyssey'])

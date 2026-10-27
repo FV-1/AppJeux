@@ -8,6 +8,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { powershell, type ProcessInfo } from './windows'
+import type { LaunchGameWindow } from './launchMonitor'
 
 const SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
@@ -218,7 +219,32 @@ public static class AppJeuxAudio {
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder text, int max);
+  [DllImport("user32.dll")] static extern bool IsHungAppWindow(IntPtr h);
+  [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, uint attribute, out int value, int size);
   [StructLayout(LayoutKind.Sequential)] public struct Rect { public int L; public int T; public int R; public int B; }
+
+  // Fenêtre principale visible du jeu, jamais un processus étranger, une fenêtre cachée ou une boîte modale.
+  public static string LaunchWindow(int[] pids) {
+    var set = new HashSet<uint>(); foreach (var p in pids) set.Add((uint)p);
+    IntPtr best = IntPtr.Zero; long bestArea = 0; uint bestPid = 0; Rect bestRect = new Rect();
+    var foreground = GetForegroundWindow(); uint fgPid; GetWindowThreadProcessId(foreground, out fgPid);
+    bool dialog = set.Contains(fgPid) && GetWindow(foreground, 4) != IntPtr.Zero;
+    EnumWindows((h, _) => {
+      uint pid; GetWindowThreadProcessId(h, out pid);
+      if (!set.Contains(pid) || !IsWindowVisible(h) || IsIconic(h) || GetWindow(h, 4) != IntPtr.Zero) return true;
+      int cloaked; if (DwmGetWindowAttribute(h, 14, out cloaked, 4) == 0 && cloaked != 0) return true;
+      Rect r; if (!GetWindowRect(h, out r)) return true;
+      long area = (long)(r.R - r.L) * (r.B - r.T);
+      if (area > bestArea) { bestArea = area; best = h; bestPid = pid; bestRect = r; }
+      return true;
+    }, IntPtr.Zero);
+    if (best == IntPtr.Zero) return "none";
+    var title = new System.Text.StringBuilder(2048); GetWindowText(best, title, title.Capacity);
+    string line = best.ToInt64() + "\t" + bestPid + "\t" + (bestRect.R-bestRect.L) + "\t" + (bestRect.B-bestRect.T) + "\t" + (foreground == best ? "1" : "0") + "\t" + (dialog || IsHungAppWindow(best) ? "1" : "0") + "\t" + title;
+    return Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(line));
+  }
 
   // Met au premier plan la plus grande fenêtre principale des programmes donnés (le jeu), même si
   // d'autres fenêtres étaient devant. Renvoie « ok », ou « none » si le jeu n'a pas de fenêtre visible.
@@ -227,8 +253,9 @@ public static class AppJeuxAudio {
     IntPtr best = IntPtr.Zero; long bestArea = -1;
     EnumWindows((h, _) => {
       uint pid; GetWindowThreadProcessId(h, out pid);
-      if (!set.Contains(pid) || !IsWindowVisible(h) || GetWindow(h, 4) != IntPtr.Zero || GetWindowTextLength(h) == 0) return true;
+      if (!set.Contains(pid) || !IsWindowVisible(h) || GetWindow(h, 4) != IntPtr.Zero) return true;
       Rect r; GetWindowRect(h, out r); long area = (long)(r.R - r.L) * (r.B - r.T);
+      if (area <= 0) return true;
       if (area > bestArea) { bestArea = area; best = h; }
       return true;
     }, IntPtr.Zero);
@@ -239,6 +266,12 @@ public static class AppJeuxAudio {
     // Windows peut la refuser : le jeu reste alors derrière la dernière fenêtre utilisée.
     bool ok = SetForegroundWindow(best); BringWindowToTop(best);
     return ok ? "ok" : "refuse";
+  }
+
+  // Vérifié au moment de la commande native : un Alt+Tab ou un retour au launcher annule la prise de focus.
+  public static string LaunchFocus(int[] pids, long transition) {
+    if (GetForegroundWindow().ToInt64() != transition) return "refuse";
+    return Focus(pids);
   }
 
   [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
@@ -367,6 +400,8 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
       'd' { $out = [AppJeuxAudio]::SetDefault($p[1]) }
       'm' { $out = 'ok ' + [AppJeuxAudio]::Mute([int[]]($p[2].Split(',')), $p[1] -eq '1') }
       'f' { $out = [AppJeuxAudio]::Focus([int[]]($p[1].Split(','))) }
+      'lw' { $out = [AppJeuxAudio]::LaunchWindow([int[]]($p[1].Split(','))) }
+      'lf' { $out = [AppJeuxAudio]::LaunchFocus([int[]]($p[1].Split(',')), [long]$p[2]) }
       'u' { $out = 'ok ' + [AppJeuxAudio]::Unmute([int[]]($p[1].Split(','))) }
       'p' { $out = [AppJeuxAudio]::Processes() }
       'st' { $out = [AppJeuxStats]::Start() }
@@ -548,6 +583,23 @@ export async function helperProcesses(): Promise<ProcessInfo[] | null> {
 export async function focusProcesses(pids: number[]): Promise<boolean> {
   const list = pidList(pids)
   return !!list && (await command(`f ${list}`)) === 'ok'
+}
+
+/** Passage au jeu seulement si l'écran de lancement est toujours au premier plan à cet instant. */
+export async function focusLaunchGame(pids: number[], transitionHandle: string): Promise<boolean> {
+  const list = pidList(pids)
+  return !!list && /^\d+$/.test(transitionHandle) && (await command(`lf ${list} ${transitionHandle}`)) === 'ok'
+}
+
+/** Sonde de transition : le helper persistant évite de relancer PowerShell à chaque image. */
+export async function launchGameWindow(pids: number[]): Promise<LaunchGameWindow | null> {
+  const list = pidList(pids)
+  if (!list) return null
+  const value = await command(`lw ${list}`)
+  if (value === 'none' || value === 'erreur') return null
+  const [handle, pid, width, height, foreground, blocked, ...title] = Buffer.from(value, 'base64').toString('utf8').split('\t')
+  if (!/^\d+$/.test(handle) || !pids.includes(+pid) || !Number.isFinite(+width) || !Number.isFinite(+height)) return null
+  return { handle, pid: +pid, width: +width, height: +height, foreground: foreground === '1', blocked: blocked === '1', title: title.join('\t') }
 }
 
 export interface LiveStats {

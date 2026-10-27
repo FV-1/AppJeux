@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DiscoverItem, DiscoverState } from '@shared/types'
-import { isMajorSwitch, matchesDiscoverFilter, PC_FILTERS, SWITCH_FILTERS, switchSeries } from '@shared/discoverFilters'
+import { isMajorDiscover, isMajorSwitch, matchesDiscoverFilter, PC_FILTERS, SWITCH_FILTERS, pcSeries, switchSeries } from '@shared/discoverFilters'
 import { normalizeGenres } from '@shared/genres'
 import { verdict } from '@shared/compat'
 import { useApp } from '../lib/app'
@@ -21,8 +21,9 @@ type View = { q: string; filter: string; sort: Sort; sel: Selection; shown: numb
 const initial = (): View => ({ q: '', filter: 'Tous', sort: 'az', sel: {}, shown: PAGE, scroll: 0 })
 const remembered: Record<Platform, View> = { pc: initial(), switch: initial() }
 let rememberedPlatform: Platform = 'pc'
-const PC_FACETS: Facet<DiscoverItem>[] = [{ key: 'genre', label: 'Genre', values: i => normalizeGenres(i.genres) }]
-const SWITCH_FACETS: Facet<DiscoverItem>[] = [...PC_FACETS, { key: 'series', label: 'Licence', values: switchSeries }]
+const GENRE_FACET: Facet<DiscoverItem> = { key: 'genre', label: 'Genre', values: i => normalizeGenres(i.genres) }
+const PC_FACETS: Facet<DiscoverItem>[] = [GENRE_FACET, { key: 'series', label: 'Licence', values: pcSeries }]
+const SWITCH_FACETS: Facet<DiscoverItem>[] = [GENRE_FACET, { key: 'series', label: 'Licence', values: switchSeries }]
 
 export function Discover() {
   const [d, setD] = useState<DiscoverState | null>(null)
@@ -62,7 +63,7 @@ function Catalogue({ d, platform }: { d: DiscoverState; platform: Platform }) {
     const term = q.trim().toLocaleLowerCase('fr')
     const list = items.filter(i => (!term || `${i.name ?? ''} ${i.title}`.toLocaleLowerCase('fr').includes(term)) && passes(i, facets, sel) && matchesDiscoverFilter(i, filter, wishlist))
     const az = (a: DiscoverItem, b: DiscoverItem) => (a.name ?? a.title).localeCompare(b.name ?? b.title, 'fr')
-    return list.sort((a, b) => sort === 'major' ? Number(isMajorSwitch(b)) - Number(isMajorSwitch(a)) || az(a, b) : sort === 'za' ? az(b, a) : az(a, b))
+    return list.sort((a, b) => sort === 'major' ? Number(isMajorDiscover(b)) - Number(isMajorDiscover(a)) || az(a, b) : sort === 'za' ? az(b, a) : az(a, b))
   }, [items, q, facets, sel, filter, wishlist, sort])
   const sentinel = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -98,11 +99,11 @@ function Catalogue({ d, platform }: { d: DiscoverState; platform: Platform }) {
     <div className="row wrap">
       <label className="row search-field" style={{ flex: '1 1 280px', maxWidth: 380, height: 44, padding: '0 14px', borderRadius: 11, background: 'var(--panel2)', border: '1px solid var(--control-line)' }}><Icon name="search" size={17} /><input aria-label="Rechercher un jeu" placeholder={platform === 'switch' ? 'Rechercher un jeu Switch' : 'Rechercher un jeu PC'} value={q} onChange={e => patch({ q: e.target.value })} style={{ flex: 1, minWidth: 0, border: 0, outline: 'none', background: 'transparent', color: 'var(--text)' }} /></label>
       <FiltersButton items={items} facets={facets} sel={sel} onChange={sel => patch({ sel })} />
-      <Select prefix="Trier par" ariaLabel="Trier les jeux" width={290} value={sort} onChange={sort => patch({ sort })} options={[{ value: 'az', label: 'Nom (A → Z)' }, { value: 'za', label: 'Nom (Z → A)' }, ...(platform === 'switch' ? [{ value: 'major' as const, label: 'Grandes licences en premier' }] : [])]} />
+      <Select prefix="Trier par" ariaLabel="Trier les jeux" width={290} value={sort} onChange={sort => patch({ sort })} options={[{ value: 'az', label: 'Nom (A → Z)' }, { value: 'za', label: 'Nom (Z → A)' }, { value: 'major', label: 'Grandes licences en premier' }]} />
       <button className="btn lottery-btn" onClick={() => setLottery(true)}><Icon name="dice" size={17} /> Au hasard</button>
     </div>
     <div className="row wrap" role="group" aria-label={platform === 'switch' ? 'Filtres Switch' : 'Filtres PC'} style={{ gap: 8 }}>
-      {filters.map(value => <button key={value} className={'chip' + (filter === value ? ' on' : '')} aria-pressed={filter === value} title={value === 'Exclusivités Switch' ? 'Jeux identifiés uniquement sur Nintendo Switch par IGDB' : value === 'Grandes licences' ? 'Mario, Zelda, Pokémon, LEGO et autres grandes séries' : undefined} onClick={() => patch({ filter: value })}>{value}<span className="dim"> {items.filter(i => matchesDiscoverFilter(i, value, wishlist)).length}</span></button>)}
+      {filters.map(value => <button key={value} className={'chip' + (filter === value ? ' on' : '')} aria-pressed={filter === value} title={value === 'Exclusivités Switch' ? 'Jeux identifiés uniquement sur Nintendo Switch par IGDB' : value === 'Grandes licences' ? platform === 'switch' ? 'Mario, Zelda, Pokémon, LEGO et autres grandes séries' : 'GTA, Assassin’s Creed, Call of Duty, LEGO et autres grandes séries' : value === 'AAA' ? 'Sélection de grandes productions PC : GTA, Cyberpunk 2077, Elden Ring…' : undefined} onClick={() => patch({ filter: value })}>{value}<span className="dim"> {items.filter(i => matchesDiscoverFilter(i, value, wishlist)).length}</span></button>)}
     </div>
     <ActiveFilters facets={facets} sel={sel} onChange={sel => patch({ sel })} shown={`${list.length} jeu${list.length > 1 ? 'x' : ''}`} />
     {home && rows.map(row => <section key={row.key} className="strip-sec"><h2 className="sec">{row.title}</h2><div className="strip">{row.items.map(draw)}</div></section>)}

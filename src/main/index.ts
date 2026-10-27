@@ -22,6 +22,7 @@ import { GoFileBrowser } from './gofile'
 import { imagesRoot, localPathOf } from './images'
 import { registerIpc, type MainContext } from './ipc'
 import { launchExe, SessionTracker } from './launcher'
+import { LaunchTransition } from './launchTransition'
 import { Library } from './library'
 import { Overlay } from './overlay'
 import { downloadPopupEvent, systemNotice } from './popups'
@@ -33,7 +34,7 @@ import { Updater } from './updater'
 import { VirusTotal } from './virusTotal'
 import { virusTotalConfigured, virusTotalKey } from './virusTotalKey'
 import { listProcesses, setFastProcessList } from './windows'
-import { closeMainWindow, focusProcesses, helperProcesses, muteProcesses, onGuideButton, startPadHelper, stopXInput, unmuteProcesses, windowTitle, xinputBattery } from './xinput'
+import { closeMainWindow, focusProcesses, helperProcesses, launchGameWindow, muteProcesses, onGuideButton, startPadHelper, stopXInput, unmuteProcesses, windowTitle, xinputBattery } from './xinput'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'appjeux', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }
@@ -59,6 +60,7 @@ let compat: ControllerCompat
 /** Préparation de la manette pour la partie en cours (DS4Windows ouvert par AppJeux, à refermer). */
 let compatLease: CompatLease | null = null
 let overlay: Overlay
+let launchTransition: LaunchTransition
 let emulation: EmulationManager
 /** Session du jeu émulé en cours (émulateur lancé par AppJeux), null pour un jeu PC. */
 let emuSession: EmuSession | null = null
@@ -143,6 +145,7 @@ function restoreSoundLater(gameId: string): void {
 }
 
 function showWindow(): void {
+  launchTransition?.dismiss()
   if (!win) return createWindow()
   // Mode manette pendant une partie : le jeu passe en arrière-plan, son son est coupé le temps du menu.
   if (padMode && tracker) void muteGame()
@@ -164,6 +167,7 @@ function applyLoginItem(s: Settings): void {
 
 /** Ferme les programmes du jeu en cours (ceux que suit la Session). */
 async function stopGame(): Promise<number> {
+  launchTransition?.dismiss()
   if (!tracker) throw new Error('Aucun jeu en cours')
   if (emuSession) return stopEmulated(emuSession)
   // Son rétabli avant la fermeture : sinon Windows garderait le jeu muet pour la prochaine partie. Windows
@@ -399,6 +403,40 @@ function cancelAsks(): void {
 /** Lancement en préparation (manette, Plateforme) : un double appui ne lance pas le jeu deux fois. */
 let launching = false
 
+/** Peint la transition avant de masquer AppJeux ; un problème visuel ne bloque jamais le lancement. */
+async function showLaunchTransition(game: Game): Promise<boolean> {
+  if (library.settings.launchTransition === false) return false
+  try {
+    const f = game.fiche
+    const shown = await launchTransition.show({
+      title: game.customName || f?.title || basename(game.folder),
+      hero: f?.posters?.hero || f?.hero, cover: f?.posters?.cover || f?.cover,
+      logo: f?.posters?.logo || f?.logo, accent: library.settings.accent
+    }, win)
+    if (shown && (library.settings.minimizeToTray || padMode)) win?.hide()
+    return shown
+  } catch (error) {
+    launchTransition.dismiss()
+    debugLog.event('warn', 'Lancement', 'Transition indisponible ; lancement du jeu conservé', String(error))
+    return false
+  }
+}
+
+function watchLaunchTransition(game: Game): void {
+  const sessionTracker = tracker
+  const emulated = emuSession
+  launchTransition.watch(async () => {
+    if (!sessionTracker || tracker !== sessionTracker || library.running?.gameId !== game.id) return null
+    // Pas de nouveau PowerShell à chaque sonde si le helper est momentanément indisponible.
+    const processes = await helperProcesses()
+    if (tracker !== sessionTracker) return null
+    const pids = (processes ?? []).filter(p => sessionTracker.matches(p) && !/^(?:crashreport|crashpad|unins|setup|steamwebhelper)/i.test(p.Name)).map(p => p.ProcessId)
+    const window = await launchGameWindow(pids)
+    if (game.emulation && window && !emulated?.adapter.gameFromWindowTitle(window.title)) return null
+    return window
+  })
+}
+
 async function launch(gameId: string, actionId?: string): Promise<void> {
   const game = library.game(gameId)
   if (library.running) throw new Error('Un jeu est déjà en cours')
@@ -425,10 +463,12 @@ async function startGame(game: Game, action: Game['actions'][number] | undefined
   }
   // Jeux de Plateforme : c'est la Plateforme qui lance le jeu (DRM, mises à jour, connexion).
   const viaPlatform = !action && !!game.launchUri
+  const animated = !action && await showLaunchTransition(game)
   try {
     if (viaPlatform) await shell.openExternal(game.launchUri!)
     else await launchExe(game, action?.exe ?? game.exe, action?.args ?? game.args, action ? '' : game.cwd)
   } catch (e) {
+    if (animated) { launchTransition.dismiss(); showWindow() }
     if (!action) await releaseCompat()
     throw e
   }
@@ -454,12 +494,14 @@ async function startGame(game: Game, action: Game['actions'][number] | undefined
   tracker.idleLimitSec = Math.max(0, library.settings.idlePauseMin) * 60
   tracker.idleSeconds = () => powerMonitor.getSystemIdleTime()
   tracker.start()
+  watchLaunchTransition(game)
   restoreSoundLater(game.id)
   if (library.settings.overlayAutoShow) overlay.show()
 }
 
 /** Fin d'une Session (jeu PC ou émulé) : Temps de jeu enregistré, AppJeux revient, bilan ou avertissement. */
 function finishSession(game: Game, startedAt: number, endedAt: number, seen: boolean): void {
+  launchTransition.dismiss()
   tracker = null
   // Partie finie son coupé : Windows le retiendrait pour ce jeu, il sera rétabli au prochain lancement.
   if (mutedGame) setSoundToRestore([...soundToRestore(), game.id])
@@ -470,7 +512,7 @@ function finishSession(game: Game, startedAt: number, endedAt: number, seen: boo
   // Partie plus courte que la durée minimale : pas comptée non plus, et pas de bilan.
   const counted = library.sessionEnded(game.id, startedAt, seen ? endedAt : startedAt)
   overlay.hide()
-  if (library.settings.restoreAfterSession || padMode) showWindow()
+  if (!seen || library.settings.restoreAfterSession || padMode) showWindow()
   if (seen && counted) win?.webContents.send('session-ended', { gameId: game.id, sec: Math.round((endedAt - shownStart) / 1000) })
   else if (!seen) popup({ kind: 'game-not-started', gameId: game.id })
 }
@@ -512,7 +554,12 @@ async function startEmulated(game: Game): Promise<void> {
   }
   const session = new EmuSession(game.id, adapter)
   debugLog.event('info', 'Émulation', `Lancement avec ${adapter.name}`, { jeu: game.id, format: game.emulation!.format, pleinEcran: command.args.includes('-f') })
-  await emulation.start(session, command)
+  const animated = await showLaunchTransition(game)
+  try { await emulation.start(session, command) }
+  catch (error) {
+    if (animated) { launchTransition.dismiss(); showWindow() }
+    throw error
+  }
   emuSession = session
   const startedAt = Date.now()
   library.sessionStarted(game.id, startedAt, 'starting')
@@ -546,6 +593,7 @@ async function startEmulated(game: Game): Promise<void> {
   // Pas de pause pour inactivité : Windows ne voit pas les appuis de la manette, seule entrée d'un jeu émulé.
   tracker.idleLimitSec = 0
   tracker.start()
+  watchLaunchTransition(game)
   if (library.settings.overlayAutoShow) overlay.show()
 }
 
@@ -702,6 +750,13 @@ app.whenReady().then(() => {
     fpsReady: () => fpsStatus(dataDir)
   })
   applyOverlayHotkey()
+  launchTransition = new LaunchTransition(() => {
+    showWindow()
+    notice('Le jeu met du temps à démarrer. Son lancement continue ; vérifie ses éventuelles fenêtres.')
+  }, async () => {
+    const pids = await gamePids()
+    if (pids.length) await focusProcesses(pids)
+  })
   debug = new DebugService(() => ({ library: { ...library.snapshot(), steam: steamLibrary.state }, discover: discover.state().items, downloads: downloads.list() }), { data: app.getPath('userData'), images: imagesRoot(), version: app.getVersion() })
   registerIpc(ctx, trustedPage)
   createWindow()
@@ -750,6 +805,7 @@ app.on('before-quit', () => {
   debug?.stop(); stopNodeDebug(); stopConsoleDebug(); stopChromiumDebug()
   quitting = true
   globalShortcut.unregisterAll()
+  launchTransition?.destroy()
   overlay?.destroy()
   downloads?.stop()
   stopExtractions()

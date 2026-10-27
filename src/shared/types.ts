@@ -390,6 +390,8 @@ export interface Settings {
   accent: string
   coverSize: 'small' | 'medium' | 'large'
   minimizeToTray: boolean
+  /** Écran plein écran pendant le démarrage du jeu, quittable sans arrêter le lancement. */
+  launchTransition: boolean
   restoreAfterSession: boolean
   autoStart: boolean
   scanOnStart: boolean

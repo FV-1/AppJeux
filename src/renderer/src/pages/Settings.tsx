@@ -347,6 +347,7 @@ export function Settings({ section }: { section?: string }) {
                 ['autoStart', 'Démarrer avec Windows'],
                 ['scanOnStart', 'Scanner les dossiers de bibliothèque au démarrage'],
                 ['minimizeToTray', "Réduire AppJeux au lancement d'un jeu"],
+                ['launchTransition', 'Animation plein écran au lancement des jeux'],
                 ['restoreAfterSession', 'Réafficher AppJeux à la fin de la partie']
               ] as const
             ).map(([k, label]) => (

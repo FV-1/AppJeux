@@ -4,6 +4,15 @@
 
 ## Non publié
 
+## 0.9.9 — 27/10/2026
+
+Transition plein ecran au lancement des jeux PC et Switch, avec visuels du jeu et sortie rapide ; filtres PC Grandes licences et AAA.
+
+- Lancement PC et Nintendo Switch : écran plein écran aux visuels du jeu, fond animé discret et indicateur de chargement ; passage à une fenêtre de jeu visible et stable, avec contrôle propre à Eden.
+- Transition quittable avec Échap, B / Retour ou Masquer sans arrêter le jeu ; accès aux fenêtres lors d’un démarrage lent, repli borné à trois minutes et respect d’Alt+Tab, des boîtes de dialogue et de la réduction des mouvements. Activation dans Paramètres › Général.
+
+- Découvrir PC : filtres Grandes licences et AAA, sélection d’une licence dans le menu Filtres et tri Grandes licences en premier ; critères PC/Switch indépendants et sélection AAA distincte de la popularité d’une série.
+
 ## 0.9.8 — 27/10/2026
 
 Jaquettes epurees avec icones de plateforme, progression des telechargements dans les fiches et textes redondants retires.
