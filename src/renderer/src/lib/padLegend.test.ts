@@ -5,6 +5,14 @@ const base: LegendState = { keyboard: false, lottery: false, overlay: false, fic
 const labels = (l: Partial<LegendState>) => padLegend({ ...base, ...l }).map(([, , label]) => label)
 
 describe('Légende du mode manette', () => {
+  it('Statistiques : X ouvre les détails sans proposer Jouer ni Favori', () => {
+    expect(labels({ tab: 'stats' })).toEqual(['Détails du jeu', 'Jeux', 'Onglets', 'Retour'])
+    expect(labels({ tab: 'stats', statsDetail: true })).toEqual(['Défiler', 'Retour'])
+  })
+  it('Téléchargements : les commandes suivent l’état de la sélection', () => {
+    expect(labels({ tab: 'downloads', downloadPrimary: 'Relancer', downloadHistory: true })).toEqual(['Relancer', 'Effacer l’historique', 'Onglets', 'Retour'])
+    expect(labels({ tab: 'downloads', downloadPrimary: 'Pause', downloadStop: true })).toEqual(['Pause', 'Arrêter', 'Onglets', 'Retour'])
+  })
   it('Accueil : jouer, favori, actions, défilement et menu', () => {
     expect(labels({})).toEqual(['Jouer', 'Favori', 'Actions', 'Défiler', 'Onglets', 'Menu'])
     expect(labels({ running: true, favorite: true })[0]).toBe('Reprendre')

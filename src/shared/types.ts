@@ -710,6 +710,8 @@ export interface Api {
   downloadList(): Promise<DownloadTask[]>
   downloadStart(sourceId: string): Promise<void>
   downloadAction(id: string, action: DownloadAction): Promise<void>
+  /** Efface uniquement les lignes inactives de l'historique, jamais les fichiers ni les jeux. */
+  downloadClearHistory(): Promise<number>
   virusTotalConfigured(): Promise<boolean>
   virusTotalSetKey(key: string): Promise<void>
 
@@ -852,7 +854,7 @@ export interface Api {
 }
 
 export interface DownloadSource { id: string; title: string; name: string; bytes: number; direct: boolean }
-export type DownloadAction = 'pause' | 'resume' | 'cancel' | 'remove' | 'show' | 'host' | 'import' | 'check' | 'upload-scan' | 'security-report' | 'import-unverified'
+export type DownloadAction = 'pause' | 'resume' | 'cancel' | 'restart' | 'remove' | 'show' | 'host' | 'import' | 'check' | 'upload-scan' | 'security-report' | 'import-unverified'
 export interface VirusTotalResult {
   status: 'hashing' | 'checking' | 'uploading' | 'pending' | 'no-detections' | 'flagged' | 'unknown' | 'error' | 'not-configured'
   message: string

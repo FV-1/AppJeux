@@ -9,6 +9,7 @@ import { rename, unlink } from 'node:fs/promises'
 import type { File } from 'megajs'
 import { catalogue } from './catalogue'
 import type { AskOptions, DownloadAction, DownloadSource, DownloadTask } from '@shared/types'
+import { canClearDownloadHistory } from '@shared/downloadControls'
 import { safeDownloadName } from './downloadImport'
 import { isGoFileUrl, type GoFileAccess } from './gofile'
 
@@ -46,6 +47,7 @@ export class Downloads {
   private asking = new Set<string>()
   private importQueue: Promise<void> = Promise.resolve()
   private httpJobs = new Map<string, HttpJob>()
+  private cleanup = new Map<string, Promise<void>>()
   private file = join(app.getPath('userData'), 'telechargements.json')
   private sources = catalogue().entries.flatMap(entry => {
     const files = entry.fichiers as { id: string; nom: string; taille?: number; directDownloadUrl?: string }[]
@@ -82,7 +84,7 @@ export class Downloads {
         if (t.status === 'downloading' || t.status === 'paused' || t.resumable) {
           t.status = 'error'; t.error = 'Application fermée : relancer le téléchargement.'
           // Morceau MEGA laissé par la fermeture : il ne peut pas reprendre et occupe souvent plusieurs Go.
-          void unlink(t.path + '.appjeux-part').catch(() => undefined)
+          this.cleanupPart(t, t.path + '.appjeux-part')
         }
         t.speed = 0; t.resumable = false; t.notice = undefined
         if (t.importStatus === 'checking' || t.importStatus === 'extracting' || t.importStatus === 'scanning') { t.importStatus = 'error'; t.importMessage = 'Traitement interrompu à la fermeture. Clique sur Extraire et scanner pour réessayer.' }
@@ -139,7 +141,7 @@ export class Downloads {
           }
         }
         if (state === 'interrupted') task.error = 'Téléchargement interrompu (lien expiré, réseau ou espace disque). Relance-le.'
-        if (state !== 'completed') void unlink(part).catch(() => undefined)
+        if (state !== 'completed') this.cleanupPart(task, part)
         this.active.delete(task.id); this.save()
         if (task.status === 'completed') void this.finishTask(task)
         else if (task.status === 'error') this.options.onFinished?.(task)
@@ -188,6 +190,7 @@ export class Downloads {
     if (source.url && this.pending.has(source.url)) throw new Error('Le précédent transfert est encore en préparation. Réessaie dans un instant.')
     this.starting.add(id)
     try {
+      await Promise.all(this.tasks.filter(t => t.sourceId === id).map(t => this.cleanup.get(t.id)))
       const configuredFolder = this.options.folder?.(id).trim()
       const gameName = id.startsWith('nx:') ? source.title.replace(/ · Nintendo Switch$/, '') : source.title
       // Les ROM seules vont directement dans le dossier déjà visible par Eden.
@@ -274,6 +277,7 @@ export class Downloads {
     try {
       // Bibliothèque MEGA chargée au premier téléchargement MEGA seulement.
       const mega = await import('megajs')
+      if (abort.signal.aborted) return
       const root = mega.File.fromURL(url)
       let timer: ReturnType<typeof setTimeout> | undefined
       try {
@@ -332,7 +336,7 @@ export class Downloads {
     } catch (e) { if (task.status !== 'cancelled') { task.status = 'error'; task.error = `MEGA : ${message(e)}` } }
     finally {
       this.mega.delete(task.id); this.lastProgress.delete(task.id); task.speed = 0; task.resumable = false
-      if (task.status !== 'completed') await unlink(task.path + '.appjeux-part').catch(() => undefined)
+      if (task.status !== 'completed') await this.cleanupPart(task, task.path + '.appjeux-part')
       this.save()
     }
     if (task.status === 'completed') await this.finishTask(task)
@@ -392,6 +396,7 @@ export class Downloads {
   action(id: string, action: DownloadAction): void | Promise<void> {
     const task = this.tasks.find(t => t.id === id)
     if (!task) throw new Error('Téléchargement inconnu')
+    if (action === 'restart' || (action === 'resume' && (task.status === 'cancelled' || (task.status === 'error' && !task.resumable)))) return this.restart(task)
     if (action === 'security-report') {
       if (!/^[a-f0-9]{64}$/.test(task.virusTotal?.sha256 ?? '')) throw new Error('Calcule d’abord l’empreinte du fichier.')
       return shell.openExternal('https://www.virustotal.com/gui/file/' + task.virusTotal!.sha256)
@@ -426,22 +431,26 @@ export class Downloads {
       if (!shown) throw new Error('Le fichier a été déplacé ou supprimé')
       shell.showItemInFolder(shown); return
     }
+    if (!['pause', 'resume', 'cancel'].includes(action)) throw new Error('Commande de téléchargement inconnue')
+    if (task.status === 'completed') throw new Error('Ce téléchargement est terminé')
     const mega = this.mega.get(id)
     if (mega) {
       if (action === 'pause') { mega.stream?.pause(); task.status = 'paused'; task.speed = 0 }
       if (action === 'resume') { task.status = 'downloading'; const release = mega.release; mega.release = undefined; release?.(); mega.stream?.resume() }
-      if (action === 'cancel') { task.status = 'cancelled'; mega.abort.abort() }
+      if (action === 'cancel') { task.status = 'cancelled'; task.speed = 0; task.resumable = false; mega.abort.abort() }
       this.save(); return
     }
     const job = this.httpJobs.get(id)
     if (job) {
       task.status = action === 'cancel' ? 'cancelled' : action === 'pause' ? 'paused' : 'downloading'
+      task.speed = 0
       if (action === 'cancel') { task.notice = undefined; this.expired.add(job.url); this.endHttp(id) }
       this.save(); return
     }
     const pendingEntry = [...this.pending.entries()].find(([, p]) => p.id === id)
     if (pendingEntry) {
       task.status = action === 'cancel' ? 'cancelled' : action === 'pause' ? 'paused' : 'downloading'
+      task.speed = 0
       this.save(); return
     }
     const item = this.active.get(id)
@@ -453,6 +462,38 @@ export class Downloads {
     }
     if (action === 'cancel') item.cancel()
     this.save()
+  }
+
+  private cleanupPart(task: DownloadTask, path: string): Promise<void> {
+    const work = unlink(path).catch(() => undefined).finally(() => { if (this.cleanup.get(task.id) === work) this.cleanup.delete(task.id) })
+    this.cleanup.set(task.id, work)
+    return work
+  }
+
+  private async restart(task: DownloadTask): Promise<void> {
+    if (task.status !== 'cancelled' && task.status !== 'error') throw new Error('Arrête le transfert avant de le relancer')
+    if (task.resumable) throw new Error('Arrête ou reprends ce transfert avant de le relancer')
+    // L'arrêt du flux et le nettoyage du morceau doivent finir avant de réutiliser le même chemin.
+    for (let i = 0; i < 50 && (this.active.has(task.id) || this.mega.has(task.id)); i++) await new Promise(resolve => setTimeout(resolve, 100))
+    if (this.active.has(task.id) || this.mega.has(task.id)) throw new Error('Le transfert précédent finit de s’arrêter. Réessaie dans un instant.')
+    await this.cleanup.get(task.id)
+    await this.start(task.sourceId)
+  }
+
+  private historyEntry(task: DownloadTask): boolean {
+    return canClearDownloadHistory(task) && !this.active.has(task.id) && !this.mega.has(task.id) && !this.httpJobs.has(task.id) &&
+      !this.processing.has(task.id) && !this.asking.has(task.id) && !this.cleanup.has(task.id) && !this.starting.has(task.sourceId)
+  }
+
+  async clearHistory(): Promise<number> {
+    const ids = new Set(this.tasks.filter(t => this.historyEntry(t)).map(t => t.id))
+    if (!ids.size) return 0
+    const answer = await this.ask({ tone: 'info', title: 'Effacer l’historique', message: `Retirer ${ids.size} téléchargement${ids.size > 1 ? 's' : ''} de l’historique ?`, detail: 'Les fichiers et les jeux sont conservés. Les transferts, vérifications et extractions en cours restent dans la liste.', buttons: ['Annuler', 'Effacer l’historique'], defaultId: 0, cancelId: 0 })
+    if (answer !== 1) return 0
+    const before = this.tasks.length
+    this.tasks = this.tasks.filter(t => !ids.has(t.id) || !this.historyEntry(t))
+    this.save()
+    return before - this.tasks.length
   }
   /** Retire un téléchargement de la liste (en l'arrêtant s'il est en cours), avec ou sans son fichier. */
   private async remove(task: DownloadTask): Promise<void> {

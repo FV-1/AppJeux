@@ -279,7 +279,9 @@ const dayStart = (t: number) => {
 /** Jeux les plus joués (sélectionnables dans l'onglet Statistiques). */
 export const topGames = (games: Game[]) => games.filter((g) => g.playtimeSec > 0).sort((a, b) => b.playtimeSec - a.playtimeSec).slice(0, 8)
 
-export function StatsView({ games, index }: { games: Game[]; index: number }) {
+export function StatsView({ games, index, onDetails }: { games: Game[]; index: number; onDetails: (game: Game, index: number) => void }) {
+  const topRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { topRef.current?.children[index]?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' }) }, [index])
   const today = dayStart(Date.now())
   const sessions = games.flatMap((g) => g.sessions.map((s) => ({ ...s, game: g })))
   const total = games.reduce((n, g) => n + g.playtimeSec, 0)
@@ -332,16 +334,16 @@ export function StatsView({ games, index }: { games: Game[]; index: number }) {
       </div>
       <h2>Les plus joués</h2>
       {top.length ? (
-        <div className="bp-stat-top">
+        <div className="bp-stat-top" ref={topRef}>
           {top.map((g, i) => (
-            <div key={g.id} className={'bp-stat-game' + (i === index ? ' focus' : '')}>
+            <button key={g.id} className={'bp-stat-game' + (i === index ? ' focus' : '')} aria-label={`Statistiques de ${displayName(g)}`} onClick={() => onDetails(g, i)}>
               <Cover src={visual(g, 'cover', i === index && settled === index)} title={displayName(g)} missing={g.missing} />
               <b>{displayName(g)}</b>
               <span className="bar">
                 <i style={{ width: `${(g.playtimeSec / topMax) * 100}%` }} />
               </span>
               <small>{playtime(g.playtimeSec)}</small>
-            </div>
+            </button>
           ))}
         </div>
       ) : (

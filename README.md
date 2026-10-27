@@ -72,6 +72,8 @@ Après extraction et Scan réussis, l’archive téléchargée et toutes ses par
 
 L’onglet Téléchargements et la Fiche affichent la progression, le volume transféré, la taille totale, le débit et le temps restant estimé, avec Pause, Reprendre, Arrêter et Afficher le fichier. L’historique est conservé dans `telechargements.json` dans le dossier de données. Fermer la fenêtre pendant un transfert garde AppJeux dans la zone de notification ; Quitter arrête les transferts. Après avoir quitté, les transferts interrompus doivent être relancés.
 
+**Relancer** redémarre un transfert arrêté ou non reprenable depuis sa source d’origine, en attendant la fin de l’arrêt et du nettoyage de son ancien morceau. **Effacer l’historique**, disponible sur bureau et à la manette, retire les lignes inactives après confirmation sans supprimer les fichiers ni les jeux installés. Les transferts reprenables, les traitements actifs et les archives en attente d’autres parties sont conservés.
+
 La fiche d’un jeu garde une seule action principale **Télécharger**. Le poids apparaît dans la ligne de statistiques avec la sortie, la note IGDB et les genres. Pendant un transfert, une barre compacte apparaît directement dans la fiche, avec progression, débit et commandes de pause, reprise et arrêt. **Voir le téléchargement** ramène à cette barre ; le bouton **Détails** ouvre le suivi central dans Téléchargements. Le suivi reste disponible pendant le chargement des métadonnées. Si plusieurs fichiers sont proposés, le bouton principal ouvre le choix des fichiers. La grille Switch utilise des jaquettes plus compactes, rognées dans leur cadre arrondi, sans texte de destination ni compteur de jeux supplémentaire au-dessus des filtres.
 
 GoFile : lorsqu’un lien renvoie d’abord une page HTML, AppJeux charge le site normal dans sa propre session de navigation puis réessaie le téléchargement (trois tentatives maximum). Les cookies de Chrome ne sont pas importés, et aucune API Premium n’est utilisée. Si une intervention sur le site est nécessaire, une fenêtre GoFile s’ouvre ; le téléchargement du fichier choisi rejoint ensuite le suivi d’AppJeux. Arrêter annule également la préparation. Les liens du catalogue sont conservés : une redirection HTML n’est pas considérée à elle seule comme la preuve d’un lien expiré.
@@ -87,6 +89,18 @@ Avec une clé et la vérification automatique activée, chaque archive est lue e
 Une recherche transmet seulement l’empreinte. Le bouton **Envoyer l’archive pour analyse…** transmet son contenu uniquement après confirmation : VirusTotal peut le partager avec ses partenaires et utilisateurs autorisés. Cet envoi est limité à 650 Mo ; au-delà, seule la recherche d’un rapport existant est possible. Après envoi, **Actualiser l’analyse** permet de récupérer le verdict. L’[API publique](https://docs.virustotal.com/reference/public-vs-premium-api) est gratuite pour un usage personnel non commercial et limitée à 4 requêtes/minute et 500/jour ; AppJeux espace les requêtes et affiche les dépassements de quota.
 
 Un résultat sans détection ne garantit pas l’absence de virus et une analyse d’archive peut ne pas couvrir tous ses fichiers internes. Le SHA-256 identifie les octets téléchargés ; sans empreinte de référence publiée par l’éditeur, il ne prouve pas leur authenticité. Le contrôle d’intégrité de décompression (CRC selon le format) est effectué lors de l’extraction ; une erreur empêche l’ajout automatique à la bibliothèque.
+
+## Interface en mode manette
+
+L’accueil propose une rangée **Nintendo Switch** pour les jeux Switch de la Bibliothèque. La barre supérieure garde Accueil, Bibliothèque et Découvrir en texte ; Téléchargements, Statistiques et Options utilisent des icônes avec libellés accessibles. Les onglets restent parcourables avec LB / RB et à la souris.
+
+**Options** ouvre une grille de catégories : Manette, Vibrations et DualSense, Audio, Affichage et Démarrage. Les directions choisissent une catégorie et A l’ouvre ; B revient à sa catégorie, en conservant la dernière ligne sélectionnée. Les réglages et diagnostics existants sont conservés, ainsi que l’activation de l’animation de lancement.
+
+Dans **Téléchargements**, A propose Pause, Reprendre ou Relancer selon l’état de la ligne ; X arrête après un second appui et Y propose d’effacer l’historique. Les commandes en attente sont protégées contre les doubles appuis, la sélection reste attachée à son transfert et les boutons restent accessibles à la souris.
+
+Dans **Statistiques**, X ou A ouvre les chiffres du jeu sélectionné, sans le lancer ni modifier ses favoris. Le détail montre le temps total, les sessions enregistrées, la moyenne, le record, l’activité des quatorze derniers jours et les dernières sessions. Les statistiques par session utilisent les sessions AppJeux, indépendamment du compteur global Steam. B ferme ce détail.
+
+Les grilles et les rangées ne montent que les jaquettes proches de la sélection. Les cartes inchangées sont mémorisées, les fonds attendent une courte stabilisation du curseur et les bandes-annonces sont chargées seulement sur les écrans concernés. Une réponse vidéo tardive d’un ancien jeu ne remplace plus celle du jeu sélectionné.
 
 ## Compatibilité manette (DualSense)
 

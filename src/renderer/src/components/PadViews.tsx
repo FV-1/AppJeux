@@ -1,6 +1,6 @@
 // Mode manette : éléments d'affichage (jaquettes, grille de la Bibliothèque, panneau d'actions, Fiche complète).
 import { formatReleaseDate } from '@shared/dates'
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { memo, useEffect, useRef, useState, type RefObject } from 'react'
 import { PLATFORM_NAMES, type Game } from '@shared/types'
 import { useSettled, visual } from '../lib/visual'
 import { ago, displayName, hue, playtime, size, sourceName, sourceTag } from '../lib/format'
@@ -41,7 +41,7 @@ export const letterOf = (g: Game) => {
   return /[A-Z]/.test(c) ? c : '#'
 }
 
-export function Card({ game: g, focus, width }: { game: Game; focus: boolean; width: number }) {
+export const Card = memo(function Card({ game: g, focus, width }: { game: Game; focus: boolean; width: number }) {
   // La jaquette animée ne démarre que si la sélection reste dessus un instant.
   const animate = useSettled(focus, 700) === true && focus
   return (
@@ -51,7 +51,7 @@ export function Card({ game: g, focus, width }: { game: Game; focus: boolean; wi
       {focus && <span className="bp-card-name">{displayName(g)}</span>}
     </div>
   )
-}
+})
 
 /** Le jeu sélectionné, en grand. */
 export function Spotlight({ game: g, style, running }: { game: Game; style: PadStyle; running: boolean }) {
@@ -116,6 +116,9 @@ export function LibraryGrid({
 }) {
   const g = games[index]
   const rowOf = Math.floor(index / cols)
+  const firstRow = Math.max(0, rowOf - 2)
+  const start = firstRow * cols
+  const end = Math.min(games.length, (rowOf + Math.ceil(window.innerHeight / GRID_ROW) + 2) * cols)
   const barRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (bar != null) barRef.current?.children[bar]?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' })
@@ -155,10 +158,10 @@ export function LibraryGrid({
         {games.length ? (
           <div
             className="bp-lib-grid"
-            style={{ gridTemplateColumns: `repeat(${cols}, ${GRID_W}px)`, transform: `translateY(${-Math.max(0, rowOf - 1) * GRID_ROW}px)` }}
+            style={{ gridTemplateColumns: `repeat(${cols}, ${GRID_W}px)`, transform: `translateY(${(firstRow - Math.max(0, rowOf - 1)) * GRID_ROW}px)` }}
           >
-            {games.map((x, i) => (
-              <Card key={x.id} game={x} focus={gridFocus && i === index} width={GRID_W} />
+            {games.slice(start, end).map((x, i) => (
+              <Card key={x.id} game={x} focus={gridFocus && start + i === index} width={GRID_W} />
             ))}
           </div>
         ) : (

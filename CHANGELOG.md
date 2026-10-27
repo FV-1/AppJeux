@@ -4,6 +4,15 @@
 
 ## Non publié
 
+## 0.9.10 — 27/10/2026
+
+Mode manette simplifie : sous-menus, accueil Switch, statistiques detaillees et telechargements avec relance et nettoyage de l historique.
+
+- Mode manette : Options réparties en sous-menus, navigation sur une grille de catégories et retour conservant la sélection ; icônes pour Téléchargements, Statistiques et Options dans la barre supérieure.
+- Accueil manette : rangée Nintendo Switch dédiée aux jeux de la Bibliothèque. Statistiques : X et A ouvrent les chiffres du jeu, sans action Jouer ni modification des favoris.
+- Téléchargements : relance des transferts arrêtés ou non reprenables, commandes contextuelles et protection des doubles appuis ; nettoyage confirmé de l’historique sans supprimer les fichiers ni les jeux, sur bureau et à la manette.
+- Fluidité manette : jaquettes limitées aux zones proches de la sélection, cartes mémorisées, fonds différés pendant les déplacements rapides et protection contre les réponses vidéo arrivant en retard.
+
 ## 0.9.9 — 27/10/2026
 
 Transition plein ecran au lancement des jeux PC et Switch, avec visuels du jeu et sortie rapide ; filtres PC Grandes licences et AAA.

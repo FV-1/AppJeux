@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { DownloadAction, DownloadTask } from '@shared/types'
+import { downloadPrimary } from '@shared/downloadControls'
 import { useApp } from '../lib/app'
 import { downloadBytes, downloadTitle, useDownloads } from '../lib/downloads'
 import { size } from '../lib/format'
@@ -20,6 +21,7 @@ export function DownloadProgress({ task, hidePath = false }: { task: DownloadTas
   const [busy, setBusy] = useState(false)
   const percent = task.total > 0 ? Math.min(100, task.received / task.total * 100) : undefined
   const active = task.status === 'downloading' || task.status === 'paused'
+  const primary = downloadPrimary(task)
   const importing = task.importStatus === 'waiting' || task.importStatus === 'checking' || task.importStatus === 'extracting' || task.importStatus === 'scanning'
   async function action(action: DownloadAction) {
     setBusy(true)
@@ -41,8 +43,8 @@ export function DownloadProgress({ task, hidePath = false }: { task: DownloadTas
     {task.archiveDeleted && <small className="muted">Archive supprimée après extraction réussie.</small>}
     {task.archiveCleanupError && <p className="download-error">{task.archiveCleanupError}</p>}
     <div className="row wrap">
-      {active && <><button className="btn btn-sm" disabled={busy} onClick={() => action(task.status === 'paused' ? 'resume' : 'pause')}>{task.status === 'paused' ? 'Reprendre' : 'Pause'}</button><button className="btn btn-sm" disabled={busy} onClick={() => action('cancel')}>Arrêter</button></>}
-      {task.status === 'error' && task.resumable && <><button className="btn btn-sm" disabled={busy} onClick={() => action('resume')}>Reprendre</button><button className="btn btn-sm" disabled={busy} onClick={() => action('cancel')}>Arrêter</button></>}
+      {primary && <button className="btn btn-sm" disabled={busy} onClick={() => action(primary.action)}>{primary.label}</button>}
+      {(active || (task.status === 'error' && task.resumable)) && <button className="btn btn-sm" disabled={busy} onClick={() => action('cancel')}>Arrêter</button>}
       {task.status === 'completed' && <button className="btn btn-sm" disabled={busy} onClick={() => action('show')}><Icon name="folder" size={15} /> {task.archiveDeleted ? 'Ouvrir le dossier du jeu' : 'Afficher le fichier'}</button>}
       {task.status === 'completed' && !task.gameId && <button className="btn btn-sm" disabled={busy || importing} onClick={() => action('import')}>{importing ? 'Traitement en cours…' : 'Extraire et scanner'}</button>}
       {task.status === 'completed' && !task.gameId && task.importStatus === 'blocked' && <button className="btn btn-sm" disabled={busy || importing} onClick={() => action('import-unverified')}>Extraire malgré l’avertissement…</button>}

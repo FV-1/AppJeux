@@ -20,6 +20,7 @@ const api: Api = {
   downloadList: call('downloadList'),
   downloadStart: call('downloadStart'),
   downloadAction: call('downloadAction'),
+  downloadClearHistory: call('downloadClearHistory'),
   virusTotalConfigured: call('virusTotalConfigured'),
   virusTotalSetKey: call('virusTotalSetKey'),
   emulators: call('emulators'),

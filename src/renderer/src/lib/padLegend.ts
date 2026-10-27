@@ -22,6 +22,11 @@ export interface LegendState {
   /** Le jeu sélectionné est en cours / en favori. */
   running: boolean
   favorite: boolean
+  statsDetail?: boolean
+  optionSection?: boolean
+  downloadPrimary?: string
+  downloadStop?: boolean
+  downloadHistory?: boolean
 }
 
 export function padLegend(l: LegendState): LegendItem[] {
@@ -49,15 +54,18 @@ export function padLegend(l: LegendState): LegendItem[] {
     ]
   if (!l.overlay && !l.fiche && l.tab === 'downloads')
     return [
-      ['a', 'A', 'Pause / Reprendre'],
-      ['x', 'X', 'Arrêter'],
+      ...(l.downloadPrimary ? [['a', 'A', l.downloadPrimary] as LegendItem] : []),
+      ...(l.downloadStop ? [['x', 'X', 'Arrêter'] as LegendItem] : []),
+      ...(l.downloadHistory ? [['y', 'Y', 'Effacer l’historique'] as LegendItem] : []),
       ['lr', 'LB RB', 'Onglets'],
       ['b', 'B', 'Retour']
     ]
   if (l.overlay) return [['a', 'A', 'Valider'], ...adjust, ...(l.renamable ? ([['x', 'X', 'Renommer']] as LegendItem[]) : []), ['b', 'B', 'Retour']]
   if (l.fiche)
     return [...play, ['lr', 'LB RB', 'Sections'], l.fiche.tab === 1 ? ['lr', '← →', 'Captures'] : ['lr', '↑ ↓', 'Défiler'], ['b', 'B', 'Retour']]
-  if (l.tab === 'options') return [['a', 'A', 'Changer'], ...adjust, ['lr', 'LB RB', 'Onglets'], ['b', 'B', 'Retour']]
+  if (l.statsDetail) return [['lr', '↑ ↓', 'Défiler'], ['b', 'B', 'Retour']]
+  if (l.tab === 'stats') return [['x', 'X', 'Détails du jeu'], ['lr', '← →', 'Jeux'], ['lr', 'LB RB', 'Onglets'], ['b', 'B', 'Retour']]
+  if (l.tab === 'options') return [['a', 'A', l.optionSection ? 'Changer' : 'Ouvrir'], ...adjust, ['lr', 'LB RB', 'Onglets'], ['b', 'B', 'Retour']]
   if (l.tab === 'library' && l.libBar != null)
     return [
       ['a', 'A', l.libBarSearch ? 'Rechercher' : 'Filtrer'],

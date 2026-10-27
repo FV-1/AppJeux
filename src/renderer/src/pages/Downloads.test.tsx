@@ -30,6 +30,6 @@ describe('Page Téléchargements', () => {
     const api = fakeApi({ downloadList: async () => [task('Hades', { status: 'error', error: 'Quota MEGA dépassé' })], downloadSources: async () => [] })
     renderWithApp(<DownloadsPage />, appState({}, { downloadFolder: 'D:\Jeux' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Relancer' }))
-    expect(api.downloadStart).toHaveBeenCalledWith('Hades:0')
+    expect(api.downloadAction).toHaveBeenCalledWith('Hades', 'restart')
   })
 })

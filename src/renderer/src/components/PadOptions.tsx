@@ -18,6 +18,20 @@ const GLYPH_NAMES: ['auto' | 'xbox' | 'ps', string][] = [
 const SAVER_DELAYS = [0, 2, 5, 10, 20]
 const DEADZONES = [0.15, 0.25, 0.35, 0.5, 0.65, 0.8]
 
+export const PAD_OPTION_SECTIONS = [
+  { id: 'controller', label: 'Manette', hint: 'Boutons, sticks et diagnostic', keys: ['glyphs', 'dz', 'test-pad', 'diag-manette'] },
+  { id: 'feedback', label: 'Vibrations et DualSense', hint: 'Vibrations, gâchettes et lumière', keys: ['vib', 'vib-force', 'test-vib', 'light', 'trig', 'test-trig'] },
+  { id: 'audio', label: 'Audio', hint: 'Sons de navigation', keys: ['sons', 'son-theme'] },
+  { id: 'display', label: 'Affichage', hint: 'Taille, vidéos et économiseur', keys: ['taille', 'video', 'saver'] },
+  { id: 'startup', label: 'Démarrage', hint: 'Windows et lancement des jeux', keys: ['startup', 'transition'] }
+] as const
+export type PadOptionSection = typeof PAD_OPTION_SECTIONS[number]['id']
+export function optionMenu(options: PanelItem[], section: PadOptionSection | null, open: (id: PadOptionSection) => void): PanelItem[] {
+  if (!section) return [...PAD_OPTION_SECTIONS.map(s => ({ key: s.id, label: s.label, hint: s.hint, run: () => open(s.id) })), ...options.filter(o => o.key === 'quitter')]
+  const keys: readonly string[] = PAD_OPTION_SECTIONS.find(s => s.id === section)!.keys
+  return keys.flatMap(key => options.filter(o => o.key === key))
+}
+
 /** Lignes de l'onglet Options ; ← → règlent les valeurs, A les change ou lance l'action. */
 export function padOptions({ s, setting, toast, openTest, onExit }: {
   s: Settings
@@ -129,6 +143,7 @@ export function padOptions({ s, setting, toast, openTest, onExit }: {
       run: () => setting({ padScreensaver: cycle(SAVER_DELAYS, nudge(SAVER_DELAYS, s.padScreensaver, 0), 1) })
     },
     { key: 'startup', label: 'Démarrer Windows en mode manette', checked: s.padStartup, run: () => setting({ padStartup: !s.padStartup }) },
+    { key: 'transition', label: 'Animation de lancement des jeux', checked: s.launchTransition !== false, run: () => setting({ launchTransition: s.launchTransition === false }) },
     { key: 'video', label: 'Bande-annonce en fond', checked: s.heroVideo, run: () => setting({ heroVideo: !s.heroVideo }) },
     {
       key: 'taille',
@@ -141,14 +156,14 @@ export function padOptions({ s, setting, toast, openTest, onExit }: {
   ]
 }
 
-export function PadOptionsView({ options, index, listRef }: { options: PanelItem[]; index: number; listRef: Ref<HTMLDivElement> }) {
+export function PadOptionsView({ options, index, listRef, section, onBack, onChoose }: { options: PanelItem[]; index: number; listRef: Ref<HTMLDivElement>; section: PadOptionSection | null; onBack: () => void; onChoose: (index: number) => void }) {
   return (
-    <section className="bp-options fade-in">
-      <h1>Options</h1>
-      <div className="bp-options-list" ref={listRef}>
+    <section className={'bp-options fade-in' + (!section ? ' bp-option-categories' : '')}>
+      <div className="bp-options-heading">{section && <button className="bp-back" aria-label="Retour aux catégories" onClick={onBack}><Icon name="back" size={24} /></button>}<h1>{section ? PAD_OPTION_SECTIONS.find(s => s.id === section)?.label : 'Options'}</h1></div>
+      <div className={'bp-options-list' + (!section ? ' categories' : '')} ref={listRef}>
         {options.map((o, i) => (
-          <div key={o.key} className={'bp-option' + (i === index ? ' focus' : '')}>
-            <span>{o.label}</span>
+          <button key={o.key} className={'bp-option' + (i === index ? ' focus' : '')} aria-label={o.value ? `${o.label} : ${o.value}` : o.label} aria-description={o.hint} aria-pressed={o.checked} onClick={() => onChoose(i)}>
+            <span className="bp-option-label">{o.label}{o.hint && <small>{o.hint}</small>}</span>
             {o.checked != null ? (
               <span className={'bp-switch' + (o.checked ? ' on' : '')} />
             ) : o.value != null ? (
@@ -160,11 +175,8 @@ export function PadOptionsView({ options, index, listRef }: { options: PanelItem
             ) : (
               <Icon name="forward" size={20} />
             )}
-          </div>
+          </button>
         ))}
-        <p className="bp-help">
-          Clavier : flèches pour naviguer · Entrée = A · Échap = B · F = X · I = Y · Q / E = LB / RB · Page ↑ / ↓ = LT / RT · S = View · M = Menu
-        </p>
       </div>
     </section>
   )

@@ -23,6 +23,7 @@ export const downloadsHandlers = (ctx: MainContext) =>
       await ctx.downloads.start(id)
     },
     downloadAction: (id, action) => ctx.downloads.action(id, action),
+    downloadClearHistory: () => ctx.downloads.clearHistory(),
     virusTotalConfigured: () => virusTotalConfigured(),
     virusTotalSetKey: (key) => { debugLog.protect(key); setVirusTotalKey(key) }
   }) satisfies Partial<Handlers>

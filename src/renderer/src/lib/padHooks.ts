@@ -8,6 +8,7 @@ const trailerCache = new Map<string, Trailer | undefined>()
 export function useFocusTrailer(game?: Game): Trailer | undefined {
   const [trailer, setTrailer] = useState<Trailer>()
   useEffect(() => {
+    let alive = true
     setTrailer(undefined)
     if (!game) return
     const id = game.id
@@ -15,14 +16,15 @@ export function useFocusTrailer(game?: Game): Trailer | undefined {
       if (trailerCache.has(id)) return setTrailer(trailerCache.get(id))
       window.api.gameTrailers(id).then(
         (list) => {
+          if (!alive) return
           const t = list.find((x) => x.hls)
           trailerCache.set(id, t)
           setTrailer(t)
         },
-        () => trailerCache.set(id, undefined)
+        () => { if (alive) trailerCache.set(id, undefined) }
       )
     }, 1200)
-    return () => clearTimeout(timer)
+    return () => { alive = false; clearTimeout(timer) }
   }, [game?.id])
   return trailer
 }

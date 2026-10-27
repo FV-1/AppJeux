@@ -63,6 +63,56 @@ afterEach(() => {
 })
 
 describe('Gestionnaire de téléchargements', () => {
+  it('relance un transfert arrêté après nettoyage du morceau sans réutiliser son état annulé', async () => {
+    await downloads.start(direct)
+    const first = attach(), previous = downloads.list()[0]
+    writeFileSync(first.path, 'old partial data')
+    downloads.action(previous.id, 'cancel')
+    await downloads.action(previous.id, 'restart')
+    const restarted = downloads.list()[0]
+    expect(restarted.id).not.toBe(previous.id)
+    expect(restarted.sourceId).toBe(previous.sourceId)
+    expect(restarted.status).toBe('downloading')
+    expect(restarted.received).toBe(0)
+    const next = attach()
+    writeFileSync(next.path, 'new partial data')
+    await new Promise(resolve => setImmediate(resolve))
+    expect(readFileSync(next.path, 'utf8')).toBe('new partial data')
+    expect(previous.status).toBe('cancelled')
+    next.cancel()
+  })
+  it('efface seulement les lignes inactives après confirmation, sans supprimer les fichiers', async () => {
+    await downloads.start(direct)
+    const active = attach(), running = downloads.list()[0]
+    const archive = join(directory, 'kept.rar'); writeFileSync(archive, 'keep')
+    const history: DownloadTask[] = [
+      { ...running, id: 'completed', status: 'completed', path: archive, gameId: 'installed', importStatus: 'added' },
+      { ...running, id: 'cancelled', status: 'cancelled', path: archive },
+      { ...running, id: 'extracting', status: 'completed', path: archive, importStatus: 'extracting' },
+      { ...running, id: 'resumable', status: 'error', resumable: true, path: archive }
+    ]
+    downloads.list().push(...history)
+    mocks.confirm.mockResolvedValue({ response: 0 })
+    expect(await downloads.clearHistory()).toBe(0)
+    expect(downloads.list()).toHaveLength(5)
+    mocks.confirm.mockResolvedValue({ response: 1 })
+    expect(await downloads.clearHistory()).toBe(2)
+    expect(downloads.list().map(t => t.id)).toEqual([running.id, 'extracting', 'resumable'])
+    expect(readFileSync(archive, 'utf8')).toBe('keep')
+    expect(JSON.parse(readFileSync(join(directory, 'telechargements.json'), 'utf8'))).toHaveLength(3)
+    active.cancel()
+  })
+  it('protège une ligne redevenue active pendant la confirmation de nettoyage', async () => {
+    const task: DownloadTask = { id: 'old', sourceId: direct, title: 'Doom', name: 'doom.rar', path: join(directory, 'doom.rar'), status: 'cancelled', received: 0, total: 100, speed: 0 }
+    downloads.list().push(task)
+    let confirm!: (value: { response: number }) => void
+    mocks.confirm.mockImplementation(() => new Promise(resolve => { confirm = resolve }))
+    const cleared = downloads.clearHistory()
+    task.status = 'paused'
+    confirm({ response: 1 })
+    expect(await cleared).toBe(0)
+    expect(downloads.list()).toContain(task)
+  })
   it('enregistre les ROM Switch dans le dossier Eden et garde les téléchargements PC séparés', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-10-27T00:00:00Z'))

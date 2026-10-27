@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { DiscoverItem, DiscoverState, DownloadSource, DownloadTask } from '@shared/types'
 import { downloadBytes, downloadTitle, useDownloads } from '../lib/downloads'
 import { Cover } from './common'
+import { canClearDownloadHistory, canStopDownload, downloadPrimary } from '@shared/downloadControls'
 
 const STEAM_CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
 
@@ -50,6 +51,9 @@ export function PadDiscoverGrid({
 }) {
   const cur = items[index]
   const rowOf = Math.floor(index / cols)
+  const firstRow = Math.max(0, rowOf - 2)
+  const start = firstRow * cols
+  const end = Math.min(items.length, (rowOf + Math.ceil(window.innerHeight / rowH) + 2) * cols)
   return (
     <section className="bp-lib fade-in">
       <div className="bp-lib-head">
@@ -74,16 +78,16 @@ export function PadDiscoverGrid({
       </div>
       <div className="bp-lib-viewport">
         {items.length ? (
-          <div className="bp-lib-grid" style={{ gridTemplateColumns: `repeat(${cols}, ${cardW}px)`, transform: `translateY(${-Math.max(0, rowOf - 1) * rowH}px)` }}>
-            {items.map((i, k) => (
-              <div key={i.title} className={'bp-card' + (k === index ? ' focus' : '')} style={{ width: cardW }}>
+          <div className="bp-lib-grid" style={{ gridTemplateColumns: `repeat(${cols}, ${cardW}px)`, transform: `translateY(${(firstRow - Math.max(0, rowOf - 1)) * rowH}px)` }}>
+            {items.slice(start, end).map((i, k) => (
+              <div key={i.title} className={'bp-card' + (start + k === index ? ' focus' : '')} style={{ width: cardW }}>
                 <Cover
                   src={i.cover ?? (!i.artChecked ? `${STEAM_CDN}/${i.appId}/library_600x900.jpg` : undefined)}
                   fallback={i.header ?? `${STEAM_CDN}/${i.appId}/header.jpg`}
                   title={i.name ?? i.title}
                 />
                 {wishlist.includes(i.appId!) && <span className="bp-fav">♥</span>}
-                {k === index && <span className="bp-card-name">{i.name ?? i.title}</span>}
+                {start + k === index && <span className="bp-card-name">{i.name ?? i.title}</span>}
               </div>
             ))}
           </div>
@@ -112,16 +116,24 @@ const dlState = (t: DownloadTask) => {
   return t.importMessage ?? 'Terminé'
 }
 
-export function PadDownloads({ tasks, index, confirm }: { tasks: DownloadTask[]; index: number; confirm: boolean }) {
+export function PadDownloads({ tasks, index, confirm, busy, onPrimary, onStop, onClear, onSelect }: { tasks: DownloadTask[]; index: number; confirm: boolean; busy: boolean; onPrimary: () => void; onStop: () => void; onClear: () => void; onSelect: (index: number) => void }) {
+  const task = tasks[index]
+  const primary = task && downloadPrimary(task)
   return (
     <section className="bp-options fade-in">
       <h1>Téléchargements</h1>
+      <div className="bp-download-controls">
+        {primary && <button className="btn" disabled={busy} onClick={onPrimary}>{primary.label}</button>}
+        {task?.status === 'completed' && <button className="btn" disabled={busy} onClick={onPrimary}>{task.gameId ? 'Jouer' : 'Afficher le fichier'}</button>}
+        {task && canStopDownload(task) && <button className="btn" disabled={busy} onClick={onStop}>{confirm ? 'Confirmer l’arrêt' : 'Arrêter'}</button>}
+        <button className="btn" disabled={busy || !tasks.some(canClearDownloadHistory)} onClick={onClear}>Effacer l’historique</button>
+      </div>
       <div className="bp-options-list">
         {tasks.length ? (
           tasks.map((t, i) => {
             const pct = t.total ? Math.min(100, Math.round((t.received / t.total) * 100)) : t.status === 'completed' ? 100 : 0
             return (
-              <div key={t.id} className={'bp-option bp-download' + (i === index ? ' focus' : '')}>
+              <button key={t.id} className={'bp-option bp-download' + (i === index ? ' focus' : '')} aria-pressed={i === index} onClick={() => onSelect(i)}>
                 <span style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0, flex: 1 }}>
                   <b>{t.title}</b>
                   <span className="bar">
@@ -132,7 +144,7 @@ export function PadDownloads({ tasks, index, confirm }: { tasks: DownloadTask[];
                   </small>
                 </span>
                 <b>{pct} %</b>
-              </div>
+              </button>
             )
           })
         ) : (

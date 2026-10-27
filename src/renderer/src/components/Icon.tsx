@@ -1,4 +1,10 @@
+const gear = Array.from({ length: 32 }, (_, i) => {
+  const radius = i % 4 < 2 ? 10 : 8
+  const angle = (i + 0.5) * Math.PI / 16
+  return `${i ? 'L' : 'M'}${(12 + Math.cos(angle) * radius).toFixed(2)} ${(12 + Math.sin(angle) * radius).toFixed(2)}`
+}).join(' ') + 'Z M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8'
 const PATHS = {
+  settings: gear,
   bug: 'M8 9h8v8a4 4 0 0 1-8 0V9zM9 9V7a3 3 0 0 1 6 0v2M4 11h4M16 11h4M3 16h5M16 16h5M6 22l3-3M18 22l-3-3M9 4L7 2M15 4l2-2M12 10v10',
   home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
   grid: 'M4 4h6v7H4zM14 4h6v7h-6zM4 15h6v5H4zM14 15h6v5h-6z',

@@ -92,6 +92,34 @@
 .bp-options h1 { margin: 0 0 14px; font-family: var(--display); font-size: 34px; }
 .bp-option { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px; border-radius: 16px; background: rgba(255, 255, 255, .05); font-size: 19px; font-weight: 700; border: 2px solid transparent; transition: background .15s; }
 .bp-option.focus { background: rgba(255, 255, 255, .12); border-color: var(--accent); }
+.bp-option { width: 100%; color: inherit; text-align: left; cursor: pointer; font-family: inherit; }
+.bp-option-label { display: flex; flex-direction: column; gap: 6px; }
+.bp-option-label small { color: var(--muted); font-size: var(--tv-small, 14px); font-weight: 500; }
+.bp-options.bp-option-categories { width: min(1040px, 90vw); }
+.bp-options-list.categories { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 16px; }
+.bp-options-list.categories .bp-option { min-height: 116px; }
+.bp-options-heading { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+.bp-options-heading h1 { margin: 0; }
+.bp-back { display: grid; place-items: center; flex: none; width: 44px; height: 44px; background: #ffffff10; color: inherit; border: 0; border-radius: 12px; cursor: pointer; }
+.bp-tab { border: 0; background: none; cursor: pointer; white-space: nowrap; }
+.bp-tab.icon-only { display: grid; place-items: center; padding: 11px 14px; border-radius: 14px; }
+.bp-download-controls { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; }
+.bp-download-controls .btn { font-size: var(--tv-small, 16px); min-height: 44px; }
+.bp-download-controls .btn:last-child { margin-left: auto; }
+.bp-game-stats { position: absolute; inset: calc(var(--top-h, 104px) + 8px) var(--safe-x, 64px) var(--legend-h, 84px); z-index: 6; display: flex; flex-direction: column; padding: 28px; border-radius: 22px; background: #11151ff5; border: 1px solid #ffffff14; }
+.bp-game-stats h1 { font-size: clamp(24px, 2.2vw, 38px); }
+.bp-game-stats h2 { font-size: var(--tv-main, 22px); margin: 0; }
+.bp-game-stats-body { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; scrollbar-width: none; padding-right: 8px; }
+.bp-game-stats-dates { display: flex; flex-wrap: wrap; gap: 24px; color: var(--muted); }
+.bp-game-stats-dates span { display: flex; flex-direction: column; gap: 8px; }
+.bp-game-stats-dates b { color: var(--text); }
+.bp-session-list { display: flex; flex-direction: column; gap: 8px; }
+.bp-session-list > div { display: flex; justify-content: space-between; gap: 24px; padding: 14px 18px; border-radius: 12px; background: #ffffff06; }
+.bp-stat-game { color: inherit; border: 0; background: none; padding: 0; text-align: left; font-family: inherit; cursor: pointer; }
+.bp-stat-top { overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
+.bp-strip, .bp-rows-inner { will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .bp-strip, .bp-rows-inner, .bp-lib-grid, .bp-card, .bp-tab { transition: none; } }
+.bp-tab:focus-visible, .bp-back:focus-visible, .bp-stat-game:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .bp-switch { width: 54px; height: 30px; border-radius: 99px; background: var(--panel3); position: relative; flex: none; }
 .bp-switch::after { content: ''; position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 50%; background: #ebebeb; transition: left .2s; }
 .bp-switch.on { background: var(--accent); }
@@ -367,3 +395,16 @@
 .bp-sale { position: absolute; left: 10px; bottom: 10px; padding: 3px 9px; border-radius: 8px; background: var(--ok); color: #06170f; font-weight: 800; font-size: 15px; }
 .bp-download { gap: 24px; }
 .bp-download .bar { height: 8px; }
+
+.bp-game-stats-dates, .bp-session-list { font-size: var(--tv-small, 18px); }
+.bp-top .bp-tabs { min-width: 0; }
+@media (max-width: 1280px) {
+  .bp-top { gap: 12px; }
+  .bp-top .bp-tabs { gap: 3px; }
+  .bp-top .bp-tabs .bp-tab { padding: 9px 12px; font-size: 23px; }
+  .bp-top .bp-tabs .bp-tab.icon-only { padding: 10px; }
+  .bp-top .bp-tabs .pad-btn { margin: 0 2px; }
+  .bp-top .bp-brand { font-size: 20px; gap: 8px; }
+  .bp-top .bp-pad { font-size: 0; gap: 0; padding: 10px; }
+  .bp-top .bp-clock { font-size: 20px; }
+}

@@ -19,8 +19,11 @@ import { lotteryPools } from '../lib/lottery'
 import { collectionGames } from '../lib/libraryFacets'
 import { GRID_W, GRID_ROW, norm, letterOf, LibraryGrid, ActionPanel, FicheView, type PanelItem, type Chip } from '../components/PadViews'
 import { PadHome, type PadRow } from '../components/PadHome'
-import { padOptions, PadOptionsView } from '../components/PadOptions'
+import { optionMenu, PAD_OPTION_SECTIONS, padOptions, PadOptionsView, type PadOptionSection } from '../components/PadOptions'
+import { PadGameStats } from '../components/PadGameStats'
 import { useDownloads } from '../lib/downloads'
+import { canClearDownloadHistory, canStopDownload, downloadPrimary } from '@shared/downloadControls'
+import type { DownloadAction } from '@shared/types'
 import { toggleWish } from '../lib/wishlist'
 import { cycle, hexRgb, wait } from '../lib/padNav'
 import { useCols, useFocusTrailer } from '../lib/padHooks'
@@ -73,6 +76,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
     const played = state.games.filter((g) => g.lastPlayedAt).sort((a, b) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0))
     const list: PadRow[] = [
       { id: 'recents', title: 'Reprendre', games: played.slice(0, 15) },
+      { id: 'switch', title: 'Nintendo Switch', games: state.games.filter(g => g.emulation?.system === 'switch').sort(byName) },
       { id: 'favoris', title: 'Favoris', games: state.games.filter((g) => g.favorite).sort(byName) },
       ...state.collections.map((c) => ({ id: c.id, title: c.name, games: collectionGames(c, state.games, state.collections).sort(byName) })),
       { id: 'jamais', title: 'Jamais lancés', games: state.games.filter((g) => !g.playtimeSec && !g.missing).sort((a, b) => b.addedAt - a.addedAt) },
@@ -129,7 +133,10 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   const [discFilter, setDiscFilter] = useState<PadDiscoverFilter>('all')
   const [discIndex, setDiscIndex] = useState(0)
   const [dlIndex, setDlIndex] = useState(0)
-  const [dlConfirm, setDlConfirm] = useState(false)
+  const [dlConfirm, setDlConfirm] = useState<string | null>(null)
+  const [dlBusy, setDlBusy] = useState(false)
+  const dlLock = useRef(false)
+  const dlFocusId = useRef<string | undefined>(undefined)
   const { tasks: dlTasks, refresh: refreshDownloads } = useDownloads()
   const sourcesOf = useDiscoverSources()
   /** Loterie ouverte depuis le menu rapide, et dernière commande envoyée par la manette. */
@@ -145,7 +152,12 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   /** Position dans la barre de filtres de la Bibliothèque (null = dans la grille). */
   const [libBar, setLibBar] = useState<number | null>(null)
   const [statIndex, setStatIndex] = useState(0)
+  const [statsGameId, setStatsGameId] = useState<string | null>(null)
+  const statsGame = state.games.find(g => g.id === statsGameId)
+  const statsBody = useRef<HTMLDivElement>(null)
   const [optIndex, setOptIndex] = useState(0)
+  const [optSection, setOptSection] = useState<PadOptionSection | null>(null)
+  const optionPositions = useRef<Partial<Record<PadOptionSection, number>>>({})
   // confirm : action à confirmer par un second appui (désinstallation).
   const [panel, setPanel] = useState<{ index: number; collections: boolean; confirm?: string } | null>(null)
   const [menu, setMenu] = useState<QuickMenuState | null>(() => (takeGuide() ? { index: 0, sub: 'main' } : null))
@@ -187,7 +199,8 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => setPinnedId(pinnedOpen ? (positional?.id ?? null) : null), [pinnedOpen])
   const game: Game | undefined = (pinnedOpen && pinnedId && state.games.find((g) => g.id === pinnedId)) || positional
-  const trailer = useFocusTrailer(saver ? undefined : game)
+  const backgroundAllowed = !saver && (tab === 'home' || tab === 'library' || !!fiche)
+  const trailer = useFocusTrailer(backgroundAllowed && s.heroVideo ? game : undefined)
   const runningGame = state.running ? state.games.find((g) => g.id === state.running!.gameId) : undefined
 
   /* ---------- DualSense : barre lumineuse aux couleurs du jeu ---------- */
@@ -335,7 +348,43 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   }, [game, panel?.collections, panel?.confirm, state.collections, state.running, run, launch, toggleFav, padPlan, toast])
 
   const setting = (patch: Parameters<typeof window.api.updateSettings>[0]) => void run(window.api.updateSettings(patch))
-  const options = padOptions({ s, setting, toast, openTest: () => setTest(true), onExit })
+  const allOptions = padOptions({ s, setting, toast, openTest: () => setTest(true), onExit })
+  const options = optionMenu(allOptions, optSection, section => { setOptSection(section); setOptIndex(optionPositions.current[section] ?? 0) })
+  const backFromOptions = () => {
+    if (!optSection) return setTab('home')
+    optionPositions.current[optSection] = optIndex
+    setOptIndex(PAD_OPTION_SECTIONS.findIndex(section => section.id === optSection))
+    setOptSection(null)
+  }
+  const downloadCommand = async (id?: string, action?: DownloadAction) => {
+    if (dlLock.current) return
+    dlLock.current = true; setDlBusy(true); setDlConfirm(null)
+    try {
+      if (id && action) await run(window.api.downloadAction(id, action))
+      else await run(window.api.downloadClearHistory())
+      if (action === 'restart') { dlFocusId.current = undefined; setDlIndex(0) }
+      await refreshDownloads()
+    } finally { dlLock.current = false; setDlBusy(false) }
+  }
+  const selectedDownload = dlTasks[Math.min(dlIndex, Math.max(0, dlTasks.length - 1))]
+  const primaryDownload = () => {
+    if (!selectedDownload) return
+    const primary = downloadPrimary(selectedDownload)
+    if (primary) void downloadCommand(selectedDownload.id, primary.action)
+    else if (selectedDownload.gameId) {
+      const g = state.games.find(g => g.id === selectedDownload.gameId)
+      if (g) launch(g)
+    } else if (selectedDownload.status === 'completed') void downloadCommand(selectedDownload.id, 'show')
+  }
+  const stopDownload = () => {
+    if (!selectedDownload || !canStopDownload(selectedDownload) || dlLock.current) return
+    if (dlConfirm !== selectedDownload.id) setDlConfirm(selectedDownload.id)
+    else void downloadCommand(selectedDownload.id, 'cancel')
+  }
+  useEffect(() => {
+    const i = dlTasks.findIndex(t => t.id === dlFocusId.current)
+    if (i >= 0) setDlIndex(i)
+  }, [dlTasks])
 
   /* ---------- Menu rapide (☰, bouton PS ou Xbox) ---------- */
   const menuItems = usePadQuickMenu({
@@ -348,6 +397,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
     openLottery: () => setLottery({ command: null }),
     openOptions: () => {
       setFiche(null)
+      setStatsGameId(null)
       setTab('options')
     }
   })
@@ -487,6 +537,11 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         }
         return
       }
+      if (statsGame) {
+        if (a === 'b') { play('back'); setStatsGameId(null) }
+        else if (a === 'up' || a === 'down' || a === 'lt' || a === 'rt') statsBody.current?.scrollBy({ top: (a === 'up' || a === 'lt' ? -1 : 1) * (a === 'lt' || a === 'rt' ? 600 : 180), behavior: 'auto' })
+        return
+      }
       // Onglets
       if (a === 'lb' || a === 'rb') {
         play('tab')
@@ -497,16 +552,19 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       if (tab === 'options') {
         if (a === 'up' || a === 'down') {
           play('move')
-          setOptIndex((i) => (i + (a === 'down' ? 1 : -1) + options.length) % options.length)
-        } else if ((a === 'left' || a === 'right') && options[optIndex].adjust) {
+          setOptIndex((i) => (i + (a === 'down' ? 1 : -1) * (optSection ? 1 : 2) + options.length) % options.length)
+        } else if ((a === 'left' || a === 'right') && !optSection) {
+          play('move')
+          setOptIndex(i => (i + (a === 'right' ? 1 : -1) + options.length) % options.length)
+        } else if ((a === 'left' || a === 'right') && options[optIndex]?.adjust) {
           sfx('move', s.padSounds, s.padSoundTheme)
           options[optIndex].adjust!(a === 'right' ? 1 : -1)
         } else if (a === 'a') {
           play('select')
-          options[optIndex].run()
+          options[optIndex]?.run()
         } else if (a === 'b') {
           play('back')
-          setTab('home')
+          backFromOptions()
         }
         return
       }
@@ -546,27 +604,21 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         const t = dlTasks[i]
         if ((a === 'up' || a === 'down') && n) {
           play('move')
-          setDlConfirm(false)
-          setDlIndex(Math.max(0, Math.min(n - 1, i + (a === 'down' ? 1 : -1))))
-        } else if (a === 'a' && t && (t.status === 'downloading' || t.status === 'paused')) {
+          setDlConfirm(null)
+          const next = Math.max(0, Math.min(n - 1, i + (a === 'down' ? 1 : -1)))
+          dlFocusId.current = dlTasks[next].id
+          setDlIndex(next)
+        } else if (a === 'a' && t) {
           play('select')
-          void run(window.api.downloadAction(t.id, t.status === 'downloading' ? 'pause' : 'resume')).then(() => refreshDownloads())
-        } else if (a === 'a' && t?.importStatus === 'added' && t.gameId) {
-          const g = state.games.find((x) => x.id === t.gameId)
-          if (g) launch(g)
-        } else if (a === 'x' && t && (t.status === 'downloading' || t.status === 'paused')) {
-          // Second appui pour confirmer l'arrêt.
-          if (!dlConfirm) {
-            play('select')
-            setDlConfirm(true)
-          } else {
-            play('back')
-            setDlConfirm(false)
-            void run(window.api.downloadAction(t.id, 'cancel'), 'Téléchargement arrêté').then(() => refreshDownloads())
-          }
+          primaryDownload()
+        } else if (a === 'x' && t && canStopDownload(t)) {
+          play('select'); stopDownload()
+        } else if (a === 'y' && dlTasks.some(canClearDownloadHistory)) {
+          play('select'); void downloadCommand()
         } else if (a === 'b') {
           play('back')
-          setTab('home')
+          if (dlConfirm) setDlConfirm(null)
+          else setTab('home')
         }
         return
       }
@@ -600,7 +652,15 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         }
         return
       }
-      // Accueil, Bibliothèque et Statistiques : commandes communes sur le jeu sélectionné
+      if (tab === 'stats') {
+        if ((a === 'left' || a === 'right' || a === 'up' || a === 'down') && tops.length) {
+          play('move')
+          setStatIndex(i => Math.max(0, Math.min(tops.length - 1, i + (a === 'right' || a === 'down' ? 1 : -1))))
+        } else if ((a === 'x' || a === 'a') && game) { play('select'); setStatsGameId(game.id) }
+        else if (a === 'b') { play('back'); setTab('home') }
+        return
+      }
+      // Accueil et Bibliothèque : commandes communes sur le jeu sélectionné
       if (a === 'a' && game) return launch(game)
       if (a === 'x' && game) return toggleFav(game)
       if (a === 'y' && game) {
@@ -626,13 +686,6 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         if (moves[a]) {
           play('move')
           moves[a]!()
-        }
-        return
-      }
-      if (tab === 'stats') {
-        if ((a === 'left' || a === 'right') && tops.length) {
-          play('move')
-          setStatIndex((i) => Math.max(0, Math.min(tops.length - 1, i + (a === 'right' ? 1 : -1))))
         }
         return
       }
@@ -685,7 +738,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [saver, kb, kbSubmit, menu, menuItems, panel, panelItems, fiche, tab, options, optIndex, libBar, chips, filter, query, game, launch, toggleFav, current, homeCol, rows.length, library, libIndex, libSort, cols, tops.length, toast, play, style, state.games, runningGame, lottery, discItems, discIndex, dlTasks, dlIndex, dlConfirm, s.wishlist, sourcesOf]
+    [saver, kb, kbSubmit, menu, menuItems, panel, panelItems, fiche, tab, options, optIndex, optSection, statsGame, libBar, chips, filter, query, game, launch, toggleFav, current, homeCol, rows.length, library, libIndex, libSort, cols, tops.length, toast, play, style, state.games, runningGame, lottery, discItems, discIndex, dlTasks, dlIndex, dlConfirm, s.wishlist, sourcesOf]
   )
 
   const connected = useGamepad(act, !test)
@@ -780,8 +833,9 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
 
   // Options : la ligne choisie reste visible.
   useEffect(() => {
-    optionsList.current?.children[optIndex]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-  }, [optIndex, tab])
+    optionsList.current?.children[optIndex]?.scrollIntoView({ block: 'nearest', behavior: 'auto' })
+  }, [optIndex, optSection, tab])
+  useEffect(() => { if (tab === 'downloads') document.querySelector('.bp-download.focus')?.scrollIntoView({ block: 'nearest', behavior: 'auto' }) }, [dlIndex, tab])
   // Panneau d'actions (Y) : il défile avec la sélection, jusqu'aux dernières actions.
   useEffect(() => {
     if (panel) document.querySelector('.bp-details .bp-action.focus')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
@@ -811,7 +865,13 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   const clock = new Date(now).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 
   const settledId = useSettled(game?.id, 900)
-  const bg = game && tab !== 'stats' && tab !== 'discover' && tab !== 'downloads' ? heroOf(game, settledId === game.id) : undefined
+  const [backdropGame, setBackdropGame] = useState<Game>()
+  useEffect(() => {
+    if (!backgroundAllowed) { setBackdropGame(undefined); return }
+    const timer = setTimeout(() => setBackdropGame(game), 180)
+    return () => clearTimeout(timer)
+  }, [game, backgroundAllowed])
+  const bg = backdropGame && backgroundAllowed ? heroOf(backdropGame, settledId === backdropGame.id) : undefined
 
   /* ---------- Légende contextuelle ---------- */
   const legend = padLegend({
@@ -827,13 +887,16 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
     query,
     sortLabel: SORTS.find(([k]) => k === libSort)![1],
     running: state.running?.gameId === game?.id,
-    favorite: !!game?.favorite
+    favorite: !!game?.favorite,
+    statsDetail: !!statsGame, optionSection: !!optSection,
+    downloadPrimary: selectedDownload ? downloadPrimary(selectedDownload)?.label ?? (selectedDownload.gameId ? 'Jouer' : selectedDownload.status === 'completed' ? 'Afficher le fichier' : undefined) : undefined,
+    downloadStop: !!selectedDownload && canStopDownload(selectedDownload), downloadHistory: dlTasks.some(canClearDownloadHistory)
   })
 
   return createPortal(
     <div className={'bp' + (style === 'ps' ? ' ps' : '')} role="application" aria-label="Mode manette">
       {bg && <img decoding="async" key={bg} className="bp-bg" src={bg} alt="" />}
-      {game && trailer && bg && !game.fiche?.animated?.hero && <HeroVideo key={trailer.hls} trailer={trailer} controls={false} />}
+      {game && backdropGame?.id === game.id && trailer && bg && !game.fiche?.animated?.hero && <HeroVideo key={trailer.hls} trailer={trailer} controls={false} />}
       <div className={'bp-shade' + (tab !== 'home' ? ' strong' : '')} />
 
       <header className="bp-top">
@@ -846,9 +909,9 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         <nav className="bp-tabs" aria-label="Onglets">
           <i className="pad-btn lr">{glyph('LB', style)}</i>
           {TABS.map(([k, label]) => (
-            <span key={k} className={'bp-tab' + (tab === k ? ' on' : '')}>
-              {label}
-            </span>
+            <button key={k} className={'bp-tab' + (tab === k ? ' on' : '') + (['downloads', 'stats', 'options'].includes(k) ? ' icon-only' : '')} aria-label={label} aria-current={tab === k ? 'page' : undefined} title={label} onClick={() => { play('tab'); setStatsGameId(null); setPanel(null); setFiche(null); setTab(k) }}>
+              {k === 'downloads' ? <Icon name="download" size={24} /> : k === 'stats' ? <Icon name="chart" size={24} /> : k === 'options' ? <Icon name="settings" size={24} /> : label}
+            </button>
           ))}
           <i className="pad-btn lr">{glyph('RB', style)}</i>
         </nav>
@@ -896,11 +959,12 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         />
       )}
 
-      {!fiche && tab === 'downloads' && <PadDownloads tasks={dlTasks} index={Math.min(dlIndex, Math.max(0, dlTasks.length - 1))} confirm={dlConfirm} />}
+      {!fiche && tab === 'downloads' && <PadDownloads tasks={dlTasks} index={Math.min(dlIndex, Math.max(0, dlTasks.length - 1))} confirm={dlConfirm === selectedDownload?.id} busy={dlBusy} onPrimary={primaryDownload} onStop={stopDownload} onClear={() => void downloadCommand()} onSelect={i => { dlFocusId.current = dlTasks[i].id; setDlIndex(i); setDlConfirm(null) }} />}
 
-      {!fiche && tab === 'stats' && <StatsView games={state.games} index={Math.min(statIndex, tops.length - 1)} />}
+      {!fiche && !statsGame && tab === 'stats' && <StatsView games={state.games} index={Math.min(statIndex, tops.length - 1)} onDetails={(g, i) => { setStatIndex(i); setStatsGameId(g.id) }} />}
+      {statsGame && <PadGameStats game={statsGame} bodyRef={statsBody} onClose={() => setStatsGameId(null)} />}
 
-      {!fiche && tab === 'options' && <PadOptionsView options={options} index={optIndex} listRef={optionsList} />}
+      {!fiche && tab === 'options' && <PadOptionsView options={options} index={optIndex} listRef={optionsList} section={optSection} onBack={backFromOptions} onChoose={i => { setOptIndex(i); play('select'); options[i]?.run() }} />}
 
       {panel && game && <ActionPanel game={game} items={panelItems} index={panel.index} sub={panel.collections} />}
 
