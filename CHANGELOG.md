@@ -4,6 +4,10 @@
 
 ## Non publié
 
+## 0.9.15 — 02/11/2026
+
+Cartes : choix du wiki, wiki français, rareté par carte, pitié et paliers, sons et vibrations
+
 - Cartes : choix du wiki Fandom d'une série (aperçu des familles trouvées, aucun wiki ou recherche automatique) ; la série est refaite en gardant les cartes déjà obtenues.
 - Cartes : wiki en français quand il en existe un assez fourni (catégories françaises reconnues), anglais sinon.
 - Cartes : rareté propre à chaque carte selon l'importance de sa page de wiki (personnages principaux plus rares, figurants moins).
