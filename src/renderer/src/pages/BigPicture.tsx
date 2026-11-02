@@ -27,14 +27,16 @@ import type { DownloadAction } from '@shared/types'
 import { toggleWish } from '../lib/wishlist'
 import { cycle, hexRgb, wait } from '../lib/padNav'
 import { useCols, useFocusTrailer } from '../lib/padHooks'
-import { padLegend } from '../lib/padLegend'
+import { padLegend, type LegendItem } from '../lib/padLegend'
+import { PadCards, type PadCardsCommand } from '../components/PadCards'
 import { powerIndex, usePadQuickMenu, type QuickMenuState } from '../lib/padQuickMenu'
 
-type Tab = 'home' | 'library' | 'discover' | 'downloads' | 'stats' | 'options'
+type Tab = 'home' | 'library' | 'discover' | 'cards' | 'downloads' | 'stats' | 'options'
 const TABS: [Tab, string][] = [
   ['home', 'Accueil'],
   ['library', 'Bibliothèque'],
   ['discover', 'Découvrir'],
+  ['cards', 'Cartes'],
   ['downloads', 'Téléchargements'],
   ['stats', 'Statistiques'],
   ['options', 'Options']
@@ -141,6 +143,13 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   const sourcesOf = useDiscoverSources()
   /** Loterie ouverte depuis le menu rapide, et dernière commande envoyée par la manette. */
   const [lottery, setLottery] = useState<{ command: LotteryCommand | null } | null>(null)
+  // Onglet Cartes : touches envoyées à PadCards, qui tient sa sélection et annonce sa légende.
+  const [cardsCmd, setCardsCmd] = useState<PadCardsCommand | null>(null)
+  const [cardsModal, setCardsModal] = useState(false)
+  const [cardsLegend, setCardsLegend] = useState<LegendItem[]>([])
+  const sendCards = (key: PadAction) => setCardsCmd((c) => ({ key, n: (c?.n ?? 0) + 1 }))
+  const cardsOff = s.cardsEnabled === false
+  const tabs = useMemo(() => (cardsOff ? TABS.filter(([t]) => t !== 'cards') : TABS), [cardsOff])
   const sendLottery = (key: LotteryCommand['key']) => setLottery((l) => l && { command: { key, n: (l.command?.n ?? 0) + 1 } })
 
   /* ---------- Navigation ---------- */
@@ -464,6 +473,11 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         }
         return
       }
+      // Booster ou carte agrandie ouverts dans l'onglet Cartes : toutes les touches leur reviennent.
+      if (cardsModal) {
+        sendCards(a)
+        return
+      }
       // Menu rapide
       if (menu) {
         const items = menuItems
@@ -545,8 +559,12 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       // Onglets
       if (a === 'lb' || a === 'rb') {
         play('tab')
-        const i = TABS.findIndex(([t]) => t === tab)
-        setTab(TABS[(i + (a === 'rb' ? 1 : -1) + TABS.length) % TABS.length][0])
+        const i = tabs.findIndex(([t]) => t === tab)
+        setTab(tabs[(i + (a === 'rb' ? 1 : -1) + tabs.length) % tabs.length][0])
+        return
+      }
+      if (tab === 'cards') {
+        sendCards(a)
         return
       }
       if (tab === 'options') {
@@ -738,7 +756,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [saver, kb, kbSubmit, menu, menuItems, panel, panelItems, fiche, tab, options, optIndex, optSection, statsGame, libBar, chips, filter, query, game, launch, toggleFav, current, homeCol, rows.length, library, libIndex, libSort, cols, tops.length, toast, play, style, state.games, runningGame, lottery, discItems, discIndex, dlTasks, dlIndex, dlConfirm, s.wishlist, sourcesOf]
+    [saver, kb, kbSubmit, menu, menuItems, panel, panelItems, fiche, tab, options, optIndex, optSection, statsGame, libBar, chips, filter, query, game, launch, toggleFav, current, homeCol, rows.length, library, libIndex, libSort, cols, tops.length, toast, play, style, state.games, runningGame, lottery, discItems, discIndex, dlTasks, dlIndex, dlConfirm, s.wishlist, sourcesOf, cardsModal, tabs]
   )
 
   const connected = useGamepad(act, !test)
@@ -877,6 +895,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   const legend = padLegend({
     keyboard: !!kb,
     lottery: !!lottery,
+    cards: tab === 'cards' && !fiche ? cardsLegend : undefined,
     overlay: !!(menu || panel),
     fiche,
     tab,
@@ -908,7 +927,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         </span>
         <nav className="bp-tabs" aria-label="Onglets">
           <i className="pad-btn lr">{glyph('LB', style)}</i>
-          {TABS.map(([k, label]) => (
+          {tabs.map(([k, label]) => (
             <button key={k} className={'bp-tab' + (tab === k ? ' on' : '') + (['downloads', 'stats', 'options'].includes(k) ? ' icon-only' : '')} aria-label={label} aria-current={tab === k ? 'page' : undefined} title={label} onClick={() => { play('tab'); setStatsGameId(null); setPanel(null); setFiche(null); setTab(k) }}>
               {k === 'downloads' ? <Icon name="download" size={24} /> : k === 'stats' ? <Icon name="chart" size={24} /> : k === 'options' ? <Icon name="settings" size={24} /> : label}
             </button>
@@ -959,6 +978,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         />
       )}
 
+      {!fiche && tab === 'cards' && <PadCards command={cardsCmd} onExit={() => setTab('home')} onModal={setCardsModal} onLegend={setCardsLegend} play={play} />}
       {!fiche && tab === 'downloads' && <PadDownloads tasks={dlTasks} index={Math.min(dlIndex, Math.max(0, dlTasks.length - 1))} confirm={dlConfirm === selectedDownload?.id} busy={dlBusy} onPrimary={primaryDownload} onStop={stopDownload} onClear={() => void downloadCommand()} onSelect={i => { dlFocusId.current = dlTasks[i].id; setDlIndex(i); setDlConfirm(null) }} />}
 
       {!fiche && !statsGame && tab === 'stats' && <StatsView games={state.games} index={Math.min(statIndex, tops.length - 1)} onDetails={(g, i) => { setStatIndex(i); setStatsGameId(g.id) }} />}

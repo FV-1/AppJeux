@@ -17,6 +17,7 @@ export type Route =
   | { page: 'steamGame'; appId: number; title: string }
   | { page: 'settings'; section?: string }
   | { page: 'stats' }
+  | { page: 'cards'; gameId?: string }
 
 /** Bouton d'action d'un message (ex. « Annuler » après un retrait). */
 export interface ToastAction {
@@ -85,7 +86,7 @@ export function reconcile(prev: AppState, next: AppState): AppState {
     return p && same(p, g) ? p : g
   })
   const out = { ...next, games: games.length === prev.games.length && games.every((g, i) => g === prev.games[i]) ? prev.games : games }
-  for (const k of ['settings', 'collections', 'candidates', 'steam', 'update', 'running', 'themeProgress'] as const) {
+  for (const k of ['settings', 'collections', 'candidates', 'steam', 'update', 'running', 'themeProgress', 'cards'] as const) {
     if (same(prev[k], next[k])) (out as Record<string, unknown>)[k] = prev[k]
   }
   return out

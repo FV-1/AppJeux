@@ -1,5 +1,6 @@
 // Vocabulaire : voir GLOSSARY.md (Jeu, Dossier de bibliothèque, Jeu candidat, Fiche…)
 import type { DebugExport, DebugImage, DebugQuery, DebugState } from './debug'
+import type { CardsAlbum, CardsDebugAction, CardsSummary, DrawnCard, GameCards, Pack, TestPackOptions } from './cards'
 
 export interface RequirementRow {
   label: string
@@ -458,6 +459,10 @@ export interface Settings {
   overlayItems: Record<OverlayItemKey, OverlayItemSetting>
   /** Émulateurs et dossiers de jeux émulés (modifiés par les appels emu…, pas par updateSettings). */
   emulation: EmulationSettings
+  /** Cartes à collectionner (absent : activées). Désactivées, l'onglet disparaît mais la collection est gardée. */
+  cardsEnabled?: boolean
+  /** Boosters de test illimités (Debug) : panneau de test sur la page Cartes. */
+  cardsTestMode?: boolean
 }
 
 export type OverlayPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
@@ -605,6 +610,8 @@ export interface AppState {
   emuScanning?: boolean
   /** Recherche des jaquettes de la teinte choisie en cours. */
   themeProgress: { color: string; done: number; total: number } | null
+  /** Cartes à collectionner (absent : désactivées). */
+  cards?: CardsSummary
 }
 
 export type GamePatch = Partial<
@@ -851,6 +858,22 @@ export interface Api {
   emuPickGame(system: EmuSystem): Promise<EmuFileInfo | null>
   /** Ajoute le fichier lu par emuPickGame ; renvoie l'identifiant du jeu (existant s'il est déjà là). */
   emuAddGame(file: string, name: string): Promise<string>
+
+  /* Cartes à collectionner */
+  /** Album complet ; les Séries manquantes sont créées en arrière-plan (`building`). */
+  cardsAlbum(): Promise<CardsAlbum>
+  /** Série d'un jeu (Fiche) et temps compté vers son prochain Booster. */
+  cardsGame(gameId: string): Promise<GameCards>
+  /** Ouvre un Booster en attente (le premier si `packId` est absent). */
+  cardsOpen(packId?: string): Promise<{ pack: Pack; cards: DrawnCard[] }>
+  /** Récupère le Booster du jour ; faux s'il l'a déjà été. */
+  cardsClaimDaily(): Promise<boolean>
+  /** Recycle tous les doublons ; renvoie la Poussière gagnée. */
+  cardsRecycle(): Promise<number>
+  cardsCraft(cardId: string): Promise<void>
+  cardsDebug(action: CardsDebugAction, arg?: string | number): Promise<void>
+  /** Booster de test (mode test illimité, voir Debug) : rien n'est consommé. */
+  cardsTestOpen(options: TestPackOptions): Promise<{ pack: Pack; cards: DrawnCard[] }>
 }
 
 export interface DownloadSource { id: string; title: string; name: string; bytes: number; direct: boolean }

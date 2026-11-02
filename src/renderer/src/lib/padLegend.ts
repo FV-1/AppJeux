@@ -9,7 +9,9 @@ export interface LegendState {
   /** Menu rapide ou panneau d'actions ouvert. */
   overlay: boolean
   fiche: { tab: number } | null
-  tab: 'home' | 'library' | 'discover' | 'downloads' | 'stats' | 'options'
+  tab: 'home' | 'library' | 'discover' | 'cards' | 'downloads' | 'stats' | 'options'
+  /** Onglet Cartes : légende fournie par PadCards selon ce qui est ouvert. */
+  cards?: LegendItem[]
   /** La ligne choisie du menu, du panneau ou des Options se règle avec ← →. */
   adjustable: boolean
   /** La ligne choisie du panneau d'actions se renomme avec X. */
@@ -37,6 +39,7 @@ export function padLegend(l: LegendState): LegendItem[] {
     ['y', 'Y', 'Actions']
   ]
   if (l.keyboard) return []
+  if (l.cards && !l.overlay) return l.cards
   if (l.lottery)
     return [
       ['a', 'A', 'Tirer / Jouer'],

@@ -6,6 +6,8 @@ import type { Candidate, Collection, Game, Settings } from '@shared/types'
 import { ACCENT_MIGRATIONS } from '@shared/color'
 import { apiKeysOf, hasApiKeys, withoutApiKeys } from '@shared/secrets'
 import { readApiKeys, storeApiKeys } from './apiKeys'
+import type { CardsData } from '@shared/cards'
+import { cardsFromRaw } from './cards'
 
 export interface PersistedData {
   version: 1
@@ -18,6 +20,8 @@ export interface PersistedData {
    * plante en pleine partie, elle est comptée au démarrage suivant jusqu'au dernier passage.
    */
   activeSession?: { gameId: string; startedAt: number; lastSeenAt: number }
+  /** Cartes à collectionner (absent tant que la fonction n'a jamais été activée). */
+  cards?: CardsData
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -81,7 +85,8 @@ export const DEFAULT_SETTINGS: Settings = {
     clock: { show: true, mode: 'text' },
     battery: { show: true, mode: 'text' }
   },
-  emulation: { emulators: {}, folders: [], recursive: true, scanOnStart: true, fullscreen: true, closeAfterGame: true }
+  emulation: { emulators: {}, folders: [], recursive: true, scanOnStart: true, fullscreen: true, closeAfterGame: true },
+  cardsEnabled: true
 }
 
 const file = () => join(app.getPath('userData'), 'bibliotheque.json')
@@ -108,6 +113,7 @@ export function fromRaw(raw: Partial<PersistedData>): PersistedData {
     games: raw.games,
     candidates: raw.candidates ?? [],
     activeSession: raw.activeSession,
+    cards: cardsFromRaw(raw.cards),
     // Plateformes ajoutées depuis : activées par défaut, les choix déjà faits sont gardés.
     // Éléments d'overlay ajoutés depuis : valeurs par défaut, les choix déjà faits sont gardés.
     settings: migrateSettings({

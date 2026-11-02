@@ -26,7 +26,7 @@ npm run release -- "Nouveautés de la version"          # 0.2.0 → 0.2.1
 npm run release -- "Nouveautés de la version" minor    # 0.2.0 → 0.3.0
 ```
 
-Le script augmente la version, construit l'installateur et le dépose avec `derniere-version.json` dans `%LOCALAPPDATA%\AppJeux-mises-a-jour` (ou `APPJEUX_UPDATES`). L'appli installée vérifie ce dossier au démarrage puis toutes les 6 heures, affiche une bannière, et « Installer et redémarrer » lance l'installateur en silence (`/S --force-run`). Les deux dernières versions sont conservées.
+Le script augmente la version, construit l'installateur et le dépose avec `derniere-version.json` dans `%LOCALAPPDATA%\AppJeux-mises-a-jour` (ou `APPJEUX_UPDATES`). L'appli installée surveille ce dossier : une version publiée pendant qu'elle tourne est détectée en quelques secondes. Elle le relit aussi au démarrage, au retour au premier plan (au plus une fois par minute) et toutes les 15 minutes en secours (dossier absent, lecteur réseau). Elle affiche alors une bannière et un popup, et « Installer et redémarrer » lance l'installateur en silence (`/S --force-run`). Les deux dernières versions sont conservées.
 
 `APPJEUX_DATA=<dossier>` lance l'appli sur un autre dossier de données (utile pour les essais).
 

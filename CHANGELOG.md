@@ -4,6 +4,33 @@
 
 ## Non publié
 
+## 0.9.14 — 02/11/2026
+
+Images des cartes au même format (carré, bords retirés, icônes centrées, pixel art net)
+
+- Images des cartes au même format : carré de 640 px, bords vides et fonds blancs retirés ; photos recadrées (vers le haut pour les personnages, boss et jaquettes), icônes et personnages détourés centrés avec une marge fixe sur un fond de leur couleur, pixel art agrandi sans flou. Les images déjà en cache sont retraitées en arrière-plan. Images des wikis Fandom téléchargées au format d'origine (elles étaient parfois refusées).
+
+## 0.9.13 — 02/11/2026
+
+Mode test des cartes : boosters illimités, dernière carte forcée, cartes gardées ou non
+
+- Cartes : mode test « Boosters de test illimités » (Debug) — panneau sur la page Cartes pour ouvrir sans limite un booster général ou d'un jeu, avec dernière carte forcée (Rare, Épique, Légendaire, holo) et cartes gardées ou non ; X à la manette sans booster en attente.
+
+## 0.9.12 — 02/11/2026
+
+Cartes : séries complètes d'après les wikis (personnages, boss, armes, objets…), images centrées et nouvelle ouverture des boosters en tas à balayer
+
+- Cartes : séries complètes d'après le wiki Fandom de chaque jeu (tous les personnages, boss, ennemis, armes, objets, pouvoirs, cartes du jeu ; 250 cartes au plus), les séries existantes sont complétées sans perdre de carte ; filtre par famille dans l'album (LT RT à la manette).
+- Images des cartes entières et centrées, sur un fond flouté de la même image.
+- Nouvelle ouverture des boosters : le paquet tremble et éclate, les cartes forment un tas qu'on balaie une à une ; les plus rares arrivent en dernier, avec rayons, étincelles et secousse ; récapitulatif en éventail.
+
+## 0.9.11 — 02/11/2026
+
+Cartes à collectionner (boosters, séries par jeu, Poussière, holos) au bureau et à la manette, et mises à jour détectées automatiquement
+
+- Mises à jour détectées automatiquement : le dossier de publication est surveillé (nouvelle version annoncée en quelques secondes), relu au retour sur AppJeux et toutes les 15 minutes au lieu de 6 heures.
+- Cartes à collectionner : une Série de cartes par jeu (scènes, artworks, personnages IGDB, jaquette), gagnées en ouvrant des boosters — une heure de jeu, booster du jour, jeu ajouté ou terminé, 10 h et 50 h, série complétée. Doublons recyclés en Poussière pour fabriquer les cartes manquantes, cartes holographiques, onglet Cartes au bureau et à la manette, section Cartes dans la fiche, réglage dans Paramètres › Général et outils de test dans Debug.
+
 ## 0.9.10 — 27/10/2026
 
 Mode manette simplifie : sous-menus, accueil Switch, statistiques detaillees et telechargements avec relance et nettoyage de l historique.

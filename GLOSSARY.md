@@ -113,3 +113,21 @@ _Avoid_: Score, benchmark, test de config
 **Poids**:
 La taille réelle qu'occupe le Dossier d'installation d'un Jeu sur le disque.
 _Avoid_: Taille, espace disque (réservé à l'espace requis annoncé dans la Config requise)
+
+## Cartes à collectionner
+
+**Carte**:
+Une image d'un Jeu à collectionner, d'une famille qui fixe sa rareté : Scène, Ennemi, Objet (Commune) ; Artwork, Arme, Pouvoir, Carte du jeu (Rare) ; Personnage (Épique) ; Boss, Jaquette (Légendaire). Elle peut aussi être obtenue en version holographique, comptée à part.
+_Avoid_: Vignette, sticker
+
+**Série**:
+L'ensemble des Cartes d'un Jeu (250 au plus), composé une fois d'après IGDB, le wiki Fandom du jeu et les visuels de la Fiche, puis figé : il peut être complété, jamais réduit. Elle reste dans l'album, archivée, si le Jeu est retiré de la Bibliothèque.
+_Avoid_: Set, collection (réservé aux Collections de Jeux), deck
+
+**Booster**:
+Un paquet de cinq Cartes à ouvrir, gagné par une heure de jeu (Booster du Jeu), chaque jour ou à un jalon (Booster général, tiré dans toutes les Séries de la Bibliothèque).
+_Avoid_: Pack, pochette
+
+**Poussière**:
+La monnaie obtenue en recyclant les Cartes en double, qui sert à fabriquer une Carte manquante.
+_Avoid_: Points, crédits

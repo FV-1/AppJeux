@@ -150,6 +150,7 @@ const NAV: { page: Route['page']; label: string; icon: IconName }[] = [
   { page: 'discover', label: 'Découvrir', icon: 'compass' },
   { page: 'downloads', label: 'Téléchargements', icon: 'download' },
   { page: 'stats', label: 'Statistiques', icon: 'chart' },
+  { page: 'cards', label: 'Cartes', icon: 'cards' },
   // Affiché seulement quand des dossiers attendent une validation.
   { page: 'validate', label: 'À valider', icon: 'inbox' },
   { page: 'settings', label: 'Paramètres', icon: 'sliders' }
@@ -275,7 +276,7 @@ export function Sidebar() {
         )}
       </div>
       <div className="nav">
-        {NAV.filter((n) => n.page !== 'validate' || state.candidates.length > 0 || active === 'validate').map((n) => (
+        {NAV.filter((n) => (n.page !== 'validate' || state.candidates.length > 0 || active === 'validate') && (n.page !== 'cards' || state.settings.cardsEnabled !== false)).map((n) => (
           <button
             key={n.page}
             className={'nav-item' + (active === n.page ? ' on' : '')}
@@ -286,6 +287,7 @@ export function Sidebar() {
             <Icon name={n.icon} size={20} />
             <span className="grow">{n.label}</span>
             {n.page === 'validate' && state.candidates.length > 0 && <span className="badge">{state.candidates.length}</span>}
+            {n.page === 'cards' && !!state.cards?.pending && <span className="badge" title="Boosters à ouvrir">{state.cards.pending}</span>}
           </button>
         ))}
       </div>

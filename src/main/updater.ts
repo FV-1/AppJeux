@@ -1,17 +1,28 @@
 import { app } from 'electron'
 import { spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, watch, type FSWatcher } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { UpdateStatus } from '@shared/types'
 import { compareVersions, defaultUpdatesFolder, RELEASE_INFO_FILE, type ReleaseInfo } from './updates'
 
-const CHECK_EVERY_MS = 6 * 60 * 60 * 1000
+/** Relecture de secours : le dossier surveillé peut manquer (pas encore créé) ou être sur un lecteur réseau. */
+const CHECK_EVERY_MS = 15 * 60 * 1000
+/** Une publication écrit l'installateur puis la fiche de version : on attend la fin des écritures. */
+const SETTLE_MS = 2000
+/** Retour au premier plan : au plus une relecture par minute. */
+const FOCUS_MIN_MS = 60 * 1000
 
-/** Mises à jour depuis un dossier de publication local (voir scripts/release.mjs). */
+/**
+ * Mises à jour depuis un dossier de publication local (voir scripts/release.mjs). Le dossier est surveillé :
+ * une version publiée pendant que l'appli tourne est annoncée en quelques secondes.
+ */
 export class Updater {
   status: UpdateStatus = { current: app.getVersion() }
   private timer: NodeJS.Timeout | null = null
+  private watcher: FSWatcher | null = null
+  private watched = ''
+  private settle: NodeJS.Timeout | null = null
 
   constructor(
     private folder: () => string,
@@ -29,10 +40,47 @@ export class Updater {
 
   stop(): void {
     if (this.timer) clearInterval(this.timer)
+    if (this.settle) clearTimeout(this.settle)
+    this.unwatch()
   }
 
-  async check(): Promise<UpdateStatus> {
-    const info = join(this.resolvedFolder(), RELEASE_INFO_FILE)
+  /** Fenêtre revenue au premier plan : relecture si la dernière date d'au moins une minute. */
+  checkSoon(): void {
+    if (Date.now() - (this.status.checkedAt ?? 0) >= FOCUS_MIN_MS) void this.check()
+  }
+
+  private unwatch(): void {
+    this.watcher?.close()
+    this.watcher = null
+    this.watched = ''
+  }
+
+  /** Surveille le dossier de publication (rien s'il n'existe pas encore : la relecture régulière le retrouvera). */
+  private watchFolder(folder: string): void {
+    if (this.watched === folder && this.watcher) return
+    this.unwatch()
+    if (!existsSync(folder)) return
+    try {
+      this.watcher = watch(folder, (_event, name) => {
+        if (name && name !== RELEASE_INFO_FILE && !name.toLowerCase().endsWith('.exe')) return
+        if (this.settle) clearTimeout(this.settle)
+        this.settle = setTimeout(() => {
+          this.settle = null
+          void this.check(true)
+        }, SETTLE_MS)
+      })
+      this.watcher.on('error', () => this.unwatch())
+      this.watched = folder
+    } catch {
+      this.unwatch()
+    }
+  }
+
+  /** `fromWatch` : fiche peut-être en cours d'écriture ; illisible, elle est relue un peu plus tard. */
+  async check(fromWatch = false): Promise<UpdateStatus> {
+    const folder = this.resolvedFolder()
+    this.watchFolder(folder)
+    const info = join(folder, RELEASE_INFO_FILE)
     let available: ReleaseInfo | undefined
     try {
       if (existsSync(info)) {
@@ -41,6 +89,10 @@ export class Updater {
       }
       this.status = { current: app.getVersion(), available, checkedAt: Date.now() }
     } catch (err) {
+      if (fromWatch) {
+        this.settle = setTimeout(() => void this.check(), SETTLE_MS)
+        return this.status
+      }
       this.status = { current: app.getVersion(), checkedAt: Date.now(), error: `Fiche de version illisible : ${String(err)}` }
     }
     this.onChange()

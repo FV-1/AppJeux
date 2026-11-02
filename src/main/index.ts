@@ -24,6 +24,7 @@ import { registerIpc, type MainContext } from './ipc'
 import { launchExe, SessionTracker } from './launcher'
 import { LaunchTransition } from './launchTransition'
 import { Library } from './library'
+import { CardsService } from './cardsService'
 import { Overlay } from './overlay'
 import { downloadPopupEvent, systemNotice } from './popups'
 import { EmulationManager, EmuError, EmuSession, missingFileMessage } from './emulation/manager'
@@ -50,6 +51,7 @@ if (!app.requestSingleInstanceLock()) app.exit(0)
 let win: BrowserWindow | null = null
 let tray: Tray | null = null
 let library: Library
+let cards: CardsService
 let tracker: SessionTracker | null = null
 let discover: Discover
 let steamLibrary: SteamLibrary
@@ -625,6 +627,7 @@ async function releaseCompat(): Promise<void> {
 const ctx: MainContext = {
   get win() { return win },
   get library() { return library },
+  get cards() { return cards },
   get downloads() { return downloads },
   get debug() { return debug },
   get discover() { return discover },
@@ -689,6 +692,7 @@ app.whenReady().then(() => {
   })
 
   library = new Library()
+  cards = new CardsService(library)
   debugLog.protect(library.settings.igdbClientSecret, library.settings.steamGridDbKey, library.settings.igdbClientId, library.settings.steamApiKey)
   steamLibrary = new SteamLibrary(() => library.settings, broadcast)
   // Jeux Steam possédés : affichés depuis le fichier, puis relus en arrière-plan s'ils datent.
@@ -777,6 +781,8 @@ app.whenReady().then(() => {
     }
   })
   updater.start()
+  // Retour sur AppJeux : la fiche de version est relue (au plus une fois par minute).
+  app.on('browser-window-focus', () => updater.checkSoon())
   if (library.settings.scanOnStart && library.settings.libraryFolders.length) void scan()
   // Émulateurs : détectés s'ils ne sont pas encore configurés (ou déplacés), puis Scan des dossiers de jeux émulés.
   void emulation
@@ -789,6 +795,8 @@ app.whenReady().then(() => {
   setTimeout(() => void library.fillCategories().catch(() => undefined), 40_000)
   // Images remplacées laissées par les anciennes versions, une fois le démarrage passé.
   setTimeout(() => void library.pruneAllImages().catch(() => undefined), 60_000)
+  // Images de cartes d'avant le format commun : retraitées une fois, en arrière-plan.
+  setTimeout(() => void cards.normalizeCached().catch(() => undefined), 45_000)
   // Une seule fois : réduction des visuels enregistrés avant la réduction automatique (rien ensuite).
   setTimeout(() => void library.shrinkAllImages().catch((err) => console.error('Réduction des images', err)), 90_000)
   // Prix de Découvrir et alertes de la liste de souhaits : au démarrage puis toutes les 6 h, si plus vieux d'un jour.

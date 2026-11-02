@@ -5,6 +5,7 @@ import { PLATFORM_NAMES, type Game, type RequirementRow, type SecondaryAction, t
 import { CollectionMenu } from '../components/CollectionMenu'
 import { Description } from '../components/Description'
 import { PlaytimeChart } from '../components/PlaytimeChart'
+import { GameCards } from '../components/GameCards'
 import { LEVEL_TEXT, RequirementsTable, usePcVerdict } from '../components/FicheParts'
 import { HeroVideo, MediaSection } from '../components/Media'
 import { SgdbPicker } from '../components/SgdbPicker'
@@ -379,6 +380,7 @@ function Presentation({ game: g, trailer, mediaCount, onMedia }: { game: Game; t
         />
         <MediaStrip game={g} trailer={trailer} total={mediaCount} onOpen={onMedia} />
         {g.sessions.length > 0 && <PlaytimeChart sessions={g.sessions} />}
+        <GameCards game={g} />
       </div>
       <aside className="fiche-aside">
         {(!!f?.developers.length || !!f?.publishers.length || f?.releaseDate || !!f?.modes?.length || tags.length > 0) && (

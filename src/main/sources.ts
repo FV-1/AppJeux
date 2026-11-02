@@ -386,7 +386,48 @@ export async function gameCategories(s: Settings, games: TtbQuery[]): Promise<Ma
   return out
 }
 
-const igdbImg = (id: string, size: string) => `https://images.igdb.com/igdb/image/upload/t_${size}/${id}.jpg`
+/* ---------------- Cartes à collectionner ---------------- */
+
+/** Visuels IGDB d'un jeu pour sa Série de cartes. */
+export interface CardArt {
+  characters: { name: string; description?: string; image: string }[]
+  artworks: string[]
+  screenshots: string[]
+}
+
+/**
+ * Personnages (avec portrait), illustrations et captures IGDB d'une liste de jeux. Un jeu introuvable sur IGDB
+ * est absent du résultat ; null si les clés IGDB ne sont pas renseignées. Une erreur réseau est remontée : la
+ * Série sera créée plus tard, plutôt que figée sans ses personnages.
+ */
+export async function igdbCardArt(s: Settings, games: TtbQuery[]): Promise<Map<string, CardArt> | null> {
+  if (!hasIgdb(s)) return null
+  const out = new Map<string, CardArt>()
+  if (!games.length) return out
+  const idOf = await igdbIds(s, games)
+  const ids = [...new Set(idOf.values())]
+  const art = new Map<number, CardArt>(ids.map((id) => [id, { characters: [], artworks: [], screenshots: [] }]))
+  for (let i = 0; i < ids.length; i += 10) {
+    const chunk = ids.slice(i, i + 10).join(',')
+    const [characters, artworks, screenshots] = await Promise.all([
+      igdbPost<{ name?: string; description?: string; games?: number[]; mug_shot?: { image_id: string } }[]>(s, 'characters', `fields name,description,games,mug_shot.image_id; where games = (${chunk}) & mug_shot != null; limit 500;`),
+      igdbPost<{ game: number; image_id: string }[]>(s, 'artworks', `fields game,image_id; where game = (${chunk}); limit 500;`),
+      igdbPost<{ game: number; image_id: string }[]>(s, 'screenshots', `fields game,image_id; where game = (${chunk}); limit 500;`)
+    ])
+    for (const c of characters)
+      for (const id of c.games ?? []) if (c.name && c.mug_shot) art.get(id)?.characters.push({ name: c.name, description: c.description, image: igdbImg(c.mug_shot.image_id, '720p') })
+    for (const a of artworks) art.get(a.game)?.artworks.push(igdbImg(a.image_id, '1080p'))
+    for (const a of screenshots) art.get(a.game)?.screenshots.push(igdbImg(a.image_id, '1080p'))
+    await new Promise((r) => setTimeout(r, 800)) // IGDB : 4 requêtes par seconde au plus
+  }
+  for (const g of games) {
+    const id = idOf.get(g.key)
+    if (id != null) out.set(g.key, art.get(id)!)
+  }
+  return out
+}
+
+const igdbImg = (id: string, size: string) =>`https://images.igdb.com/igdb/image/upload/t_${size}/${id}.jpg`
 
 function igdbSteamId(g: IgdbGame): number | undefined {
   const steam = g.external_games?.find((e) => e.category === 1 || e.external_game_source === 1)

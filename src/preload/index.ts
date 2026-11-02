@@ -146,7 +146,15 @@ const api: Api = {
   overlayToggle: call('overlayToggle'),
   fpsStatus: call('fpsStatus'),
   fpsInstall: call('fpsInstall'),
-  fpsAllow: call('fpsAllow')
+  fpsAllow: call('fpsAllow'),
+  cardsAlbum: call('cardsAlbum'),
+  cardsGame: call('cardsGame'),
+  cardsOpen: call('cardsOpen'),
+  cardsClaimDaily: call('cardsClaimDaily'),
+  cardsRecycle: call('cardsRecycle'),
+  cardsCraft: call('cardsCraft'),
+  cardsDebug: call('cardsDebug'),
+  cardsTestOpen: call('cardsTestOpen')
 } as Api
 
 contextBridge.exposeInMainWorld('api', api)

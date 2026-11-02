@@ -12,6 +12,8 @@ import { cleanName, rankExes } from './naming'
 import { buildFiche, findMatch, IGDB_PLATFORMS, gameCategories, igdbTimeToBeat, sgdbAssets, steamAboutHtml, steamController } from './sources'
 import { API_KEY_FIELDS, maskSecrets, unmaskPatch } from '@shared/secrets'
 import { fromRaw, loadData, saveData, saveNow, serialize, type PersistedData } from './store'
+import type { CardsData } from '@shared/cards'
+import { cardsSummary, newCardsData, reconcileCards } from './cards'
 
 /** Dossiers courants dans une bibliothèque qui ne sont pas des jeux : on ne leur cherche pas de Fiche. */
 const NOT_A_GAME = /^(_.*|redist|commonredist|redistributables?|mods?|saves?|sauvegardes?|backups?|tools?|outils|utils?|crack|patch(es)?|updates?|dlcs?)$/i
@@ -68,7 +70,8 @@ export class Library {
       settings: maskSecrets(this.data.settings),
       running: this.running,
       scanning: this.scanning,
-      themeProgress: this.themeProgress
+      themeProgress: this.themeProgress,
+      cards: this.cardsOn ? cardsSummary(this.cards(), Date.now()) : undefined
     }
   }
 
@@ -77,12 +80,32 @@ export class Library {
   }
 
   changed(persist = true): void {
+    // Boosters gagnés (heures jouées, jalons) : recalculés à chaque modification enregistrée.
+    if (persist && this.cardsOn) reconcileCards(this.cards(), this.data.games, Date.now())
     if (persist) saveData(this.data)
     for (const fn of this.listeners) fn()
   }
 
   flush(): Promise<void> {
     return saveNow()
+  }
+
+  /* ---------- Cartes à collectionner ---------- */
+
+  /** Activées sauf si le réglage les coupe (bibliothèques d'avant les cartes : activées). */
+  get cardsOn(): boolean {
+    return this.settings.cardsEnabled !== false
+  }
+
+  /** Données des cartes, créées à la première activation : seules les parties jouées depuis comptent. */
+  cards(): CardsData {
+    return (this.data.cards ??= newCardsData(Date.now()))
+  }
+
+  /** Repart d'une collection vide (outil de debug). */
+  resetCards(): void {
+    this.data.cards = newCardsData(Date.now())
+    this.changed()
   }
 
   refreshMissing(): void {

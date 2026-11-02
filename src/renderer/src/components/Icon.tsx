@@ -5,6 +5,7 @@ const gear = Array.from({ length: 32 }, (_, i) => {
 }).join(' ') + 'Z M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8'
 const PATHS = {
   settings: gear,
+  cards: 'M8 3h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM6 6.5L4.4 7a2 2 0 0 0-1.3 2.5l3.2 10.8a2 2 0 0 0 2.5 1.3l4-1.2M13 8l1 2.2 2.3.3-1.7 1.6.4 2.4-2-1.2-2 1.2.4-2.4-1.7-1.6 2.3-.3z',
   bug: 'M8 9h8v8a4 4 0 0 1-8 0V9zM9 9V7a3 3 0 0 1 6 0v2M4 11h4M16 11h4M3 16h5M16 16h5M6 22l3-3M18 22l-3-3M9 4L7 2M15 4l2-2M12 10v10',
   home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
   grid: 'M4 4h6v7H4zM14 4h6v7h-6zM4 15h6v5H4zM14 15h6v5h-6z',

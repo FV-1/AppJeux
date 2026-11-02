@@ -1,5 +1,6 @@
 import { app, dialog, type BrowserWindow } from 'electron'
 import type { Api, AppState, AskOptions, EmuScanReport, Settings } from '@shared/types'
+import type { CardsService } from '../cardsService'
 import type { ControllerCompat } from '../controllerCompat'
 import type { DebugService } from '../debugService'
 import type { EmulationManager } from '../emulation/manager'
@@ -22,6 +23,7 @@ export type Handlers = Omit<AllHandlers, 'onState' | 'onDiscover' | 'onPadGuide'
 export interface MainContext {
   readonly win: BrowserWindow | null
   readonly library: Library
+  readonly cards: CardsService
   readonly downloads: Downloads
   readonly debug: DebugService
   readonly discover: Discover

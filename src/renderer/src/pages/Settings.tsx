@@ -33,7 +33,7 @@ const TABS = [
   ['manette', 'Manette', 'gamepad', 'Vibrations, sons, sticks et mode manette'],
   ['overlay', 'Overlay', 'list', 'Statistiques et FPS par-dessus le jeu, façon RivaTuner'],
   ['cles', 'Clés API', 'external', 'IGDB, SteamGridDB et Steam pour des Fiches plus complètes'],
-  ['general', 'Général', 'sliders', 'Démarrage, mises à jour et outils de diagnostic']
+  ['general', 'Général', 'sliders', 'Démarrage, temps de jeu, cartes à collectionner, mises à jour et diagnostic']
 ] as const
 type Tab = (typeof TABS)[number][0]
 
@@ -43,7 +43,7 @@ const SECTION_TAB: Record<string, Tab> = {
   emulation: 'emulation', emulateurs: 'emulation',
   telechargements: 'telechargements', virustotal: 'telechargements',
   apparence: 'apparence', manette: 'manette', cles: 'cles',
-  comportement: 'general', tempsdejeu: 'general', sauvegardes: 'general', overlay: 'overlay', fps: 'overlay', maj: 'general', developpeur: 'general'
+  comportement: 'general', tempsdejeu: 'general', cartes: 'general', sauvegardes: 'general', overlay: 'overlay', fps: 'overlay', maj: 'general', developpeur: 'general'
 }
 
 export function Settings({ section }: { section?: string }) {
@@ -360,6 +360,19 @@ export function Settings({ section }: { section?: string }) {
 
           <section className="card" data-tab="general" ref={(e) => void (refs.current.tempsdejeu = e)} style={{ gap: 0 }}>
             <PlaytimeSettings />
+          </section>
+
+          <section className="card" data-tab="general" ref={(e) => void (refs.current.cartes = e)} style={{ gap: 0 }}>
+            <h2 className="sec" style={{ fontSize: 18, marginBottom: 6 }}>
+              Cartes à collectionner
+            </h2>
+            <label className="check-row">
+              <span>
+                Cartes à collectionner
+                <small>Un booster par heure de jeu, un par jour, et pour chaque jeu ajouté ou terminé. Désactivées, l'onglet disparaît mais ta collection est gardée.</small>
+              </span>
+              <input type="checkbox" className="toggle" checked={s.cardsEnabled !== false} onChange={(e) => set({ cardsEnabled: e.target.checked })} />
+            </label>
           </section>
 
           <section className="card" data-tab="general" ref={(e) => void (refs.current.sauvegardes = e)} style={{ gap: 0 }}>
