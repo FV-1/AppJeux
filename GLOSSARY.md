@@ -128,6 +128,10 @@ _Avoid_: Set, collection (réservé aux Collections de Jeux), deck
 Un paquet de cinq Cartes à ouvrir, gagné par une heure de jeu (Booster du Jeu), chaque jour ou à un jalon (Booster général, tiré dans toutes les Séries de la Bibliothèque).
 _Avoid_: Pack, pochette
 
+**Palier de série**:
+Une part de la Série obtenue (25, 50 ou 75 %) qui rapporte un Booster général ; la Série complète en rapporte deux.
+_Avoid_: Succès, niveau
+
 **Poussière**:
 La monnaie obtenue en recyclant les Cartes en double, qui sert à fabriquer une Carte manquante.
 _Avoid_: Points, crédits

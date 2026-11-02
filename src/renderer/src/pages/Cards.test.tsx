@@ -34,6 +34,28 @@ const album = (patch: Partial<CardsAlbum> = {}): CardsAlbum => ({
 const gameCards = async () => ({ series: { ...series, archived: false, progressSec: 1500 }, owned, packs: 1, dust: 12 })
 
 describe('Onglet Cartes', () => {
+  it('préparation des séries : avancement affiché', async () => {
+    fakeApi({ cardsAlbum: async () => album({ building: true, buildProgress: { done: 12, total: 140 } }) })
+    renderWithApp(<CardsPage />, appState({ games: [game('hades')] }))
+    expect(await screen.findByText(/préparation des séries \(12 \/ 140 jeux\)/)).toBeTruthy()
+  })
+
+  it('choix du wiki : aperçu des familles, puis la série est refaite d’après ce wiki', async () => {
+    const api = fakeApi({
+      cardsAlbum: async () => album(),
+      cardsGame: async () => ({ ...(await gameCards()), series: { ...series, archived: false, progressSec: 0, wiki: 'hades' } }),
+      cardsWikiPreview: async () => ({ wiki: 'zelda/fr', name: 'ZeldaWiki', families: { character: 54, weapon: 12 } })
+    })
+    renderWithApp(<CardsPage gameId="hades" />, appState({ games: [game('hades')] }))
+    fireEvent.click(await screen.findByRole('button', { name: /wiki : hades\.fandom\.com · changer/ }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Adresse du wiki' }), { target: { value: 'https://zelda.fandom.com/fr' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Aperçu' }))
+    expect(await screen.findByText('Personnages · 54')).toBeTruthy()
+    expect(screen.getByText('Armes · 12')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Utiliser ce wiki' }))
+    await waitFor(() => expect(api.cardsSetWiki).toHaveBeenCalledWith('hades', 'zelda/fr'))
+  })
+
   it('mode test : panneau de Boosters illimités, réglages transmis, et toujours un suivant', async () => {
     const drawn = { card: series.cards[2], gameId: 'hades', title: 'Hades', holo: true, isNew: true }
     const api = fakeApi({ cardsAlbum: async () => album({ packs: [] }), cardsTestOpen: async () => ({ pack: { id: 'test-1', reason: 'debug', at: 0 }, cards: [drawn] }) })

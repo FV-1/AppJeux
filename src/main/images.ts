@@ -269,6 +269,9 @@ export async function removeCardImage(url: string): Promise<void> {
   if (path && url.startsWith(`appjeux://img/${CARDS_DIR}/`)) await rm(path, { force: true }).catch(() => undefined)
 }
 
+/** Supprime les images de cartes que plus rien n'utilise (voir pruneGameImages). */
+export const pruneCardImages = (used: (url: string) => boolean) => pruneGameImages(CARDS_DIR, used)
+
 export async function removeCardImages(): Promise<void> {
   await rm(gameDir(CARDS_DIR), { recursive: true, force: true })
 }

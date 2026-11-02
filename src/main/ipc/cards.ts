@@ -24,6 +24,8 @@ export const cardsHandlers = (ctx: MainContext) =>
         keep: opts.keep === true
       })
     },
+    cardsWikiPreview: (input) => ctx.cards.previewWiki(text(input, 'Wiki')),
+    cardsSetWiki: (gameId, wiki) => ctx.cards.setWiki(text(gameId, 'Jeu'), wiki === null || wiki === undefined ? wiki : text(wiki, 'Wiki')),
     cardsDebug: (action, arg) => {
       if (!(['give', 'reset', 'regen'] as CardsDebugAction[]).includes(action)) throw new Error('Action inconnue')
       return ctx.cards.debug(action, typeof arg === 'number' || typeof arg === 'string' ? arg : undefined)

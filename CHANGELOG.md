@@ -4,6 +4,13 @@
 
 ## Non publié
 
+- Cartes : choix du wiki Fandom d'une série (aperçu des familles trouvées, aucun wiki ou recherche automatique) ; la série est refaite en gardant les cartes déjà obtenues.
+- Cartes : wiki en français quand il en existe un assez fourni (catégories françaises reconnues), anglais sinon.
+- Cartes : rareté propre à chaque carte selon l'importance de sa page de wiki (personnages principaux plus rares, figurants moins).
+- Progression : une carte nouvelle garantie après 3 boosters sans nouveauté, cartes manquantes favorisées dans les boosters d'un jeu, un booster à 25, 50 et 75 % d'une série.
+- Sons de l'ouverture des boosters (déchirure, tension, révélation selon la rareté) et vibrations en mode manette ; réglage dans Paramètres › Général.
+- Le temps joué pendant que les cartes sont désactivées ne compte plus ; avancement de la préparation des séries affiché (« 12 / 140 jeux ») ; images de cartes inutilisées supprimées.
+
 ## 0.9.14 — 02/11/2026
 
 Images des cartes au même format (carré, bords retirés, icônes centrées, pixel art net)

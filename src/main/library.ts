@@ -13,7 +13,7 @@ import { buildFiche, findMatch, IGDB_PLATFORMS, gameCategories, igdbTimeToBeat, 
 import { API_KEY_FIELDS, maskSecrets, unmaskPatch } from '@shared/secrets'
 import { fromRaw, loadData, saveData, saveNow, serialize, type PersistedData } from './store'
 import type { CardsData } from '@shared/cards'
-import { cardsSummary, newCardsData, reconcileCards } from './cards'
+import { cardsSummary, newCardsData, pauseCards, reconcileCards, resumeCards } from './cards'
 
 /** Dossiers courants dans une bibliothèque qui ne sont pas des jeux : on ne leur cherche pas de Fiche. */
 const NOT_A_GAME = /^(_.*|redist|commonredist|redistributables?|mods?|saves?|sauvegardes?|backups?|tools?|outils|utils?|crack|patch(es)?|updates?|dlcs?)$/i
@@ -113,7 +113,10 @@ export class Library {
   }
 
   updateSettings(patch: Partial<Settings>): void {
+    const cardsWereOn = this.cardsOn
     this.data.settings = { ...this.data.settings, ...unmaskPatch(patch) }
+    // Cartes désactivées puis réactivées : le temps joué entre les deux ne rapporte rien.
+    if (cardsWereOn !== this.cardsOn) (this.cardsOn ? resumeCards : pauseCards)(this.cards(), Date.now())
     this.changed()
   }
 

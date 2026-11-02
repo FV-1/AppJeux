@@ -6,6 +6,7 @@ import { filterCards, minutes, NO_FILTER, packGroups, useBoosterFlow, useCardsAl
 import { BoosterOpening } from '../components/BoosterOpening'
 import { BoosterTestPanel } from '../components/BoosterTestPanel'
 import { CardZoom, SeriesTile, TradingCard } from '../components/TradingCard'
+import { WikiPicker, wikiAddress } from '../components/WikiPicker'
 
 export function CardsPage({ gameId }: { gameId?: string }) {
   const { state, run, toast, go } = useApp()
@@ -37,7 +38,7 @@ export function CardsPage({ gameId }: { gameId?: string }) {
           <h1>Cartes</h1>
           <p className="sub">
             {stats.owned} / {stats.total} cartes · {stats.holos} holo · {stats.complete} série{stats.complete > 1 ? 's' : ''} complète{stats.complete > 1 ? 's' : ''}
-            {album?.building ? ' · préparation des séries…' : ''}
+            {album?.building ? ` · préparation des séries${album.buildProgress ? ` (${album.buildProgress.done} / ${album.buildProgress.total} jeux)` : '…'}` : ''}
           </p>
         </div>
         <div className="row wrap" style={{ gap: 10 }}>
@@ -108,6 +109,7 @@ function SeriesView({ gameId, onBack }: { gameId: string; onBack(): void }) {
   const { run, toast, game } = useApp()
   const [filter, setFilter] = useState<CardFilter>(NO_FILTER)
   const [zoom, setZoom] = useState<CardDef | null>(null)
+  const [picking, setPicking] = useState(false)
   const { data } = useGameCards(gameId)
   if (!data?.series) return <p className="muted">Chargement de la série…</p>
   const s = data.series
@@ -132,7 +134,10 @@ function SeriesView({ gameId, onBack }: { gameId: string; onBack(): void }) {
               {ownedCount(s, album.owned)}/{s.cards.length} cartes
               {s.archived ? ' · jeu retiré de la Bibliothèque' : ` · ${minutes(s.progressSec)} / ${minutes(PACK_SECONDS)} avant le prochain booster`}
               {s.reduced ? ' · série réduite' : ''}
-              {s.wiki ? ` · d'après ${s.wiki}.fandom.com` : ''}
+              {' · '}
+              <button className="link-btn" onClick={() => setPicking(true)} title="Choisir le wiki Fandom de cette série">
+                {data.wikiOverride === null ? 'sans wiki' : s.wiki ? `wiki : ${wikiAddress(s.wiki)}` : 'aucun wiki trouvé'} · changer
+              </button>
             </p>
           </div>
         </div>
@@ -174,6 +179,7 @@ function SeriesView({ gameId, onBack }: { gameId: string; onBack(): void }) {
         ))}
         {!cards.length && <p className="muted">Aucune carte avec ces filtres.</p>}
       </div>
+      {picking && <WikiPicker gameId={gameId} title={s.title} current={s.wiki} override={data.wikiOverride} onClose={() => setPicking(false)} />}
       {zoom && (
         <CardZoom
           card={zoom}

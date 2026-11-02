@@ -1,6 +1,6 @@
 // Vocabulaire : voir GLOSSARY.md (Jeu, Dossier de bibliothèque, Jeu candidat, Fiche…)
 import type { DebugExport, DebugImage, DebugQuery, DebugState } from './debug'
-import type { CardsAlbum, CardsDebugAction, CardsSummary, DrawnCard, GameCards, Pack, TestPackOptions } from './cards'
+import type { CardsAlbum, CardsDebugAction, CardsSummary, DrawnCard, GameCards, Pack, TestPackOptions, WikiPreview } from './cards'
 
 export interface RequirementRow {
   label: string
@@ -463,6 +463,8 @@ export interface Settings {
   cardsEnabled?: boolean
   /** Boosters de test illimités (Debug) : panneau de test sur la page Cartes. */
   cardsTestMode?: boolean
+  /** Sons de l'ouverture des Boosters (absent : activés). */
+  cardsSounds?: boolean
 }
 
 export type OverlayPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
@@ -874,6 +876,10 @@ export interface Api {
   cardsDebug(action: CardsDebugAction, arg?: string | number): Promise<void>
   /** Booster de test (mode test illimité, voir Debug) : rien n'est consommé. */
   cardsTestOpen(options: TestPackOptions): Promise<{ pack: Pack; cards: DrawnCard[] }>
+  /** Aperçu d'un wiki Fandom tapé à la main (« hades », « zelda/fr », adresse complète). */
+  cardsWikiPreview(input: string): Promise<WikiPreview>
+  /** Wiki d'un jeu : choisi à la main, `null` aucun, `undefined` recherche automatique ; la Série est refaite. */
+  cardsSetWiki(gameId: string, wiki: string | null | undefined): Promise<void>
 }
 
 export interface DownloadSource { id: string; title: string; name: string; bytes: number; direct: boolean }

@@ -373,6 +373,13 @@ export function Settings({ section }: { section?: string }) {
               </span>
               <input type="checkbox" className="toggle" checked={s.cardsEnabled !== false} onChange={(e) => set({ cardsEnabled: e.target.checked })} />
             </label>
+            <label className="check-row">
+              <span>
+                Sons de l'ouverture des boosters
+                <small>Déchirure, retournement et révélation selon la rareté. La manette vibre aussi en mode manette, si ses vibrations sont activées.</small>
+              </span>
+              <input type="checkbox" className="toggle" checked={s.cardsSounds !== false} onChange={(e) => set({ cardsSounds: e.target.checked })} />
+            </label>
           </section>
 
           <section className="card" data-tab="general" ref={(e) => void (refs.current.sauvegardes = e)} style={{ gap: 0 }}>

@@ -5,7 +5,10 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { KIND_NAMES, PACK_REASONS, RARITIES, RARITY_NAMES, rarityOf, type DrawnCard, type Pack } from '@shared/cards'
+import { useApp } from '../lib/app'
+import { boosterSound, type BoosterSound } from '../lib/boosterSounds'
 import { packTitle } from '../lib/cards'
+import { rumble } from '../lib/gamepad'
 import { useReducedMotion } from './Media'
 import { TradingCard } from './TradingCard'
 
@@ -57,6 +60,12 @@ export function BoosterOpening({ result, label, remaining, nextLabel, error, onN
   const [flying, setFlying] = useState<{ i: number; dir: 1 | -1 } | null>(null)
   const dragFrom = useRef<{ x: number; moved: boolean } | null>(null)
   const pad = command !== undefined
+  const { state } = useApp()
+  const play = (kind: BoosterSound) => boosterSound(kind, state.settings.cardsSounds !== false)
+  // Vibration de la manette : en mode manette seulement, si elle est activée.
+  const shake = (ms: number, strength: number) => {
+    if (pad && state.settings.padRumble !== false) void rumble(ms, strength * (state.settings.padRumbleStrength ?? 1))
+  }
   // Les plus rares en dernier : le Booster finit sur sa meilleure carte.
   const cards = useMemo(() => (result?.cards ?? []).map((d, i) => ({ d, i })).sort((a, b) => weight(a.d) - weight(b.d) || a.i - b.i).map((x) => x.d), [result])
   const current = cards[top]
@@ -72,16 +81,32 @@ export function BoosterOpening({ result, label, remaining, nextLabel, error, onN
 
   useEffect(() => onStage?.(stage === 'summary' ? 'done' : stage === 'stack' ? 'cards' : 'pack'), [stage, onStage])
 
-  // Carte du dessus : elle se retourne seule après un instant.
+  // Carte du dessus : elle se retourne seule après un instant (montée de tension avant une carte rare).
   useEffect(() => {
     if (stage !== 'stack' || flipped || !current) return
+    if (rarity === 'epic' || rarity === 'legendary') play('charge')
     const t = setTimeout(() => setFlipped(true), reduced ? 0 : FLIP_DELAY[rarity])
     return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, top, flipped, current, rarity, reduced])
+
+  // Carte retournée : son et vibration selon sa rareté.
+  useEffect(() => {
+    if (stage !== 'stack' || !flipped || !current) return
+    play('flip')
+    play(`reveal-${rarity}`)
+    if (rarity === 'legendary') shake(700, 1)
+    else if (rarity === 'epic') shake(280, 0.7)
+    else if (current.holo) shake(180, 0.5)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage, top, flipped])
 
   const tear = () => {
     if (!result || stage !== 'pack') return
     setStage('burst')
+    play('tear')
+    shake(250, 0.45)
+    setTimeout(() => play('burst'), reduced ? 0 : BURST_MS * 0.55)
     setTimeout(() => setStage('stack'), reduced ? 0 : BURST_MS)
   }
 
@@ -89,6 +114,7 @@ export function BoosterOpening({ result, label, remaining, nextLabel, error, onN
   const toss = (dir: 1 | -1) => {
     if (stage !== 'stack' || !current) return
     if (!flipped) return setFlipped(true)
+    play('swipe')
     setDrag(0)
     setFlying({ i: top, dir })
     setTimeout(() => setFlying((f) => (f?.i === top ? null : f)), FLY_MS)

@@ -55,6 +55,14 @@ export const PACK_SIZE = 5
 export const PACK_SECONDS = 3600
 /** Heures de jeu sur un même jeu qui rapportent un Booster général. */
 export const HOUR_MILESTONES = [10, 50]
+/** Boosters de suite sans carte nouvelle : le suivant en garantit une (compteur de pitié). */
+export const PITY_AFTER = 3
+/** Booster d'un jeu : une carte manquante a ce poids face à une carte déjà possédée. */
+export const MISSING_WEIGHT = 3
+/** Paliers de complétion d'une Série (en %) qui rapportent chacun un Booster général. */
+export const PROGRESS_STEPS = [25, 50, 75]
+/** Séries trop petites pour des paliers (une Série réduite se complète vite). */
+export const PROGRESS_MIN_CARDS = 12
 /** Poussière rapportée par un doublon recyclé ; une carte holographique en rapporte HOLO_DUST_FACTOR fois plus. */
 export const DUST_VALUE: Record<Rarity, number> = { common: 5, rare: 20, epic: 50, legendary: 200 }
 export const HOLO_DUST_FACTOR = 4
@@ -75,10 +83,15 @@ export interface CardDef {
   image?: string
   /** Texte du dos de la carte. */
   description?: string
+  /** Rareté propre à cette carte (personnage principal plus rare qu'un figurant) ; absente : celle de sa famille. */
+  rarity?: Rarity
 }
 
-/** Version des Séries : une Série plus ancienne est complétée (cartes ajoutées, jamais retirées). */
-export const SERIES_VERSION = 2
+/**
+ * Version des Séries : une Série plus ancienne est complétée (cartes ajoutées, jamais retirées).
+ * 2 : familles des wikis ; 3 : rareté propre à chaque carte selon l'importance de sa page.
+ */
+export const SERIES_VERSION = 3
 
 export interface CardSeries {
   gameId: string
@@ -100,7 +113,7 @@ export interface OwnedCard {
   firstAt: number
 }
 
-export type PackReason = 'playtime' | 'daily' | 'added' | 'finished' | 'hours' | 'complete' | 'debug'
+export type PackReason = 'playtime' | 'daily' | 'added' | 'finished' | 'hours' | 'complete' | 'progress' | 'debug'
 export const PACK_REASONS: Record<PackReason, string> = {
   playtime: 'Une heure de jeu',
   daily: 'Booster du jour',
@@ -108,6 +121,7 @@ export const PACK_REASONS: Record<PackReason, string> = {
   finished: 'Jeu terminé',
   hours: 'Heures de jeu',
   complete: 'Série complétée',
+  progress: 'Palier de série',
   debug: 'Debug'
 }
 
@@ -133,6 +147,14 @@ export interface CardsData {
   milestones: string[]
   /** Jour (aaaa-mm-jj) du dernier Booster du jour récupéré. */
   lastDaily?: string
+  /** Boosters ouverts de suite sans carte nouvelle (compteur de pitié). */
+  dry?: number
+  /** Périodes où les cartes étaient désactivées : le temps joué n'y compte pas. */
+  pauses?: { from: number; to: number }[]
+  /** Désactivées depuis cette date (absent : activées). */
+  pausedAt?: number
+  /** Wiki choisi à la main pour un jeu (`hades`, `zelda/fr`) ; null : aucun wiki. Absent : recherche automatique. */
+  wikiOverrides?: Record<string, string | null>
 }
 
 /** Résumé envoyé avec l'état de l'appli (badge de l'onglet Cartes). */
@@ -191,6 +213,8 @@ export interface CardsAlbum {
   daily: boolean
   /** Séries manquantes en cours de création (relire l'album un peu plus tard). */
   building?: boolean
+  /** Avancement de la création des Séries (jeux traités sur jeux à traiter). */
+  buildProgress?: { done: number; total: number }
 }
 
 /** Une Série avec ses cartes (vue d'une Série, Fiche d'un jeu). */
@@ -201,6 +225,17 @@ export interface GameCards {
   packs: number
   dust: number
   building?: boolean
+  /** Wiki choisi à la main (null : aucun) ; absent : recherche automatique. */
+  wikiOverride?: string | null
+}
+
+/** Aperçu d'un wiki avant de le choisir pour un jeu. */
+export interface WikiPreview {
+  /** Identifiant normalisé (`hades`, `zelda/fr`). */
+  wiki: string
+  name: string
+  /** Cartes avec image trouvées par famille. */
+  families: Partial<Record<CardKind, number>>
 }
 
 export type CardsDebugAction = 'give' | 'reset' | 'regen'
@@ -216,7 +251,7 @@ export interface TestPackOptions {
   keep?: boolean
 }
 
-export const rarityOf = (c: Pick<CardDef, 'kind'>): Rarity => KIND_RARITY[c.kind]
+export const rarityOf = (c: Pick<CardDef, 'kind' | 'rarity'>): Rarity => c.rarity ?? KIND_RARITY[c.kind]
 
 /** Une Série est complète quand chaque carte est possédée (normale ou holo). */
 export const seriesComplete = (s: CardSeries, owned: Record<string, OwnedCard>) => s.cards.length > 0 && s.cards.every((c) => !!owned[c.id])

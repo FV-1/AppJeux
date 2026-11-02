@@ -7,11 +7,15 @@ import {
   HOLO_CHANCE,
   HOLO_DUST_FACTOR,
   HOUR_MILESTONES,
+  MISSING_WEIGHT,
   PACK_SECONDS,
   PACK_SIZE,
+  PROGRESS_MIN_CARDS,
+  PROGRESS_STEPS,
   RARITIES,
   RARITY_WEIGHTS,
   dayKey,
+  ownedCount,
   rarityOf,
   seriesComplete,
   type CardDef,
@@ -35,15 +39,41 @@ export function cardsFromRaw(raw: Partial<CardsData> | undefined): CardsData | u
   return { ...newCardsData(raw.enabledAt), ...raw }
 }
 
-/** Temps de jeu suivi par AppJeux depuis `since` (secondes) : seules les Sessions enregistrées comptent. */
-export function playedSince(g: Pick<Game, 'sessions'>, since: number): number {
+type Pause = { from: number; to: number }
+
+/**
+ * Temps de jeu suivi par AppJeux depuis `since` (secondes) : seules les Sessions enregistrées comptent, sans
+ * les périodes où les cartes étaient désactivées.
+ */
+export function playedSince(g: Pick<Game, 'sessions'>, since: number, pauses: Pause[] = []): number {
   let ms = 0
-  for (const s of g.sessions) if (s.end > since) ms += s.end - Math.max(s.start, since)
-  return Math.floor(ms / 1000)
+  for (const s of g.sessions) {
+    const start = Math.max(s.start, since)
+    if (s.end <= start) continue
+    ms += s.end - start
+    for (const p of pauses) ms -= Math.max(0, Math.min(s.end, p.to) - Math.max(start, p.from))
+  }
+  return Math.max(0, Math.floor(ms / 1000))
 }
 
+/** Périodes de désactivation, y compris celle en cours. */
+const pausesOf = (c: CardsData, now: number): Pause[] => [...(c.pauses ?? []), ...(c.pausedAt != null ? [{ from: c.pausedAt, to: now }] : [])]
+const pausedAt = (c: CardsData, t: number, now: number) => pausesOf(c, now).some((p) => t >= p.from && t < p.to)
+
 /** Temps déjà compté vers le prochain Booster du jeu. */
-export const progressSec = (c: CardsData, g: Pick<Game, 'sessions'>) => playedSince(g, c.enabledAt) % PACK_SECONDS
+export const progressSec = (c: CardsData, g: Pick<Game, 'sessions'>, now = Date.now()) => playedSince(g, c.enabledAt, pausesOf(c, now)) % PACK_SECONDS
+
+/** Cartes désactivées : une période commence, où rien n'est compté. */
+export function pauseCards(c: CardsData, now: number): void {
+  c.pausedAt ??= now
+}
+
+/** Cartes réactivées : la période de désactivation est fermée. */
+export function resumeCards(c: CardsData, now: number): void {
+  if (c.pausedAt == null) return
+  if (now > c.pausedAt) (c.pauses ??= []).push({ from: c.pausedAt, to: now })
+  delete c.pausedAt
+}
 
 /**
  * Identité d'un jeu qui survit à son retrait : un jeu retiré puis remis reçoit un nouvel identifiant, mais
@@ -76,9 +106,10 @@ function milestone(c: CardsData, key: string): boolean {
  */
 export function reconcileCards(c: CardsData, games: Game[], now: number): boolean {
   const before = c.packs.length
+  const pauses = pausesOf(c, now)
   for (const g of games) {
     const key = gameKey(g)
-    const sec = playedSince(g, c.enabledAt)
+    const sec = playedSince(g, c.enabledAt, pauses)
     const earned = Math.floor(sec / PACK_SECONDS)
     const given = c.playPacks[g.id] ?? 0
     // Série déjà complète : un Booster général plutôt qu'un Booster de doublons.
@@ -86,10 +117,16 @@ export function reconcileCards(c: CardsData, games: Game[], now: number): boolea
     for (let i = given; i < earned; i++) addPack(c, now, 'playtime', done ? undefined : g.id)
     if (earned > given) c.playPacks[g.id] = earned
     for (const h of HOUR_MILESTONES) if (sec >= h * 3600 && milestone(c, `hours:${h}:${key}`)) addPack(c, now, 'hours')
-    if (g.addedAt >= c.enabledAt && milestone(c, `added:${key}`)) addPack(c, now, 'added')
-    if (g.finished && (g.finishedAt ?? 0) >= c.enabledAt && milestone(c, `finished:${key}`)) addPack(c, now, 'finished')
+    // Jeu ajouté ou terminé pendant que les cartes étaient désactivées : rien.
+    if (g.addedAt >= c.enabledAt && !pausedAt(c, g.addedAt, now) && milestone(c, `added:${key}`)) addPack(c, now, 'added')
+    const finishedAt = g.finishedAt ?? 0
+    if (g.finished && finishedAt >= c.enabledAt && !pausedAt(c, finishedAt, now) && milestone(c, `finished:${key}`)) addPack(c, now, 'finished')
   }
   for (const s of Object.values(c.series)) {
+    if (s.cards.length >= PROGRESS_MIN_CARDS) {
+      const pct = (ownedCount(s, c.owned) / s.cards.length) * 100
+      for (const step of PROGRESS_STEPS) if (pct >= step && milestone(c, `progress:${step}:${s.gameId}`)) addPack(c, now, 'progress')
+    }
     if (seriesComplete(s, c.owned) && milestone(c, `complete:${s.gameId}`)) {
       addPack(c, now, 'complete')
       addPack(c, now, 'complete')
@@ -140,14 +177,33 @@ interface PoolCard {
   series: CardSeries
 }
 
+export interface PackOptions {
+  /** Boosters de test : rareté et version holo de la dernière carte, pour voir chaque effet à coup sûr. */
+  rarity?: Rarity
+  holo?: boolean
+  /** Compteur de pitié atteint : une carte jamais obtenue au moins, si la réserve en contient. */
+  guaranteeNew?: boolean
+  /** Booster d'un jeu : les cartes manquantes sortent plus souvent. */
+  favorMissing?: boolean
+}
+
+/** Tirage dans une rareté : poids MISSING_WEIGHT pour une carte manquante si `favor`, 1 sinon. */
+function pickFrom(bucket: PoolCard[], c: CardsData, rand: Rand, favor: boolean): PoolCard {
+  if (!favor) return bucket[Math.floor(rand() * bucket.length)]
+  const weight = (p: PoolCard) => (c.owned[p.card.id] ? 1 : MISSING_WEIGHT)
+  let x = rand() * bucket.reduce((t, p) => t + weight(p), 0)
+  for (const p of bucket) {
+    x -= weight(p)
+    if (x < 0) return p
+  }
+  return bucket[bucket.length - 1]
+}
+
 /**
  * Tire les cartes d'un Booster dans les Séries données (celle du jeu, ou toutes celles de la Bibliothèque) et
  * les ajoute à la collection. Au moins une carte Rare ou mieux, si la réserve en contient.
  */
-/**
- * `force` (Boosters de test) : rareté et version holo de la dernière carte, pour voir chaque effet à coup sûr.
- */
-export function openPack(c: CardsData, pool: CardSeries[], rand: Rand, now: number, force: { rarity?: Rarity; holo?: boolean } = {}): DrawnCard[] {
+export function openPack(c: CardsData, pool: CardSeries[], rand: Rand, now: number, force: PackOptions = {}): DrawnCard[] {
   const byRarity = new Map<Rarity, PoolCard[]>()
   for (const s of pool)
     for (const card of s.cards) {
@@ -160,14 +216,26 @@ export function openPack(c: CardsData, pool: CardSeries[], rand: Rand, now: numb
   const better = RARITIES.slice(1).filter((r) => available.has(r))
   if (better.length && !rarities.some((r) => r !== 'common')) rarities[PACK_SIZE - 1] = rollRarity(rand, better)
   if (force.rarity) rarities[PACK_SIZE - 1] = nearest(force.rarity, available)
+  // Pitié : la dernière carte est prise parmi celles jamais obtenues (rareté tirée parmi celles qui en ont).
+  let guaranteed: PoolCard | undefined
+  if (force.guaranteeNew) {
+    const missing = [...byRarity.values()].flat().filter((p) => !c.owned[p.card.id])
+    if (missing.length) {
+      const r = rollRarity(rand, RARITIES.filter((x) => missing.some((p) => rarityOf(p.card) === x)))
+      const choices = missing.filter((p) => rarityOf(p.card) === r)
+      guaranteed = choices[Math.floor(rand() * choices.length)]
+      rarities[PACK_SIZE - 1] = r
+    }
+  }
 
   const out: DrawnCard[] = []
   const picked = new Set<string>()
   for (const [slot, r] of rarities.entries()) {
     const bucket = byRarity.get(r)!
     // Une même carte deux fois dans un Booster seulement si sa rareté n'en offre pas assez d'autres.
-    let pick = bucket[Math.floor(rand() * bucket.length)]
-    for (let tries = 0; picked.has(pick.card.id) && tries < 4; tries++) pick = bucket[Math.floor(rand() * bucket.length)]
+    const favor = !!force.favorMissing
+    let pick = slot === PACK_SIZE - 1 && guaranteed ? guaranteed : pickFrom(bucket, c, rand, favor)
+    for (let tries = 0; picked.has(pick.card.id) && tries < 4; tries++) pick = pickFrom(bucket, c, rand, favor)
     picked.add(pick.card.id)
     const holo = rand() < HOLO_CHANCE || (!!force.holo && slot === PACK_SIZE - 1)
     const owned = (c.owned[pick.card.id] ??= { n: 0, h: 0, firstAt: now })

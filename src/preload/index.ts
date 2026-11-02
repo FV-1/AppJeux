@@ -154,7 +154,9 @@ const api: Api = {
   cardsRecycle: call('cardsRecycle'),
   cardsCraft: call('cardsCraft'),
   cardsDebug: call('cardsDebug'),
-  cardsTestOpen: call('cardsTestOpen')
+  cardsTestOpen: call('cardsTestOpen'),
+  cardsWikiPreview: call('cardsWikiPreview'),
+  cardsSetWiki: call('cardsSetWiki')
 } as Api
 
 contextBridge.exposeInMainWorld('api', api)

@@ -211,7 +211,7 @@ export function PadCards({
             ))}
           </div>
         ) : (
-          <p className="muted">{album.building ? 'Préparation des séries de cartes…' : 'Ton album est vide : joue, ajoute un jeu ou récupère le booster du jour.'}</p>
+          <p className="muted">{album.building ? `Préparation des séries de cartes…${album.buildProgress ? ` ${album.buildProgress.done} / ${album.buildProgress.total} jeux` : ''}` : 'Ton album est vide : joue, ajoute un jeu ou récupère le booster du jour.'}</p>
         )}
       </div>
       {zoom && series && (

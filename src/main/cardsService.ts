@@ -1,11 +1,11 @@
 // Cartes à collectionner : Séries créées à la demande, ouverture des Boosters, recyclage et fabrication.
 import type { Game } from '@shared/types'
-import { duplicatesDust, ownedCount, SERIES_VERSION, seriesComplete, type AlbumSeries, type CardDef, type CardsAlbum, type GameCards, type SeriesSummary, type TestPackOptions, type CardsDebugAction, type CardSeries, type DrawnCard, type Pack } from '@shared/cards'
+import { duplicatesDust, ownedCount, PITY_AFTER, SERIES_VERSION, seriesComplete, type AlbumSeries, type WikiPreview, type CardDef, type CardsAlbum, type GameCards, type SeriesSummary, type TestPackOptions, type CardsDebugAction, type CardSeries, type DrawnCard, type Pack } from '@shared/cards'
 import { cardsSummary, claimDaily, craftCard, giveDebugPacks, openPack, progressSec, recycleDuplicates, takePack } from './cards'
 import { assembleSeries, gameTitle, mergeSeries } from './cardSeries'
 import { debugLog } from './debugLog'
-import { wikiFamilies } from './fandom'
-import { CARD_ART_PREFIX, cacheCardImage, removeCardImage, removeCardImages } from './images'
+import { normalizeWiki, previewWiki, wikiFamilies } from './fandom'
+import { CARD_ART_PREFIX, cacheCardImage, pruneCardImages, removeCardImage, removeCardImages } from './images'
 import type { Library } from './library'
 import { igdbCardArt, type CardArt } from './sources'
 
@@ -41,48 +41,103 @@ export class CardsService {
     const stale = (g: Game) => (this.data.series[g.id]?.v ?? 1) < SERIES_VERSION
     const missing = games.filter((g) => g.fiche && (!this.data.series[g.id] || stale(g)) && now - (this.failedAt.get(g.id) ?? 0) > RETRY_MS)
     if (!missing.length) return
-    this.building = this.build(missing).finally(() => (this.building = null))
+    this.building = this.build(missing).finally(() => {
+      this.building = null
+      this.progress = null
+    })
     await this.building
   }
 
-  private async build(games: Game[]): Promise<void> {
-    let art: Map<string, CardArt> | null
+  /** Avancement de la création en cours (affiché dans l'album). */
+  private progress: { done: number; total: number } | null = null
+
+  /** Visuels IGDB des jeux ; null si IGDB est injoignable (les jeux sont alors réessayés plus tard). */
+  private async igdbArt(games: Game[]): Promise<Map<string, CardArt> | null | 'error'> {
     try {
-      art = await igdbCardArt(
+      return await igdbCardArt(
         this.library.settings,
         games.map((g) => ({ key: g.id, title: gameTitle(g), steamAppId: g.fiche?.steamAppId, igdbId: g.fiche?.igdbId }))
       )
     } catch (error) {
-      // IGDB injoignable : réessayé plus tard plutôt que figé en Série réduite.
       for (const g of games) this.failedAt.set(g.id, Date.now())
       debugLog.event('warn', 'Cartes', 'Séries de cartes non créées (IGDB)', error)
-      return
+      return 'error'
     }
-    const c = this.data
+  }
+
+  private async build(games: Game[]): Promise<void> {
+    this.progress = { done: 0, total: games.length }
+    const art = await this.igdbArt(games)
+    // IGDB injoignable : réessayé plus tard plutôt que figé sans ses personnages.
+    if (art === 'error') return
     // Jeu par jeu (le wiki demande plusieurs requêtes) : l'album se remplit au fur et à mesure.
     for (const g of games) {
-      const old = c.series[g.id]
-      if (old && (old.v ?? 1) >= SERIES_VERSION) continue
-      let wiki: Awaited<ReturnType<typeof wikiFamilies>> | undefined
-      try {
-        wiki = await wikiFamilies(gameTitle(g))
-      } catch (error) {
-        debugLog.event('warn', 'Cartes', `Wiki de ${gameTitle(g)} injoignable`, error)
-      }
-      const now = Date.now()
-      const fresh = assembleSeries(g, art?.get(g.id), wiki, now)
-      if (!fresh) {
-        this.failedAt.set(g.id, now)
-        continue
-      }
-      // Wiki injoignable : Série gardée à l'ancienne version, complétée à une prochaine tentative.
-      if (wiki === undefined) {
-        fresh.v = old?.v
-        this.failedAt.set(g.id, now)
-      }
-      c.series[g.id] = old ? mergeSeries(old, fresh) : fresh
-      this.library.changed()
+      const old = this.data.series[g.id]
+      if (!old || (old.v ?? 1) < SERIES_VERSION) await this.buildGame(g, art?.get(g.id))
+      this.progress = { done: this.progress.done + 1, total: games.length }
     }
+  }
+
+  /**
+   * Crée ou complète la Série d'un jeu. Le wiki est celui choisi à la main, sinon celui de la Série existante
+   * (ses cartes ne changent pas de langue), sinon celui retrouvé d'après le titre. `keep` : voir mergeSeries.
+   */
+  private async buildGame(g: Game, art: CardArt | undefined, keep?: (card: CardDef) => boolean): Promise<void> {
+    const c = this.data
+    const old = c.series[g.id]
+    const override = c.wikiOverrides?.[g.id]
+    let wiki: Awaited<ReturnType<typeof wikiFamilies>> | undefined
+    try {
+      wiki = await wikiFamilies(gameTitle(g), { wiki: override !== undefined ? override : keep ? undefined : old?.wiki })
+    } catch (error) {
+      debugLog.event('warn', 'Cartes', `Wiki de ${gameTitle(g)} injoignable`, error)
+    }
+    const now = Date.now()
+    const fresh = assembleSeries(g, art, wiki, now)
+    if (!fresh) {
+      this.failedAt.set(g.id, now)
+      return
+    }
+    // Wiki injoignable : Série gardée à l'ancienne version, complétée à une prochaine tentative.
+    if (wiki === undefined) {
+      fresh.v = old?.v
+      this.failedAt.set(g.id, now)
+    }
+    c.series[g.id] = old ? mergeSeries(old, fresh, keep) : fresh
+    this.library.changed()
+  }
+
+  /** Aperçu d'un wiki avant de le choisir pour un jeu. */
+  previewWiki(input: string): Promise<WikiPreview> {
+    return previewWiki(input)
+  }
+
+  /**
+   * Wiki d'un jeu choisi à la main (`null` : aucun wiki, `undefined` : retour à la recherche automatique). La
+   * Série est refaite : les cartes déjà possédées restent, les autres viennent du nouveau wiki.
+   */
+  setWiki(gameId: string, input: string | null | undefined): Promise<void> {
+    return this.serial(async () => {
+      const g = this.library.game(gameId)
+      const wiki = typeof input === 'string' ? normalizeWiki(input) : input
+      if (typeof input === 'string' && !wiki) throw new Error('Adresse de wiki Fandom invalide (ex. hades, zelda/fr ou https://hades.fandom.com)')
+      const c = this.data
+      const overrides = (c.wikiOverrides ??= {})
+      if (wiki === undefined) delete overrides[gameId]
+      else overrides[gameId] = wiki
+      while (this.building) await this.building
+      const art = await this.igdbArt([g])
+      if (art === 'error') throw new Error('IGDB injoignable : réessaie dans un instant')
+      this.failedAt.delete(gameId)
+      await this.buildGame(g, art?.get(g.id), (card) => !!c.owned[card.id])
+      void this.pruneImages()
+    })
+  }
+
+  /** Supprime les images de cartes que plus aucune carte n'utilise (Série refaite, collection remise à zéro). */
+  async pruneImages(): Promise<number> {
+    const used = new Set(Object.values(this.data.series).flatMap((s) => s.cards.map((c) => c.image).filter(Boolean)))
+    return pruneCardImages((url) => used.has(url)).catch(() => 0)
   }
 
   /** Séries des jeux encore dans la Bibliothèque : la réserve des Boosters généraux. */
@@ -153,7 +208,7 @@ export class CardsService {
       complete: series.filter((s) => s.complete).length,
       duplicatesDust: duplicatesDust(all, c.owned)
     }
-    return { series, stats, packs: c.packs, dust: c.dust, opened: c.opened, daily: cardsSummary(c, Date.now()).daily, building: !!this.building }
+    return { series, stats, packs: c.packs, dust: c.dust, opened: c.opened, daily: cardsSummary(c, Date.now()).daily, building: !!this.building, ...(this.progress ? { buildProgress: this.progress } : {}) }
   }
 
   async game(gameId: string): Promise<GameCards> {
@@ -164,7 +219,7 @@ export class CardsService {
     const s = c.series[gameId]
     if (!s && !g) throw new Error('Jeu inconnu')
     const owned = Object.fromEntries((s?.cards ?? []).filter((card) => c.owned[card.id]).map((card) => [card.id, c.owned[card.id]]))
-    return { series: s && this.albumSeries(s), owned, packs: c.packs.filter((p) => p.gameId === gameId).length, dust: c.dust, building: !!this.building }
+    return { series: s && this.albumSeries(s), owned, packs: c.packs.filter((p) => p.gameId === gameId).length, dust: c.dust, building: !!this.building, ...(c.wikiOverrides && gameId in c.wikiOverrides ? { wikiOverride: c.wikiOverrides[gameId] } : {}) }
   }
 
   open(packId?: string): Promise<{ pack: Pack; cards: DrawnCard[] }> {
@@ -183,7 +238,11 @@ export class CardsService {
       }
       if (!pool.length) throw new Error("Aucune carte pour l'instant : les jeux de la Bibliothèque n'ont pas encore de Fiche")
       takePack(c, pack.id)
-      const cards = openPack(c, pool, Math.random, Date.now())
+      const ownedBefore = new Set(Object.keys(c.owned))
+      // Pitié : après PITY_AFTER Boosters sans carte nouvelle, le suivant en garantit une. Un Booster de jeu
+      // favorise ses cartes manquantes.
+      const cards = openPack(c, pool, Math.random, Date.now(), { guaranteeNew: (c.dry ?? 0) >= PITY_AFTER, favorMissing: pool.length === 1 })
+      c.dry = cards.some((d) => !ownedBefore.has(d.card.id)) ? 0 : (c.dry ?? 0) + 1
       await this.cacheImages(cards.map((d) => d.card))
       this.library.changed()
       return { pack, cards: cards.map((d) => ({ ...d, card: { ...d.card } })) }
@@ -258,6 +317,7 @@ export class CardsService {
         this.failedAt.delete(g.id)
         await this.ensureSeries([g])
         this.library.changed()
+        void this.pruneImages()
       } else throw new Error('Action inconnue')
     })
   }

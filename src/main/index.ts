@@ -796,7 +796,7 @@ app.whenReady().then(() => {
   // Images remplacées laissées par les anciennes versions, une fois le démarrage passé.
   setTimeout(() => void library.pruneAllImages().catch(() => undefined), 60_000)
   // Images de cartes d'avant le format commun : retraitées une fois, en arrière-plan.
-  setTimeout(() => void cards.normalizeCached().catch(() => undefined), 45_000)
+  setTimeout(() => void cards.normalizeCached().then(() => cards.pruneImages()).catch(() => undefined), 45_000)
   // Une seule fois : réduction des visuels enregistrés avant la réduction automatique (rien ensuite).
   setTimeout(() => void library.shrinkAllImages().catch((err) => console.error('Réduction des images', err)), 90_000)
   // Prix de Découvrir et alertes de la liste de souhaits : au démarrage puis toutes les 6 h, si plus vieux d'un jour.

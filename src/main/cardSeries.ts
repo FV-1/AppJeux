@@ -2,7 +2,7 @@
 // Une Série d'une version précédente est complétée : des cartes s'ajoutent, aucune n'est retirée.
 import { basename } from 'node:path'
 import type { Game } from '@shared/types'
-import { CARD_KINDS, SERIES_VERSION, type CardDef, type CardKind, type CardSeries } from '@shared/cards'
+import { CARD_KINDS, KIND_RARITY, RARITIES, SERIES_VERSION, type CardDef, type CardKind, type CardSeries } from '@shared/cards'
 import type { WikiEntry, WikiFamilies } from './fandom'
 import type { CardArt } from './sources'
 
@@ -29,19 +29,50 @@ const nameKey = (s: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '')
 
-type Draft = Omit<CardDef, 'id' | 'n'>
+/** Carte en préparation ; `weight` : importance de sa page de wiki (retirée de la Série finale). */
+type Draft = Omit<CardDef, 'id' | 'n'> & { weight?: number }
 
-/** Une famille sans doublon de nom, bornée. */
-function family(kind: CardKind, entries: { name: string; remote?: string; description?: string }[]): Draft[] {
-  const seen = new Set<string>()
-  const out: Draft[] = []
+/**
+ * Une famille sans doublon de nom, bornée. Un doublon venu du wiki prête son importance à la carte gardée (un
+ * personnage IGDB reçoit celle de sa page de wiki).
+ */
+function family(kind: CardKind, entries: { name: string; remote?: string; description?: string; weight?: number }[]): Draft[] {
+  const byName = new Map<string, Draft>()
   for (const e of entries) {
     const k = nameKey(e.name)
-    if (!k || seen.has(k) || !e.remote) continue
-    seen.add(k)
-    out.push({ kind, name: e.name, remote: e.remote, ...(e.description ? { description: clip(e.description) } : {}) })
+    const known = byName.get(k)
+    if (known) {
+      known.weight ??= e.weight
+      continue
+    }
+    if (!k || !e.remote) continue
+    byName.set(k, { kind, name: e.name, remote: e.remote, ...(e.description ? { description: clip(e.description) } : {}), ...(e.weight ? { weight: e.weight } : {}) })
   }
-  return out.slice(0, SERIES_LIMITS[kind])
+  return [...byName.values()].slice(0, SERIES_LIMITS[kind])
+}
+
+/** Part des cartes d'une famille qui montent d'une rareté (pages les plus longues) ou en descendent d'une. */
+const IMPORTANT_SHARE = 0.1
+const MINOR_SHARE = 0.4
+/** Familles trop petites pour être classées : toutes à la rareté de leur famille. */
+const RANKED_MIN = 5
+
+/**
+ * Rareté propre à chaque carte d'après l'importance de sa page : dans chaque famille, les 10 % de pages les plus
+ * longues montent d'une rareté (personnages principaux), les 40 % les plus courtes en descendent d'une
+ * (figurants). Seules les cartes du wiki sont classées ; scènes, artworks et jaquette gardent leur rareté.
+ */
+export function rankByImportance(cards: Draft[]): void {
+  const ranked = cards.filter((c) => c.weight).sort((a, b) => b.weight! - a.weight!)
+  if (ranked.length < RANKED_MIN) return
+  const top = Math.max(1, Math.round(ranked.length * IMPORTANT_SHARE))
+  const bottom = Math.round(ranked.length * MINOR_SHARE)
+  ranked.forEach((c, i) => {
+    const base = RARITIES.indexOf(KIND_RARITY[c.kind])
+    const shift = i < top ? 1 : i >= ranked.length - bottom ? -1 : 0
+    const r = RARITIES[Math.max(0, Math.min(RARITIES.length - 1, base + shift))]
+    if (r !== KIND_RARITY[c.kind]) c.rarity = r
+  })
 }
 
 /** Réduit les familles les plus nombreuses jusqu'à SERIES_MAX cartes en tout. */
@@ -54,7 +85,7 @@ function capTotal(groups: Map<CardKind, Draft[]>): void {
   }
 }
 
-const wikiEntries = (list: WikiEntry[] | undefined) => (list ?? []).map((e) => ({ name: e.name, remote: e.image, description: e.description }))
+const wikiEntries = (list: WikiEntry[] | undefined) => (list ?? []).map((e) => ({ name: e.name, remote: e.image, description: e.description, weight: e.weight }))
 
 /**
  * Série d'un jeu. `art` : visuels IGDB ; `wiki` : familles du wiki Fandom. Sans l'un ni l'autre, Série réduite
@@ -78,6 +109,7 @@ export function assembleSeries(g: Game, art: CardArt | undefined, wiki: { wiki: 
   groups.set('character', groups.get('character')!.filter((c) => !bosses.has(nameKey(c.name))))
   groups.set('cover', f?.cover ? [{ kind: 'cover', name: title, remote: f.cover, ...(f.summary ? { description: clip(f.summary) } : {}) }] : [])
   capTotal(groups)
+  for (const cards of groups.values()) rankByImportance(cards)
   const drafts = CARD_KINDS.flatMap((k) => groups.get(k) ?? [])
   if (!drafts.length) return null
   // Identifiant : famille et rang dans la famille ; numéro : de la plus commune à la plus rare.
@@ -89,7 +121,7 @@ export function assembleSeries(g: Game, art: CardArt | undefined, wiki: { wiki: 
     v: SERIES_VERSION,
     ...(wiki ? { wiki: wiki.wiki } : {}),
     ...(reduced ? { reduced: true } : {}),
-    cards: drafts.map((c, i) => {
+    cards: drafts.map(({ weight: _weight, ...c }, i) => {
       const k = (rank[c.kind] = (rank[c.kind] ?? 0) + 1)
       return { ...c, id: `${g.id}:${c.kind}:${k}`, n: i + 1 }
     })
@@ -98,15 +130,24 @@ export function assembleSeries(g: Game, art: CardArt | undefined, wiki: { wiki: 
 
 /**
  * Complète une Série existante avec une Série recomposée : chaque carte déjà là est gardée (son identifiant,
- * donc les exemplaires possédés, ne change pas) ; les nouvelles reçoivent les rangs suivants de leur famille.
- * La numérotation est refaite, de la plus commune à la plus rare.
+ * donc les exemplaires possédés, ne change pas) et prend la rareté recalculée de sa carte recomposée ; les
+ * nouvelles reçoivent les rangs suivants de leur famille. La numérotation est refaite, de la plus commune à la
+ * plus rare. `keep` (changement de wiki) : seules les anciennes cartes qu'il accepte sont gardées (celles
+ * possédées), les autres venaient peut-être du mauvais wiki.
  */
-export function mergeSeries(old: CardSeries, fresh: CardSeries): CardSeries {
-  const cards = [...old.cards]
+export function mergeSeries(old: CardSeries, fresh: CardSeries, keep?: (card: CardDef) => boolean): CardSeries {
+  const rarityOfFresh = new Map(fresh.cards.map((c) => [`${c.kind}:${nameKey(c.name)}`, c.rarity]))
+  const cards = old.cards
+    .filter((c) => !keep || keep(c))
+    .map(({ rarity: _old, ...c }) => {
+      const r = c.kind === 'scene' || c.kind === 'artwork' || c.kind === 'cover' ? undefined : rarityOfFresh.get(`${c.kind}:${nameKey(c.name)}`)
+      return r ? { ...c, rarity: r } : c
+    })
   const known = new Set(cards.map((c) => `${c.kind}:${nameKey(c.name)}`))
   const images = new Set(cards.map((c) => c.remote).filter(Boolean))
   const rank: Partial<Record<CardKind, number>> = {}
-  for (const c of cards) rank[c.kind] = Math.max(rank[c.kind] ?? 0, Number(c.id.split(':').pop()) || 0)
+  // Rangs comptés sur toutes les anciennes cartes, même écartées : un identifiant n'est jamais réutilisé.
+  for (const c of old.cards) rank[c.kind] = Math.max(rank[c.kind] ?? 0, Number(c.id.split(':').pop()) || 0)
   for (const c of fresh.cards) {
     // Scènes et artworks portent un nom générique : reconnus à leur image.
     const generic = c.kind === 'scene' || c.kind === 'artwork' || c.kind === 'cover'

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Game } from '@shared/types'
 import { SERIES_VERSION, type CardSeries } from '@shared/cards'
-import { assembleSeries, mergeSeries, SERIES_MAX } from './cardSeries'
-import { wikiSlugs } from './fandom'
-import { claimDaily, craftCard, gameKey, newCardsData, openPack, playedSince, progressSec, reconcileCards, recycleDuplicates, takePack } from './cards'
+import { assembleSeries, mergeSeries, rankByImportance, SERIES_MAX } from './cardSeries'
+import { normalizeWiki, wikiSlugs } from './fandom'
+import { claimDaily, craftCard, gameKey, newCardsData, openPack, pauseCards, playedSince, progressSec, reconcileCards, recycleDuplicates, resumeCards, takePack } from './cards'
 
 const H = 3_600_000
 const game = (id: string, patch: Partial<Game> = {}): Game =>
@@ -227,5 +227,104 @@ describe('Wiki d’un jeu', () => {
     expect(wikiSlugs('ELDEN RING')).toEqual(expect.arrayContaining(['eldenring', 'elden-ring']))
     expect(wikiSlugs('The Witcher 3: Wild Hunt')).toEqual(expect.arrayContaining(['witcher3wildhunt', 'witcher']))
     expect(wikiSlugs('Hades')[0]).toBe('hades')
+  })
+
+  it('adresse tapée à la main : sous-domaine, langue, adresse complète', () => {
+    expect(normalizeWiki('hades')).toBe('hades')
+    expect(normalizeWiki('Hades.fandom.com')).toBe('hades')
+    expect(normalizeWiki('https://zelda.fandom.com/fr/wiki/Link')).toBe('zelda/fr')
+    expect(normalizeWiki('https://hades.fandom.com/wiki/Zagreus')).toBe('hades')
+    expect(normalizeWiki('zelda/fr')).toBe('zelda/fr')
+    expect(normalizeWiki('pas une adresse !')).toBeNull()
+  })
+})
+
+describe('Progression', () => {
+  it('cartes désactivées : le temps joué pendant la pause ne compte pas', () => {
+    const c = newCardsData(0)
+    const g = game('a', { sessions: [{ start: 0, end: 3 * H }] })
+    // Désactivées de 1 h à 2 h30.
+    pauseCards(c, H)
+    resumeCards(c, 2.5 * H)
+    expect(c.pauses).toEqual([{ from: H, to: 2.5 * H }])
+    reconcileCards(c, [g], 3 * H)
+    expect(c.packs.filter((p) => p.reason === 'playtime')).toHaveLength(1)
+    expect(progressSec(c, g, 3 * H)).toBe(30 * 60)
+  })
+
+  it('pause en cours : rien n’est compté, ni jeu ajouté pendant la pause', () => {
+    const c = newCardsData(0)
+    pauseCards(c, 10)
+    reconcileCards(c, [game('a', { addedAt: 20, sessions: [{ start: 20, end: 20 + 2 * H }] })], 3 * H)
+    expect(c.packs).toEqual([])
+  })
+
+  it('paliers de 25, 50 et 75 % d’une Série, une fois chacun ; pas pour une petite Série', () => {
+    const c = newCardsData(0)
+    c.series.a = series('a', Array(12).fill('scene'))
+    c.series.b = series('b', ['scene', 'scene', 'scene', 'scene'])
+    for (const card of c.series.a.cards.slice(0, 6)) c.owned[card.id] = { n: 1, h: 0, firstAt: 0 }
+    for (const card of c.series.b.cards.slice(0, 3)) c.owned[card.id] = { n: 1, h: 0, firstAt: 0 }
+    reconcileCards(c, [], 0)
+    expect(c.packs.map((p) => p.reason)).toEqual(['progress', 'progress'])
+    reconcileCards(c, [], 0)
+    expect(c.packs).toHaveLength(2)
+  })
+
+  it('pitié : une carte jamais obtenue garantie', () => {
+    const c = newCardsData(0)
+    const s = series('a', ['scene', 'scene', 'scene', 'artwork'])
+    for (const card of s.cards.slice(0, 3)) c.owned[card.id] = { n: 1, h: 0, firstAt: 0 }
+    // Hasard qui tirerait toujours la première carte commune (déjà possédée).
+    const drawn = openPack(c, [s], () => 0.01, 0, { guaranteeNew: true })
+    expect(drawn.map((d) => d.card.id)).toContain('a:artwork:3')
+  })
+
+  it('Booster d’un jeu : les cartes manquantes sortent plus souvent', () => {
+    // 20 cartes, les 10 premières possédées.
+    const s = series('a', Array(20).fill('scene'))
+    let x = 0
+    const rand = () => (x = (x * 9301 + 49297) % 233280) / 233280
+    const share = (favorMissing: boolean) => {
+      let missing = 0
+      for (let i = 0; i < 300; i++) {
+        const c = newCardsData(0)
+        for (const card of s.cards.slice(0, 10)) c.owned[card.id] = { n: 1, h: 0, firstAt: 0 }
+        missing += openPack(c, [s], rand, 0, { favorMissing }).filter((d) => Number(d.card.id.split(':').pop()) >= 10).length
+      }
+      return missing / 1500
+    }
+    // Sans préférence : environ la moitié ; avec : nettement plus.
+    expect(share(false)).toBeLessThan(0.6)
+    expect(share(true)).toBeGreaterThan(0.65)
+  })
+})
+
+describe('Rareté selon l’importance', () => {
+  it('pages les plus longues plus rares, figurants moins rares, scènes inchangées', () => {
+    const cards = Array.from({ length: 10 }, (_, i) => ({ kind: 'character' as const, name: `p${i}`, weight: 1000 - i * 100 }))
+    rankByImportance(cards)
+    expect(cards.map((c) => (c as { rarity?: string }).rarity ?? 'epic')).toEqual(['legendary', 'epic', 'epic', 'epic', 'epic', 'epic', 'rare', 'rare', 'rare', 'rare'])
+    const few = [{ kind: 'boss' as const, name: 'x', weight: 5 }]
+    rankByImportance(few)
+    expect((few[0] as { rarity?: string }).rarity).toBeUndefined()
+  })
+
+  it('Série : un personnage IGDB prend l’importance de sa page de wiki', () => {
+    const fiche = { source: 'igdb' as const, title: 'Hades', summary: '', genres: [], developers: [], publishers: [], screenshots: [] }
+    const wikiChars = ['Zagreus', 'Nyx', 'Hypnos', 'Dusa', 'Skelly'].map((name, i) => ({ name, image: name, weight: 5000 - i * 1000 }))
+    const s = assembleSeries(game('a', { fiche }), { characters: [{ name: 'Zagreus', image: 'igdb-z' }], artworks: [], screenshots: [] }, { wiki: 'hades', families: { character: wikiChars } }, 0)!
+    expect(s.cards.find((c) => c.name === 'Zagreus')).toMatchObject({ remote: 'igdb-z', rarity: 'legendary' })
+    expect(s.cards.find((c) => c.name === 'Skelly')).toMatchObject({ rarity: 'rare' })
+    expect(s.cards.some((c) => 'weight' in c)).toBe(false)
+  })
+
+  it('changement de wiki : seules les cartes possédées de l’ancienne Série restent', () => {
+    const old = series('a', ['character', 'character'])
+    const fresh = { ...series('a', ['weapon']), v: SERIES_VERSION, wiki: 'autre' }
+    fresh.cards[0] = { ...fresh.cards[0], name: 'Épée', id: 'a:weapon:1' }
+    const merged = mergeSeries(old, fresh, (c) => c.id === 'a:character:0')
+    expect(merged.cards.map((c) => c.id)).toEqual(['a:weapon:1', 'a:character:0'])
+    expect(merged.wiki).toBe('autre')
   })
 })
