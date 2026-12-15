@@ -30,6 +30,8 @@ import { downloadPopupEvent, systemNotice } from './popups'
 import { EmulationManager, EmuError, EmuSession, missingFileMessage } from './emulation/manager'
 import { SteamLibrary } from './steamLibrary'
 import { withSteamPlaytime } from './steamPlaytime'
+import { readRiotSessions } from './riotPlaytime'
+import { launchRiotGame, riotClientPath, riotLaunchTarget, systemRiotDeps, type RiotTarget } from './riotLaunch'
 import { restoredFrom } from './store'
 import { Updater } from './updater'
 import { VirusTotal } from './virusTotal'
@@ -465,9 +467,12 @@ async function startGame(game: Game, action: Game['actions'][number] | undefined
   }
   // Jeux de Plateforme : c'est la Plateforme qui lance le jeu (DRM, mises à jour, connexion).
   const viaPlatform = !action && !!game.launchUri
+  // Jeux Riot : seul le Riot Client peut les démarrer, même ajoutés à la main (voir riotLaunch.ts).
+  const riot = action ? null : riotLaunchTarget(game)
   const animated = !action && await showLaunchTransition(game)
   try {
-    if (viaPlatform) await shell.openExternal(game.launchUri!)
+    if (riot) await startRiotGame(riot)
+    else if (viaPlatform) await shell.openExternal(game.launchUri!)
     else await launchExe(game, action?.exe ?? game.exe, action?.args ?? game.args, action ? '' : game.cwd)
   } catch (e) {
     if (animated) { launchTransition.dismiss(); showWindow() }
@@ -480,7 +485,7 @@ async function startGame(game: Game, action: Game['actions'][number] | undefined
   library.sessionStarted(game.id, startedAt)
   if (library.settings.minimizeToTray) win?.hide()
   // Une Plateforme peut mettre du temps à démarrer ou à mettre le jeu à jour : on patiente plus longtemps.
-  const graceMs = viaPlatform ? 180_000 : 30_000
+  const graceMs = viaPlatform || riot ? 180_000 : 30_000
   tracker = new SessionTracker(
     game,
     startedAt,
@@ -501,6 +506,22 @@ async function startGame(game: Game, action: Game['actions'][number] | undefined
   if (library.settings.overlayAutoShow) overlay.show()
 }
 
+/**
+ * Jeu Riot : vérifie que le Riot Client est installé, puis lui fait lancer le jeu sans bloquer (il peut attendre la
+ * connexion du joueur ou une mise à jour). Sans lancement dans le délai, le suivi de la Session prévient le joueur.
+ */
+async function startRiotGame(target: RiotTarget): Promise<void> {
+  if (!(await riotClientPath())) throw new Error('Riot Client introuvable : réinstalle-le ou lance le jeu depuis le Riot Client')
+  void launchRiotGame(target, systemRiotDeps(), 170_000)
+    .then((r) => {
+      if (r === 'timeout') debugLog.event('warn', 'Lancement', 'Le Riot Client n’a pas lancé le jeu dans le délai', `${target.product}.${target.patchline}`)
+    })
+    .catch((e) => {
+      debugLog.event('warn', 'Lancement', 'Riot Client', String(e))
+      notice(e instanceof Error ? e.message : String(e), true)
+    })
+}
+
 /** Fin d'une Session (jeu PC ou émulé) : Temps de jeu enregistré, AppJeux revient, bilan ou avertissement. */
 function finishSession(game: Game, startedAt: number, endedAt: number, seen: boolean): void {
   launchTransition.dismiss()
@@ -517,6 +538,24 @@ function finishSession(game: Game, startedAt: number, endedAt: number, seen: boo
   if (!seen || library.settings.restoreAfterSession || padMode) showWindow()
   if (seen && counted) win?.webContents.send('session-ended', { gameId: game.id, sec: Math.round((endedAt - shownStart) / 1000) })
   else if (!seen) popup({ kind: 'game-not-started', gameId: game.id })
+}
+
+/** Dernière relecture des journaux Riot : au plus une toutes les 5 minutes. */
+let riotSyncAt = 0
+
+/**
+ * Parties des jeux Riot (VALORANT…) lancées hors d'AppJeux, depuis le Riot Client : retrouvées dans leurs journaux
+ * et ajoutées à leur Temps de jeu. Les journaux tournent, d'où une relecture régulière.
+ */
+async function syncRiotSessions(): Promise<void> {
+  const games = library.games.filter((g) => g.platform === 'riot' && g.platformId)
+  if (!games.length || Date.now() - riotSyncAt < 300_000) return
+  riotSyncAt = Date.now()
+  const found = await readRiotSessions()
+  for (const g of games) {
+    const added = library.addOutsideSessions(g.id, found.get(g.platformId!.toLowerCase()) ?? [], 'riot')
+    if (added) debugLog.event('info', 'Temps de jeu', `${added} partie${added > 1 ? 's' : ''} lancée${added > 1 ? 's' : ''} hors d’AppJeux ajoutée${added > 1 ? 's' : ''}`, { jeu: g.id, produit: g.platformId })
+  }
 }
 
 /**
@@ -782,7 +821,15 @@ app.whenReady().then(() => {
   })
   updater.start()
   // Retour sur AppJeux : la fiche de version est relue (au plus une fois par minute).
-  app.on('browser-window-focus', () => updater.checkSoon())
+  // Parties Riot jouées hors d'AppJeux : au démarrage, au retour sur AppJeux et toutes les 10 minutes (il reste
+  // souvent caché pendant qu'on joue).
+  const riotSync = () => void syncRiotSessions().catch((err) => debugLog.event('warn', 'Temps de jeu', 'Journaux Riot illisibles', String(err)))
+  app.on('browser-window-focus', () => {
+    updater.checkSoon()
+    riotSync()
+  })
+  setTimeout(riotSync, 5_000)
+  setInterval(riotSync, 600_000)
   if (library.settings.scanOnStart && library.settings.libraryFolders.length) void scan()
   // Émulateurs : détectés s'ils ne sont pas encore configurés (ou déplacés), puis Scan des dossiers de jeux émulés.
   void emulation

@@ -81,7 +81,7 @@ Une période continue pendant laquelle au moins un programme issu du Dossier d'i
 _Avoid_: Partie, run
 
 **Temps de jeu**:
-La somme des durées des Sessions de jeu d'un Jeu.
+La somme des durées des Sessions de jeu d'un Jeu. Pour les jeux Riot, les Sessions lancées hors d'AppJeux sont retrouvées dans les journaux du Riot Client et de VALORANT ; elles ne rapportent pas de Booster.
 _Avoid_: Playtime, heures
 
 **Mode de compatibilité manette**:

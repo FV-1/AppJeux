@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
-import { CONTROLLER_MODES, STATUS_NAMES, type AppState, type BatchOp, type CollectionRules, type EmulatedGame, type GameStatus, type Candidate, type ControllerSupport, type Game, type GamePatch, type MatchResult, type Settings, type SgdbImage, type TimeToBeat, type VisualKind } from '@shared/types'
+import { CONTROLLER_MODES, STATUS_NAMES, type AppState, type BatchOp, type CollectionRules, type EmulatedGame, type GameStatus, type Candidate, type ControllerSupport, type Game, type GamePatch, type MatchResult, type Session, type Settings, type SgdbImage, type TimeToBeat, type VisualKind } from '@shared/types'
 import { dirSize, findExes, listSubfolders } from './files'
 import { detectPlatforms } from './platforms'
 import { colorScore, hexToOklab } from '@shared/color'
@@ -951,6 +951,36 @@ export class Library {
     g.lastPlayedAt = end
     g.lastSessionSec = sec
     return true
+  }
+
+  /**
+   * Parties lancées hors d'AppJeux, retrouvées dans les journaux du jeu : ajoutées au Temps de jeu si elles ne
+   * recouvrent aucune Session déjà connue (une partie lancée depuis AppJeux n'est jamais comptée deux fois), ni la
+   * partie suivie en ce moment. Renvoie le nombre de Sessions ajoutées.
+   */
+  addOutsideSessions(gameId: string, found: Session[], source: NonNullable<Session['source']>): number {
+    const g = this.data.games.find((x) => x.id === gameId)
+    if (!g) return 0
+    const min = this.settings.minSessionSec ?? 0
+    const r = this.running?.gameId === gameId ? this.running : null
+    let added = 0
+    for (const { start, end } of found) {
+      const sec = Math.round((end - start) / 1000)
+      if (!(sec > 0) || sec < min) continue
+      if (r && end > r.startedAt) continue
+      if (g.sessions.some((s) => s.start < end && start < s.end)) continue
+      // Rangée à sa date : la première Session reste la plus ancienne (jeux découverts dans l'année).
+      const at = g.sessions.findIndex((s) => s.start > start)
+      g.sessions.splice(at < 0 ? g.sessions.length : at, 0, { start, end, source })
+      g.playtimeSec += sec
+      if (!g.lastPlayedAt || end > g.lastPlayedAt) {
+        g.lastPlayedAt = end
+        g.lastSessionSec = sec
+      }
+      added++
+    }
+    if (added) this.changed()
+    return added
   }
 
   /** Partie restée ouverte (PC éteint ou AppJeux arrêté en pleine partie) : comptée jusqu'au dernier passage enregistré. */

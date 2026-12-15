@@ -6,15 +6,16 @@ const labels = (l: Partial<LegendState>) => padLegend({ ...base, ...l }).map(([,
 
 describe('Légende du mode manette', () => {
   it('Statistiques : X ouvre les détails sans proposer Jouer ni Favori', () => {
-    expect(labels({ tab: 'stats' })).toEqual(['Détails du jeu', 'Jeux', 'Onglets', 'Retour'])
-    expect(labels({ tab: 'stats', statsDetail: true })).toEqual(['Défiler', 'Retour'])
+    expect(labels({ tab: 'stats' })).toEqual(['Détails du jeu'])
+    expect(labels({ tab: 'stats', statsDetail: true })).toEqual(['Retour'])
   })
   it('Téléchargements : les commandes suivent l’état de la sélection', () => {
-    expect(labels({ tab: 'downloads', downloadPrimary: 'Relancer', downloadHistory: true })).toEqual(['Relancer', 'Effacer l’historique', 'Onglets', 'Retour'])
-    expect(labels({ tab: 'downloads', downloadPrimary: 'Pause', downloadStop: true })).toEqual(['Pause', 'Arrêter', 'Onglets', 'Retour'])
+    expect(labels({ tab: 'downloads', downloadPrimary: 'Relancer', downloadHistory: true })).toEqual(['Relancer', 'Effacer l’historique'])
+    expect(labels({ tab: 'downloads', downloadPrimary: 'Pause', downloadStop: true })).toEqual(['Pause', 'Arrêter'])
+    expect(labels({ tab: 'downloads' })).toEqual([])
   })
-  it('Accueil : jouer, favori, actions, défilement et menu', () => {
-    expect(labels({})).toEqual(['Jouer', 'Favori', 'Actions', 'Défiler', 'Onglets', 'Menu'])
+  it('Accueil : jouer, actions et menu, rien de plus', () => {
+    expect(labels({})).toEqual(['Jouer', 'Actions', 'Menu'])
     expect(labels({ running: true, favorite: true })[0]).toBe('Reprendre')
   })
 
@@ -28,13 +29,37 @@ describe('Légende du mode manette', () => {
     expect(labels({ overlay: true, adjustable: true, renamable: true })).toEqual(['Valider', 'Régler', 'Renommer', 'Retour'])
   })
 
+  it('thème PS5 : Accueil selon la partie choisie, centre de contrôle réglé avec ↑ ↓', () => {
+    expect(labels({ ps5Home: 'tiles' })).toEqual(['Jouer', 'Actions', 'Menu'])
+    expect(labels({ ps5Home: 'library' })).toEqual(['Ouvrir la Bibliothèque', 'Menu'])
+    expect(labels({ ps5Home: 'cards' })).toEqual(['Valider', 'Actions', 'Retour'])
+    expect(labels({ overlay: true, controlCenter: true, adjustable: true })).toEqual(['Valider', 'Régler', 'Fermer'])
+    expect(padLegend({ ...base, overlay: true, controlCenter: true, adjustable: true })[1][1]).toBe('↑ ↓')
+  })
+
   it('Fiche : captures sur l’onglet Médias, défilement ailleurs', () => {
-    expect(labels({ fiche: { tab: 1 } })).toContain('Captures')
-    expect(labels({ fiche: { tab: 0 } })).toContain('Défiler')
+    expect(labels({ fiche: { tab: 1 } })).toEqual(['Jouer', 'Actions', 'Captures', 'Retour'])
+    expect(labels({ fiche: { tab: 0 } })).toEqual(['Jouer', 'Actions', 'Retour'])
   })
 
   it('Bibliothèque : barre de filtres avec recherche à effacer, ou grille avec tri et lettres', () => {
-    expect(labels({ tab: 'library', libBar: 0, libBarSearch: true, query: 'zel' })).toEqual(['Rechercher', 'Effacer la recherche', 'Jeux', 'Tri : Nom', 'Retour'])
-    expect(labels({ tab: 'library' })).toEqual(['Jouer', 'Favori', 'Actions', 'Rechercher / filtrer', 'Tri : Nom', 'Lettre', 'Onglets', 'Menu'])
+    expect(labels({ tab: 'library', libBar: 0, libBarSearch: true, query: 'zel' })).toEqual(['Rechercher', 'Effacer la recherche', 'Tri : Nom', 'Retour'])
+    expect(labels({ tab: 'library' })).toEqual(['Jouer', 'Actions', 'Tri : Nom', 'Lettre'])
+  })
+
+  it('jamais plus de quatre commandes sur un écran principal, « Retour » seulement par-dessus', () => {
+    const screens: Partial<LegendState>[] = [{}, { tab: 'library' }, { tab: 'discover', discoverPrimary: 'Télécharger' }, { tab: 'stats' }, { tab: 'options' }, { ps5Home: 'tiles' }]
+    for (const l of screens) {
+      expect(labels(l).length).toBeLessThanOrEqual(4)
+      expect(labels(l)).not.toContain('Retour')
+      expect(labels(l)).not.toContain('Onglets')
+    }
+    expect(labels({ tab: 'options', optionSection: true, adjustable: true })).toEqual(['Changer', 'Régler', 'Retour'])
+  })
+
+  it('Découvrir : A dit ce qu’il fera sur ce jeu, Y suit la liste de souhaits', () => {
+    expect(labels({ tab: 'discover', discoverPrimary: 'Voir sur Steam', discoverWished: true })).toEqual(['Voir sur Steam', 'Retirer de ma liste', 'Filtre'])
+    expect(labels({ tab: 'discover', discoverPrimary: 'Télécharger' })).toEqual(['Télécharger', 'Ajouter à ma liste', 'Filtre'])
+    expect(labels({ tab: 'discover' })).toEqual(['Filtre'])
   })
 })

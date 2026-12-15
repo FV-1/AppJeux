@@ -176,7 +176,7 @@ export function PadCards({
     else if (zoom)
       onLegend([...(zoomOwned ? ([['a', 'A', zoom.flipped ? 'Voir la face' : 'Retourner']] as LegendItem[]) : ([['x', 'X', 'Fabriquer']] as LegendItem[])), ['lr', '← →', 'Cartes'], ['b', 'B', 'Retour']])
     else if (series) onLegend([['a', 'A', 'Agrandir'], ...(kinds.length > 1 ? ([['lr', 'LT RT', 'Famille']] as LegendItem[]) : []), ...common, ['b', 'B', 'Album']])
-    else onLegend([['a', 'A', 'Voir la série'], ...common, ['lr', 'LB RB', 'Onglets'], ['b', 'B', 'Retour']])
+    else onLegend([['a', 'A', 'Voir la série'], ...common])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [legendKey])
 
@@ -207,7 +207,7 @@ export function PadCards({
         ) : list.length ? (
           <div className="cards-album pad" style={{ gridTemplateColumns: `repeat(${SERIES_COLS}, minmax(0, 1fr))` }}>
             {list.map((s, i) => (
-              <SeriesTile key={s.gameId} series={s} focus={i === index} />
+              <SeriesTile key={s.gameId} series={s} focus={i === index} eager />
             ))}
           </div>
         ) : (

@@ -1,0 +1,296 @@
+/* Mode manette, thème PS5 : écran d'accueil de console (rangée de tuiles carrées, image du jeu en plein écran,
+   boutons blancs, centre de contrôle en bas). Tout est rangé sous .bp.theme-ps5 ; tailles pour un écran de 1080 de haut. */
+
+.bp.theme-ps5 {
+  --ps5-font: 'SST', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+  --display: var(--ps5-font); --body: var(--ps5-font);
+  /* La sélection est blanche, comme sur la console. */
+  --accent: #f4f6fb; --on-accent: #05070d;
+  --ps5-panel: rgba(28, 32, 50, .9);
+  /* Rangée de l'Accueil, aux proportions de la console (mêmes valeurs que TILE, GAP et GAP_ON dans PadPs5.tsx) :
+     la tuile choisie à 9 % de la largeur, le jeu (logo, Jouer) aligné sur elle, les onglets un peu plus à gauche. */
+  --ps5-tile: 106px; --ps5-tile-on: 168px; --ps5-gap: 10px; --ps5-gap-on: 18px;
+  --ps5-x: max(calc(var(--safe-x) + 24px), 8.9vw);
+  /* Cartes d'activité : au repos sous les boutons, puis en grand une fois descendu dedans (3 entières à l'écran). */
+  --ps5-card-w: 340px; --ps5-card-h: 190px; --ps5-card-w-on: 560px; --ps5-card-h-on: 380px; --ps5-card-gap: 22px;
+  /* Bas du bloc du jeu (logo, Jouer) : posé au-dessus des cartes comme sur la console, l'image du jeu reste dégagée
+     au milieu ; une fois descendu dans les cartes, il remonte au-dessus des cartes agrandies. */
+  --ps5-hero-b: calc(var(--legend-h) - 6px + var(--ps5-card-h) + 56px);
+  --ps5-hero-b-on: calc(var(--legend-h) + 28px + var(--ps5-card-h-on) + 56px);
+  --ps5-ease: cubic-bezier(.2, .8, .2, 1);
+  font-family: var(--ps5-font); font-weight: 400;
+  background: radial-gradient(120% 90% at 78% -12%, #1f4fb4 0%, #0d2563 30%, #060d28 60%, #02040c 100%);
+  color: #f2f4f8;
+}
+
+/* ---------- Texte : trois graisses seulement, comme sur la console ----------
+   300 pour les très grands titres et chiffres (44 px et plus), 400 pour tout le texte, 500 pour ce qui est choisi
+   ou actif et pour ce qui nomme ou chiffre (onglet choisi, boutons, valeur d'une carte, pastilles, badge).
+   Les gras du mode manette (600 à 800) sont ramenés au texte normal, puis seuls ces éléments reprennent du poids. */
+.bp.theme-ps5 * { font-weight: inherit; }
+.bp.theme-ps5 :is(.bp-tab.on, .ps5-play, .ps5-more, .ps5-card b, .ps5-pills > span, .ps5-badge, .ps5-menu-head b,
+  .bp-action.focus, .bp-option.focus, .ps5-cc-line.focus, .ps5-cc-tip, .ps5-cc-card b, .bp-lib-chip.on, .bp-lib-chip.focus,
+  .bp-lib-current b, .bp-stepper b, .pad-btn) { font-weight: 500; }
+.bp.theme-ps5 :is(.ps5-title, .bp-lib-head h1, .bp-options h1, .bp-stats h1) { font-weight: 300; }
+
+/* ---------- Fond : l'image du jeu sur tout l'écran ---------- */
+.bp.theme-ps5 .bp-bg {
+  height: 100%; aspect-ratio: auto; min-height: 0; object-position: center 25%;
+  -webkit-mask-image: none; mask-image: none; filter: none; animation: ps5-fade .7s ease;
+}
+.bp.theme-ps5 .bp-shade {
+  background:
+    linear-gradient(90deg, rgba(2, 4, 12, .8) 0%, rgba(2, 4, 12, .4) 42%, rgba(2, 4, 12, 0) 72%),
+    linear-gradient(0deg, rgba(2, 4, 12, .9) 0%, rgba(2, 4, 12, 0) 48%),
+    linear-gradient(180deg, rgba(2, 4, 12, .6) 0%, rgba(2, 4, 12, 0) 34%);
+}
+.bp.theme-ps5 .bp-shade.strong { background: rgba(4, 9, 26, .9); }
+@keyframes ps5-fade { from { opacity: 0; transform: scale(1.02); } to { opacity: 1; transform: none; } }
+@keyframes ps5-up { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+@keyframes ps5-in { from { opacity: 0; transform: translateX(-30px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Barre du haut : onglets en texte à gauche, icônes et heure à droite ---------- */
+.bp.theme-ps5 .bp-top { background: none; gap: 28px; transition: opacity .3s, transform .4s var(--ps5-ease); }
+/* Descendu dans les cartes du jeu : la barre du haut s'efface avec la rangée de tuiles. */
+.bp.theme-ps5:has(.ps5-home.zone-cards) .bp-top { opacity: 0; transform: translateY(-40px); pointer-events: none; }
+.bp.theme-ps5 .bp-brand, .bp.theme-ps5 .bp-pad { display: none; }
+/* L1 / R1 de part et d'autre des onglets, discrets : la légende n'a plus besoin de « Onglets ». */
+.bp.theme-ps5 .bp-tabs > .pad-btn.lr { margin: 0 -22px 0 0; opacity: .7; }
+.bp.theme-ps5 .bp-tabs > .pad-btn.lr:last-child { margin: 0 0 0 -22px; }
+.bp.theme-ps5 .bp-tabs { flex: 1; margin: 0; gap: 40px; }
+.bp.theme-ps5 .bp-tab {
+  padding: 6px 0; border-radius: 0; background: none; color: rgba(242, 244, 248, .62);
+  font-family: var(--ps5-font); font-size: 28px; font-weight: 400; transition: color .2s;
+}
+.bp.theme-ps5 .bp-tab.on { background: none; color: #fff; }
+.bp.theme-ps5 .bp-tab:not(.icon-only) + .bp-tab.icon-only { margin-left: auto; }
+.bp.theme-ps5 .bp-tab.icon-only { width: 56px; height: 56px; padding: 0; border-radius: 50%; color: rgba(242, 244, 248, .8); margin-left: -16px; }
+.bp.theme-ps5 .bp-tab.icon-only.on { background: #fff; color: #05070d; }
+.bp.theme-ps5 .bp-clock { font-family: var(--ps5-font); font-size: 30px; }
+.bp.theme-ps5 .bp-battery { background: none; }
+.bp.theme-ps5 .bp-running { top: calc(var(--top-h) + 4px); border-radius: 99px; background: rgba(255, 255, 255, .14); color: #fff; backdrop-filter: blur(16px); }
+.bp.theme-ps5 .bp-running .dot { background: #fff; }
+
+/* Légende des boutons : discrète, en bas à droite. */
+.bp.theme-ps5 .bp-legend { background: none; color: rgba(242, 244, 248, .72); font-weight: 400; }
+
+/* ---------- Accueil : rangée de tuiles ---------- */
+.ps5-home { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+/* Voile qui fonce l'image du jeu quand on descend dans ses cartes. */
+.ps5-home::before {
+  content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity .45s;
+  background: linear-gradient(0deg, rgba(2, 4, 12, .85) 0%, rgba(2, 4, 12, .35) 55%, rgba(2, 4, 12, .2) 100%);
+}
+.ps5-home.zone-cards::before { opacity: 1; }
+/* La rangée et le jeu choisi défilent ensemble : le jeu monte en haut de l'écran, la rangée sort par le haut. */
+.ps5-scroll { position: absolute; inset: 0; transition: transform .45s var(--ps5-ease); }
+.ps5-home.zone-cards .ps5-scroll { transform: translateY(calc(var(--ps5-hero-b) - var(--ps5-hero-b-on))); }
+/* La tuile choisie reste à la même place (--ps5-x) : la rangée glisse sous elle, les jeux déjà passés restent
+   visibles à sa gauche et sortent par le bord de l'écran, comme sur la console. */
+.ps5-row {
+  position: absolute; top: calc(var(--top-h) + 4px); left: var(--ps5-x); display: flex; align-items: flex-start; gap: var(--ps5-gap);
+  transition: transform .32s var(--ps5-ease), opacity .3s; animation: ps5-in .45s var(--ps5-ease);
+}
+.ps5-home.zone-cards .ps5-row { opacity: 0; }
+.ps5-slot { position: relative; display: flex; align-items: flex-start; flex: none; }
+.ps5-slot.on { margin: 0 calc(var(--ps5-gap-on) - var(--ps5-gap)); }
+.ps5-tile {
+  position: relative; flex: none; width: var(--ps5-tile); aspect-ratio: 1; border-radius: 16px;
+  background: rgba(255, 255, 255, .08); box-shadow: 0 14px 30px -14px rgba(0, 0, 0, .9);
+  transition: width .28s cubic-bezier(.2, .8, .2, 1), box-shadow .2s, opacity .2s;
+}
+.ps5-row .ps5-tile { border-radius: 13px; transition: width .28s var(--ps5-ease), border-radius .28s, box-shadow .2s, opacity .2s; }
+.ps5-row .ps5-tile.focus { width: var(--ps5-tile-on); border-radius: 18px; }
+.ps5-tile.focus { box-shadow: 0 0 0 3px rgba(238, 240, 246, .95), 0 24px 50px -16px rgba(0, 0, 0, .95); }
+.ps5-home:not(.zone-tiles) .ps5-tile:not(.focus) { opacity: .55; }
+.ps5-home:not(.zone-tiles) .ps5-tile.focus { box-shadow: 0 0 0 2px rgba(255, 255, 255, .55), 0 24px 50px -16px rgba(0, 0, 0, .95); }
+.ps5-tile .cover { width: 100%; height: 100%; aspect-ratio: 1; border-radius: inherit; box-shadow: none; }
+.ps5-tile .cover img { object-position: center 18%; }
+.ps5-tile .cover .fb { font-size: 16px; }
+.ps5-tile.missing { filter: grayscale(1) brightness(.6); }
+.ps5-tile-art { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; background: linear-gradient(150deg, hsl(var(--h) 45% 26%), hsl(calc(var(--h) + 50) 55% 10%)); }
+.ps5-tile-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ps5-tile-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0, 0, 0, .55), rgba(0, 0, 0, 0) 60%); }
+.ps5-tile-logo {
+  position: absolute; left: 9%; right: 9%; bottom: 8%; z-index: 1; width: 82%; height: 44%;
+  object-fit: contain; object-position: center bottom; filter: drop-shadow(0 2px 8px rgba(0, 0, 0, .7));
+}
+.ps5-tile .bp-fav { z-index: 2; }
+.ps5-lib-tile { display: grid; place-items: center; color: #fff; background: rgba(255, 255, 255, .14); backdrop-filter: blur(14px); }
+/* Nom du jeu choisi : sous les petites tuiles, aligné sur la suivante, sans les repousser. */
+.ps5-tile-name {
+  position: absolute; left: calc(100% + var(--ps5-gap-on)); top: calc(var(--ps5-tile) + 16px); max-width: 62vw;
+  display: flex; align-items: center; gap: 12px; white-space: nowrap; pointer-events: none;
+  font-size: 26px; font-weight: 400; line-height: 1.2; text-shadow: 0 2px 14px rgba(0, 0, 0, .8); animation: bp-fade .3s ease;
+}
+.ps5-tile-name > span { overflow: hidden; text-overflow: ellipsis; }
+.ps5-badge {
+  flex: none; padding: 2px 9px; border-radius: 4px; background: #f2f4f8; color: #05070d; text-shadow: none;
+  font-size: 15px; font-style: normal; letter-spacing: .3px; line-height: 1.3;
+}
+.ps5-home:not(.zone-tiles) .ps5-tile-name { opacity: .6; }
+
+/* ---------- Accueil : le jeu choisi (logo, durée, Jouer et « … ») ---------- */
+.ps5-hero {
+  position: absolute; left: var(--ps5-x); bottom: var(--ps5-hero-b); width: min(900px, 58vw);
+  display: flex; flex-direction: column; align-items: flex-start; gap: 18px;
+}
+.ps5-logo { max-width: 520px; max-height: 150px; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 6px 26px rgba(0, 0, 0, .7)); }
+.ps5-title { margin: 0; font-family: var(--ps5-font); font-size: 60px; font-weight: 300; line-height: 1.05; letter-spacing: -1px; text-shadow: 0 6px 40px rgba(0, 0, 0, .7); }
+.ps5-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; font-size: var(--tv-small); color: rgba(242, 244, 248, .8); }
+.ps5-meta .pill { font-size: 20px; }
+.ps5-buttons { display: flex; align-items: center; gap: 22px; margin-top: 10px; }
+/* Jouer en pilule large, « … » en rond, comme sur la console. */
+.ps5-play, .ps5-more {
+  display: inline-flex; align-items: center; justify-content: center; height: 64px; border-radius: 99px;
+  background: rgba(255, 255, 255, .16); backdrop-filter: blur(16px); color: #fff; font-size: 26px; font-weight: 500;
+  transition: background .18s, color .18s, transform .18s, box-shadow .18s;
+}
+.ps5-play { min-width: 330px; padding: 0 44px; }
+.ps5-more { width: 64px; }
+/* Pastilles à droite, à hauteur de Jouer : avancement et temps de jeu. */
+.ps5-pills { position: absolute; right: var(--safe-x); bottom: var(--ps5-hero-b); height: 64px; display: flex; align-items: center; gap: 14px; }
+.ps5-pills > span {
+  display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 20px; border-radius: 99px;
+  background: rgba(10, 12, 22, .55); backdrop-filter: blur(16px); font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums;
+}
+.ps5-play.focus, .ps5-more.focus { background: #fff; color: #05070d; transform: scale(1.04); box-shadow: 0 0 0 6px rgba(255, 255, 255, .18), 0 18px 40px -12px rgba(0, 0, 0, .8); }
+
+/* ---------- Accueil : cartes d'activité ---------- */
+/* Le titre de la carte reste en haut, son contenu en bas : une valeur sur deux lignes ne décale plus rien. */
+.ps5-cards {
+  position: absolute; left: var(--ps5-x); right: 0; bottom: calc(var(--legend-h) - 6px); display: flex; align-items: flex-end; gap: var(--ps5-card-gap);
+  animation: ps5-up .4s var(--ps5-ease); transition: transform .45s var(--ps5-ease), bottom .45s var(--ps5-ease);
+}
+.ps5-home.zone-cards .ps5-cards {
+  bottom: calc(var(--legend-h) + 28px);
+  transform: translateX(calc(var(--shift, 0) * -1 * (var(--ps5-card-w-on) + var(--ps5-card-gap))));
+}
+.ps5-card {
+  position: relative; flex: none; width: var(--ps5-card-w); height: var(--ps5-card-h); padding: 20px 22px; border-radius: 18px; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; background: var(--ps5-panel); backdrop-filter: blur(18px);
+  opacity: .78; transition: width .45s var(--ps5-ease), height .45s var(--ps5-ease), transform .2s, box-shadow .2s, opacity .2s;
+}
+.ps5-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .5; transition: opacity .45s; }
+.ps5-card::before {
+  content: ''; position: absolute; inset: 0; z-index: 1;
+  background: linear-gradient(0deg, rgba(8, 10, 20, .92) 0%, rgba(8, 10, 20, .15) 55%, rgba(8, 10, 20, .55) 100%);
+}
+.ps5-card > span, .ps5-card > b, .ps5-card > small { position: relative; z-index: 2; }
+.ps5-card b { font-size: 24px; font-weight: 500; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; transition: font-size .3s; }
+.ps5-card small { font-size: 19px; color: rgba(242, 244, 248, .72); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps5-card-label { margin-bottom: auto; font-size: 19px; font-weight: 400; color: rgba(242, 244, 248, .78); text-shadow: 0 1px 8px rgba(0, 0, 0, .6); }
+.ps5-card-bar { display: block; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, .2); overflow: hidden; }
+.ps5-card-bar > i { display: block; height: 100%; border-radius: inherit; background: #fff; }
+.ps5-home.zone-cards .ps5-card { width: var(--ps5-card-w-on); height: var(--ps5-card-h-on); opacity: .9; padding: 26px 30px; gap: 10px; }
+.ps5-home.zone-cards .ps5-card b { font-size: 34px; }
+.ps5-home.zone-cards .ps5-card small { font-size: var(--tv-small); }
+.ps5-home.zone-cards .ps5-card-label { font-size: var(--tv-small); }
+.ps5-home.zone-cards .ps5-card-bar { height: 8px; }
+.ps5-home.zone-cards .ps5-card.has-image img { opacity: .75; }
+/* Les cartes déjà passées sortent par la gauche, comme les tuiles de la rangée. */
+.ps5-home.zone-cards .ps5-card.gone { opacity: 0; }
+/* Progression : une fois descendu dans les cartes, le pourcentage en grand, comme celui des trophées. */
+.bp.theme-ps5 .ps5-home.zone-cards .ps5-card.progress b { font-size: 72px; line-height: 1; font-weight: 300; }
+.ps5-card.focus { opacity: 1; transform: translateY(-6px); box-shadow: 0 0 0 3px #fff, 0 24px 50px -16px rgba(0, 0, 0, .9); }
+.ps5-home.zone-cards .ps5-card.focus { transform: none; box-shadow: 0 0 0 4px #fff, 0 0 0 11px rgba(255, 255, 255, .16), 0 30px 60px -18px rgba(0, 0, 0, .95); }
+/* Petits écrans : cartes cachées sous les boutons (le jeu descend à leur place), affichées une fois descendu dedans. */
+@media (max-height: 940px) {
+  .bp.theme-ps5 { --ps5-hero-b: calc(var(--legend-h) + 24px); --ps5-card-h-on: 260px; }
+  .ps5-home:not(.zone-cards) .ps5-cards { display: none; }
+}
+
+/* ---------- Menu « … » : petit menu à côté de ce qui est choisi ---------- */
+.bp.theme-ps5 .bp-details.ps5-menu {
+  top: auto; right: auto; bottom: auto; width: min(600px, 90vw); max-height: calc(100% - 48px); z-index: 4;
+  padding: 10px; gap: 4px; border-radius: 18px; background: rgba(30, 34, 50, .97); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .95);
+  animation: ps5-pop .18s var(--ps5-ease);
+}
+.ps5-menu-head { display: flex; flex-direction: column; gap: 2px; padding: 10px 16px 8px; min-width: 0; }
+.ps5-menu-head b { font-size: var(--tv-small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps5-menu-head span { font-size: 19px; color: rgba(242, 244, 248, .6); }
+.bp.theme-ps5 .ps5-menu .bp-actions { gap: 2px; margin: 0; }
+.bp.theme-ps5 .ps5-menu .bp-action { background: none; border: 0; border-radius: 10px; padding: 14px 16px; font-size: 26px; }
+.bp.theme-ps5 .ps5-menu .bp-action.focus { background: #fff; color: #05070d; }
+/* Valeur réglable (Compatibilité manette) à la taille du texte du menu, pas plus grosse que son nom. */
+.bp.theme-ps5 .ps5-menu .bp-stepper b { min-width: 0; font-size: inherit; }
+@keyframes ps5-pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+
+/* ---------- Bibliothèque : tuiles carrées ---------- */
+.bp.theme-ps5 .bp-lib-grid .ps5-tile { width: 100%; }
+.bp.theme-ps5 .bp-lib-grid .ps5-tile.focus { transform: scale(1.08); z-index: 2; }
+/* Jaquettes de Découvrir : agrandies moins fort, leur nom garde sa place avant la rangée suivante. */
+.bp.theme-ps5 .bp-card.focus { transform: scale(1.05); }
+.bp.theme-ps5 .bp-card-name { top: calc(100% + 8px); }
+.bp.theme-ps5 .bp-lib-head h1, .bp.theme-ps5 .bp-options h1, .bp.theme-ps5 .bp-stats h1 { font-weight: 300; font-size: 44px; }
+.bp.theme-ps5 .bp-lib-chip { background: rgba(255, 255, 255, .1); font-size: 24px; padding: 10px 22px; }
+.bp.theme-ps5 .bp-lib-chip.on { background: rgba(255, 255, 255, .28); color: #fff; }
+.bp.theme-ps5 .bp-lib-chip.focus { background: #fff; color: #05070d; border-color: transparent; box-shadow: 0 0 0 5px rgba(255, 255, 255, .2); }
+
+/* ---------- Listes et panneaux : la ligne choisie en blanc ---------- */
+.bp.theme-ps5 .bp-details, .bp.theme-ps5 .bp-option { border-color: transparent; }
+.bp.theme-ps5 .bp-details { background: var(--ps5-panel); backdrop-filter: blur(24px); border-radius: 20px; }
+.bp.theme-ps5 .bp-action.focus, .bp.theme-ps5 .bp-option.focus { background: #fff; color: #05070d; border-color: transparent; }
+.bp.theme-ps5 .bp-action.focus .bp-hint, .bp.theme-ps5 .bp-option.focus small, .bp.theme-ps5 .bp-option.focus .bp-stepper, .bp.theme-ps5 .bp-action.focus .bp-stepper { color: #2a2f3d; }
+/* Valeur réglable de la ligne choisie : sombre sur le blanc (elle restait blanche, donc invisible). */
+.bp.theme-ps5 :is(.bp-option, .bp-action).focus .bp-stepper b { color: #05070d; }
+/* Interrupteurs : bleu PlayStation allumé, gris éteint, lisibles sur une ligne blanche comme sur le fond sombre. */
+.bp.theme-ps5 .bp-switch { background: rgba(255, 255, 255, .22); }
+.bp.theme-ps5 .bp-switch::after { background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
+.bp.theme-ps5 .bp-switch.on { background: #1f6fe5; }
+.bp.theme-ps5 .bp-option.focus .bp-switch:not(.on) { background: rgba(5, 7, 13, .22); }
+.bp.theme-ps5 .bp-card.focus .cover, .bp.theme-ps5 .bp-stat-game.focus .cover { box-shadow: 0 0 0 3px #fff, 0 24px 50px -16px rgba(0, 0, 0, .9); }
+.bp.theme-ps5 .bp-cta-play { box-shadow: none; }
+
+/* ---------- Centre de contrôle (bouton PS) ---------- */
+/* Ouvert, il passe devant l'Accueil : les cartes d'activité s'effacent et la légende reste lisible sous la barre. */
+.bp.theme-ps5:has(.ps5-cc-wrap) .ps5-cards { opacity: 0; }
+.bp.theme-ps5:has(.ps5-cc-wrap) .bp-legend { z-index: 6; }
+.ps5-cc-wrap {
+  position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-end;
+  background: linear-gradient(0deg, rgba(0, 0, 0, .8) 0%, rgba(0, 0, 0, .4) 45%, rgba(0, 0, 0, .2) 100%);
+}
+.ps5-cc { width: 100%; padding: 0 var(--safe-x) calc(var(--legend-h) + 6px); display: flex; flex-direction: column; gap: 78px; animation: ps5-up .28s cubic-bezier(.2, .8, .2, 1); }
+.ps5-cc-cards { display: flex; align-items: flex-end; gap: 20px; }
+.ps5-cc-card {
+  min-width: 380px; max-width: 620px; padding: 22px 26px; border-radius: 20px; background: var(--ps5-panel); backdrop-filter: blur(24px);
+  display: flex; flex-direction: column; gap: 8px; box-shadow: 0 30px 70px -20px rgba(0, 0, 0, .9);
+}
+.ps5-cc-card b { font-size: 30px; }
+.ps5-cc-card small { font-size: 19px; color: rgba(242, 244, 248, .6); }
+.ps5-cc-card.game { flex-direction: row; align-items: center; gap: 18px; }
+.ps5-cc-card.game .cover { width: 72px; border-radius: 10px; }
+.ps5-cc-card.game > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ps5-cc-card.game .mono { font-size: 22px; font-variant-numeric: tabular-nums; color: rgba(242, 244, 248, .8); }
+.ps5-cc-card.value b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps5-cc-meter { display: block; height: 8px; margin: 6px 0 2px; border-radius: 99px; background: rgba(255, 255, 255, .18); overflow: hidden; }
+.ps5-cc-meter > span { display: block; height: 100%; border-radius: inherit; background: #fff; transition: width .15s; }
+.ps5-cc-card.list { min-width: 420px; gap: 6px; }
+.ps5-cc-line { padding: 14px 18px; border-radius: 12px; font-size: 26px; }
+.ps5-cc-line.focus { background: #fff; color: #05070d; }
+.ps5-cc-line.danger { color: #ff9a9a; }
+.ps5-cc-line.focus.danger { background: #ff6b6b; color: #fff; }
+.ps5-cc-bar {
+  display: flex; align-items: center; gap: 28px; padding: 18px 28px; border-radius: 24px;
+  background: rgba(16, 18, 30, .94); backdrop-filter: blur(24px); box-shadow: 0 30px 70px -20px rgba(0, 0, 0, .95);
+}
+.ps5-cc-icons { display: flex; align-items: center; gap: 16px; flex: 1; min-width: 0; }
+.ps5-cc-icon {
+  position: relative; flex: none; width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(255, 255, 255, .08); color: #e8eaf0; transition: background .15s, color .15s, transform .15s;
+}
+.ps5-cc-icon.focus { background: #fff; color: #05070d; transform: scale(1.08); }
+.ps5-cc-icon.open { box-shadow: inset 0 0 0 2px #fff; }
+.ps5-cc-icon.danger.focus { background: #ff6b6b; color: #fff; }
+.ps5-cc-tip {
+  position: absolute; bottom: calc(100% + 16px); left: 50%; transform: translateX(-50%); white-space: nowrap;
+  padding: 8px 16px; border-radius: 10px; background: #fff; color: #05070d; font-size: var(--tv-small);
+}
+.ps5-cc-status { display: flex; align-items: center; gap: 20px; flex: none; }
+.ps5-cc-status b { font-size: 34px; font-weight: 400; font-variant-numeric: tabular-nums; }
+
+/* ---------- Texte : une seule casse ---------- */
+/* Petits libellés au-dessus des valeurs (Statistiques, Fiche) en casse normale, comme le reste du thème. */
+.bp.theme-ps5 .label-up { text-transform: none; letter-spacing: 0; font-weight: 400; color: rgba(242, 244, 248, .6); }
+/* Plateforme dans la Fiche : même badge blanc que sous la rangée de l'Accueil. */
+.bp.theme-ps5 .bp-fiche .bp-chip { padding: 3px 10px; border-radius: 6px; background: #fff; color: #05070d; font-size: 18px; font-weight: 500; }

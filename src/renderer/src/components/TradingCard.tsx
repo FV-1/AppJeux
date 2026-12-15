@@ -154,10 +154,12 @@ export function CardZoom({ card, title, total, owned, summary, dust, flipped, on
 }
 
 /** Série dans l'album : visuel, nom du jeu et complétion. */
-export function SeriesTile({ series: s, focus, onOpen }: { series: SeriesSummary; focus?: boolean; onOpen?: () => void }) {
+/** `eager` : visuel chargé tout de suite (mode manette, où l'album défile d'un coup de rangée en rangée : chargé à la
+ * demande, chaque rangée arrivait avec ses images à décoder et faisait accrocher le défilement). */
+export function SeriesTile({ series: s, focus, onOpen, eager }: { series: SeriesSummary; focus?: boolean; onOpen?: () => void; eager?: boolean }) {
   return (
     <button className={'cards-series' + (s.complete ? ' complete' : '') + (s.archived ? ' archived' : '') + (focus ? ' focus' : '')} onClick={onOpen}>
-      <span className="cards-series-art">{s.cover && <img src={s.cover} alt="" loading="lazy" decoding="async" />}</span>
+      <span className="cards-series-art">{s.cover && <img src={s.cover} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" />}</span>
       <span className="cards-series-info">
         <b>{s.title}</b>
         <span className="cards-series-meta">

@@ -49,7 +49,10 @@ interface YearStats {
   firstPlays: number
 }
 
-/** Chiffres d'une année, d'après les Sessions enregistrées par AppJeux (une Session est rangée au jour de son début). */
+/**
+ * Chiffres d'une année, d'après les Sessions enregistrées par AppJeux ou retrouvées dans les journaux des jeux Riot
+ * (une Session est rangée au jour de son début).
+ */
 function yearStats(games: Game[], year: number): YearStats {
   const from = new Date(year, 0, 1).getTime()
   const to = new Date(year + 1, 0, 1).getTime()
@@ -121,7 +124,7 @@ export function Stats() {
       <div className="page-head">
         <div>
           <h1>Statistiques</h1>
-          <div className="sub">D'après les parties lancées depuis AppJeux</div>
+          <div className="sub">D'après les parties lancées depuis AppJeux, et celles des jeux Riot (VALORANT…) retrouvées dans leurs journaux</div>
         </div>
         <div className="row wrap" role="group" aria-label="Année">
           {years.map((y) => (

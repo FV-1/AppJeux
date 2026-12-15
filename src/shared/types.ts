@@ -90,7 +90,10 @@ export interface CompatPlan {
 }
 
 /** Timbres des sons de navigation du mode manette. */
-export type PadSoundTheme = 'doux' | 'clic' | 'retro' | 'cristal' | 'bulle'
+export type PadSoundTheme = 'doux' | 'clic' | 'retro' | 'cristal' | 'bulle' | 'ps5'
+
+/** Présentation du mode manette : celle d'AppJeux, ou celle de l'écran d'accueil de la PS5. */
+export type PadTheme = 'classique' | 'ps5'
 
 /** Informations descriptives d'un Jeu, issues des sources en ligne ou saisies à la main. */
 export interface Fiche {
@@ -175,6 +178,8 @@ export interface SecondaryAction {
 export interface Session {
   start: number
   end: number
+  /** Partie lancée hors d'AppJeux, retrouvée dans les journaux du jeu (Riot Client, VALORANT). */
+  source?: 'riot'
 }
 
 export type Platform = 'steam' | 'epic' | 'gog' | 'ubisoft' | 'ea' | 'battlenet' | 'riot' | 'xbox'
@@ -427,6 +432,8 @@ export interface Settings {
   padSounds: boolean
   /** Timbre des sons de navigation. */
   padSoundTheme: PadSoundTheme
+  /** Présentation du mode manette (Accueil, menu rapide, Bibliothèque). */
+  padTheme: PadTheme
   padRumble: boolean
   /** Multiplicateur de l'intensité des vibrations (voir RUMBLE_LEVELS). */
   padRumbleStrength: number

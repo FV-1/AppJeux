@@ -42,12 +42,14 @@ export function cardsFromRaw(raw: Partial<CardsData> | undefined): CardsData | u
 type Pause = { from: number; to: number }
 
 /**
- * Temps de jeu suivi par AppJeux depuis `since` (secondes) : seules les Sessions enregistrées comptent, sans
- * les périodes où les cartes étaient désactivées.
+ * Temps de jeu suivi par AppJeux depuis `since` (secondes) : seules les Sessions des parties lancées depuis
+ * AppJeux comptent (pas celles retrouvées dans les journaux d'un jeu, comme le temps Steam), sans les périodes où
+ * les cartes étaient désactivées.
  */
 export function playedSince(g: Pick<Game, 'sessions'>, since: number, pauses: Pause[] = []): number {
   let ms = 0
   for (const s of g.sessions) {
+    if (s.source) continue
     const start = Math.max(s.start, since)
     if (s.end <= start) continue
     ms += s.end - start

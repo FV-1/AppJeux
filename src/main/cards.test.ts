@@ -30,6 +30,14 @@ describe('Boosters gagnés', () => {
     expect(progressSec(c, g)).toBe(600)
   })
 
+  it('les parties lancées hors d’AppJeux (journaux Riot) ne rapportent pas de Booster', () => {
+    const c = newCardsData(0)
+    const g = game('a', { sessions: [{ start: 0, end: H }, { start: 2 * H, end: 30 * H, source: 'riot' }] })
+    expect(playedSince(g, c.enabledAt)).toBe(3600)
+    reconcileCards(c, [g], 0)
+    expect(c.packs.filter((p) => p.reason === 'playtime')).toHaveLength(1)
+  })
+
   it('ne redonne rien quand le calcul est refait', () => {
     const c = newCardsData(0)
     const g = game('a', { sessions: [{ start: 0, end: 3 * H }], addedAt: 5, finished: true, finishedAt: 5 })

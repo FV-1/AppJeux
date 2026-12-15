@@ -29,15 +29,26 @@ export interface LegendState {
   downloadPrimary?: string
   downloadStop?: boolean
   downloadHistory?: boolean
+  /** Thème PS5 : partie de l'Accueil choisie (la tuile Bibliothèque à part). */
+  ps5Home?: 'tiles' | 'library' | 'buttons' | 'cards'
+  /** Thème PS5 : centre de contrôle (icônes choisies avec ← →, valeur réglée avec ↑ ↓). */
+  controlCenter?: boolean
+  /** Découvrir : ce que fait A sur le jeu choisi (Télécharger, Installer avec Steam…), et s'il est dans la liste de souhaits. */
+  discoverPrimary?: string
+  discoverWished?: boolean
 }
 
+/**
+ * Légende courte : sur un écran principal, seulement ce que fait A et les une ou deux commandes utiles (les onglets se
+ * changent avec les touches affichées autour d'eux, le reste se découvre dans le menu d'actions). « Retour » n'apparaît
+ * que dans ce qui s'ouvre par-dessus (Fiche, détail, section des Options, menus).
+ */
 export function padLegend(l: LegendState): LegendItem[] {
   const adjust: LegendItem[] = l.adjustable ? [['lr', '← →', 'Régler']] : []
-  const play: LegendItem[] = [
-    ['a', 'A', l.running ? 'Reprendre' : 'Jouer'],
-    ['x', 'X', l.favorite ? 'Retirer des favoris' : 'Favori'],
-    ['y', 'Y', 'Actions']
-  ]
+  const back: LegendItem = ['b', 'B', 'Retour']
+  const play: LegendItem = ['a', 'A', l.running ? 'Reprendre' : 'Jouer']
+  const actions: LegendItem = ['y', 'Y', 'Actions']
+  const menu: LegendItem = ['start', '☰', 'Menu']
   if (l.keyboard) return []
   if (l.cards && !l.overlay) return l.cards
   if (l.lottery)
@@ -47,48 +58,32 @@ export function padLegend(l: LegendState): LegendItem[] {
       ['lr', 'LB RB', 'Tirage'],
       ['b', 'B', 'Fermer']
     ]
-  if (!l.overlay && !l.fiche && l.tab === 'discover')
+  if (l.overlay && l.controlCenter) return [['a', 'A', 'Valider'], ...(l.adjustable ? ([['lr', '↑ ↓', 'Régler']] as LegendItem[]) : []), ['b', 'B', 'Fermer']]
+  if (l.overlay) return [['a', 'A', 'Valider'], ...adjust, ...(l.renamable ? ([['x', 'X', 'Renommer']] as LegendItem[]) : []), back]
+  if (l.fiche) return [play, actions, ...(l.fiche.tab === 1 ? ([['lr', '← →', 'Captures']] as LegendItem[]) : []), back]
+  if (l.statsDetail) return [back]
+  if (l.tab === 'discover')
     return [
-      ['a', 'A', 'Télécharger / Steam'],
-      ['y', 'Y', 'Liste de souhaits'],
-      ['x', 'X', 'Filtre'],
-      ['lr', 'LB RB', 'Onglets'],
-      ['b', 'B', 'Retour']
+      ...(l.discoverPrimary ? ([['a', 'A', l.discoverPrimary], ['y', 'Y', l.discoverWished ? 'Retirer de ma liste' : 'Ajouter à ma liste']] as LegendItem[]) : []),
+      ['x', 'X', 'Filtre']
     ]
-  if (!l.overlay && !l.fiche && l.tab === 'downloads')
+  if (l.tab === 'downloads')
     return [
       ...(l.downloadPrimary ? [['a', 'A', l.downloadPrimary] as LegendItem] : []),
       ...(l.downloadStop ? [['x', 'X', 'Arrêter'] as LegendItem] : []),
-      ...(l.downloadHistory ? [['y', 'Y', 'Effacer l’historique'] as LegendItem] : []),
-      ['lr', 'LB RB', 'Onglets'],
-      ['b', 'B', 'Retour']
+      ...(l.downloadHistory ? [['y', 'Y', 'Effacer l’historique'] as LegendItem] : [])
     ]
-  if (l.overlay) return [['a', 'A', 'Valider'], ...adjust, ...(l.renamable ? ([['x', 'X', 'Renommer']] as LegendItem[]) : []), ['b', 'B', 'Retour']]
-  if (l.fiche)
-    return [...play, ['lr', 'LB RB', 'Sections'], l.fiche.tab === 1 ? ['lr', '← →', 'Captures'] : ['lr', '↑ ↓', 'Défiler'], ['b', 'B', 'Retour']]
-  if (l.statsDetail) return [['lr', '↑ ↓', 'Défiler'], ['b', 'B', 'Retour']]
-  if (l.tab === 'stats') return [['x', 'X', 'Détails du jeu'], ['lr', '← →', 'Jeux'], ['lr', 'LB RB', 'Onglets'], ['b', 'B', 'Retour']]
-  if (l.tab === 'options') return [['a', 'A', l.optionSection ? 'Changer' : 'Ouvrir'], ...adjust, ['lr', 'LB RB', 'Onglets'], ['b', 'B', 'Retour']]
+  if (l.tab === 'stats') return [['x', 'X', 'Détails du jeu']]
+  if (l.tab === 'options') return [['a', 'A', l.optionSection ? 'Changer' : 'Ouvrir'], ...adjust, ...(l.optionSection ? [back] : [])]
+  if (l.tab === 'home' && l.ps5Home === 'library') return [['a', 'A', 'Ouvrir la Bibliothèque'], menu]
+  if (l.tab === 'home' && (l.ps5Home === 'buttons' || l.ps5Home === 'cards')) return [['a', 'A', 'Valider'], actions, back]
   if (l.tab === 'library' && l.libBar != null)
     return [
       ['a', 'A', l.libBarSearch ? 'Rechercher' : 'Filtrer'],
       ...(l.query ? ([['x', 'X', 'Effacer la recherche']] as LegendItem[]) : []),
-      ['lr', '↓', 'Jeux'],
       ['lr', 'View', `Tri : ${l.sortLabel}`],
-      ['b', 'B', 'Retour']
+      back
     ]
-  return [
-    ...play,
-    ...(l.tab === 'library'
-      ? ([
-          ['lr', '↑', 'Rechercher / filtrer'],
-          ['lr', 'View', `Tri : ${l.sortLabel}`],
-          ['lr', 'LT RT', 'Lettre']
-        ] as LegendItem[])
-      : l.tab === 'home'
-        ? ([['lr', 'LT RT', 'Défiler']] as LegendItem[])
-        : []),
-    ['lr', 'LB RB', 'Onglets'],
-    ['start', '☰', 'Menu']
-  ]
+  if (l.tab === 'library') return [play, actions, ['lr', 'View', `Tri : ${l.sortLabel}`], ['lr', 'LT RT', 'Lettre']]
+  return [play, actions, menu]
 }

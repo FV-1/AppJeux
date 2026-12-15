@@ -11,10 +11,23 @@ import { Cover } from './common'
 import { Icon } from './Icon'
 import { useDescription } from '../lib/description'
 import { PadBtn } from './PadExtras'
+import { Ps5Tile } from './PadPs5'
 
 export const GAP = 26
 export const GRID_W = 172
 export const GRID_GAP = 28
+/**
+ * Largeur des tuiles carrées (thème PS5) : elles remplissent toute la largeur entre les marges, comme sur la console,
+ * au lieu de laisser un vide à droite. Même calcul de marges que useCols.
+ */
+function squareWidth(cols: number): number {
+  const w = window.innerWidth
+  return Math.max(GRID_W, Math.floor((w - 2 * Math.max(56, w * 0.05) - (cols - 1) * GRID_GAP) / cols))
+}
+/**
+ * Hauteur d'une rangée de jaquettes (portrait 2:3, nom du jeu choisi dessous). Les jaquettes gardent leur largeur (plus
+ * grandes, le nom du jeu choisi sur la seconde rangée sortait de l'écran) : la largeur restante va entre les colonnes.
+ */
 export const GRID_ROW = Math.round((GRID_W * 3) / 2) + GRID_GAP + 30
 
 export interface PanelItem {
@@ -102,7 +115,9 @@ export function LibraryGrid({
   chips,
   bar,
   filter,
-  query
+  query,
+  letter,
+  square = false
 }: {
   games: Game[]
   index: number
@@ -113,12 +128,17 @@ export function LibraryGrid({
   bar: number | null
   filter: string
   query: string
+  /** Lettre atteinte avec LT / RT, montrée un instant au milieu de l'écran (`n` relance l'apparition). */
+  letter?: { l: string; n: number } | null
+  /** Tuiles carrées (thème PS5) plutôt que des jaquettes. */
+  square?: boolean
 }) {
-  const g = games[index]
+  const tileW = square ? squareWidth(cols) : GRID_W
+  const rowH = square ? tileW + GRID_GAP + 30 : GRID_ROW
   const rowOf = Math.floor(index / cols)
   const firstRow = Math.max(0, rowOf - 2)
   const start = firstRow * cols
-  const end = Math.min(games.length, (rowOf + Math.ceil(window.innerHeight / GRID_ROW) + 2) * cols)
+  const end = Math.min(games.length, (rowOf + Math.ceil(window.innerHeight / rowH) + 2) * cols)
   const barRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (bar != null) barRef.current?.children[bar]?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' })
@@ -130,14 +150,12 @@ export function LibraryGrid({
         <span className="muted">
           {games.length} jeu{games.length > 1 ? 'x' : ''} · tri : {sort}
         </span>
-        {g && (
-          <span className="bp-lib-current">
-            <b>{displayName(g)}</b> · {playtime(g.playtimeSec)}
-            {sourceTag(g) ? ` · ${sourceTag(g)}` : ''}
-            <span className="bp-letter">{letterOf(g)}</span>
-          </span>
-        )}
       </div>
+      {letter && (
+        <div key={letter.n} className="bp-letter-flash" aria-hidden="true">
+          {letter.l}
+        </div>
+      )}
       <div className={'bp-lib-bar' + (bar != null ? ' active' : '')} ref={barRef}>
         {chips.map((c, i) => (
           <span
@@ -158,11 +176,15 @@ export function LibraryGrid({
         {games.length ? (
           <div
             className="bp-lib-grid"
-            style={{ gridTemplateColumns: `repeat(${cols}, ${GRID_W}px)`, transform: `translateY(${(firstRow - Math.max(0, rowOf - 1)) * GRID_ROW}px)` }}
+            style={{ gridTemplateColumns: `repeat(${cols}, ${tileW}px)`, justifyContent: 'space-between', transform: `translateY(${(firstRow - Math.max(0, rowOf - 1)) * rowH}px)` }}
           >
-            {games.slice(start, end).map((x, i) => (
-              <Card key={x.id} game={x} focus={gridFocus && start + i === index} width={GRID_W} />
-            ))}
+            {games.slice(start, end).map((x, i) =>
+              square ? (
+                <Ps5Tile key={x.id} game={x} focus={gridFocus && start + i === index} name />
+              ) : (
+                <Card key={x.id} game={x} focus={gridFocus && start + i === index} width={tileW} />
+              )
+            )}
           </div>
         ) : (
           <p className="bp-help">Aucun jeu ne correspond à ce filtre.</p>

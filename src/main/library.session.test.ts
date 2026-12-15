@@ -61,3 +61,50 @@ describe('Partie en cours enregistrée', () => {
     expect(new Library().game('a').playtimeSec).toBe(0)
   })
 })
+
+describe('Parties lancées hors d’AppJeux (journaux Riot)', () => {
+  const M = 60_000
+
+  it('ajoute les parties inconnues à leur date, sans recompter une partie lancée depuis AppJeux', () => {
+    mocks.load.mockReturnValue({ ...data(), settings: { minSessionSec: 60 } })
+    const library = new Library()
+    library.sessionStarted('a', 100 * M)
+    library.sessionEnded('a', 100 * M, 160 * M)
+    const added = library.addOutsideSessions('a', [
+      { start: 10 * M, end: 70 * M }, // avant : ajoutée en tête
+      { start: 99 * M, end: 161 * M }, // la partie lancée depuis AppJeux, vue dans les journaux : ignorée
+      { start: 200 * M, end: 200 * M + 30_000 }, // plus courte que la durée minimale
+      { start: 300 * M, end: 390 * M } // après : ajoutée
+    ], 'riot')
+    expect(added).toBe(2)
+    const g = library.game('a')
+    expect(g.sessions).toEqual([
+      { start: 10 * M, end: 70 * M, source: 'riot' },
+      { start: 100 * M, end: 160 * M },
+      { start: 300 * M, end: 390 * M, source: 'riot' }
+    ])
+    expect(g.playtimeSec).toBe((60 + 60 + 90) * 60)
+    expect(g.lastPlayedAt).toBe(390 * M)
+    expect(g.lastSessionSec).toBe(90 * 60)
+    expect(mocks.save).toHaveBeenLastCalledWith(expect.objectContaining({ games: [g] }))
+  })
+
+  it('relire les mêmes journaux n’ajoute rien de plus', () => {
+    mocks.load.mockReturnValue(data())
+    const library = new Library()
+    const found = [{ start: 10 * M, end: 70 * M }]
+    expect(library.addOutsideSessions('a', found, 'riot')).toBe(1)
+    const saves = mocks.save.mock.calls.length
+    expect(library.addOutsideSessions('a', found, 'riot')).toBe(0)
+    expect(mocks.save.mock.calls.length).toBe(saves)
+    expect(library.game('a').playtimeSec).toBe(3600)
+  })
+
+  it('ne touche pas à la partie suivie en ce moment', () => {
+    mocks.load.mockReturnValue(data())
+    const library = new Library()
+    library.sessionStarted('a', 100 * M)
+    expect(library.addOutsideSessions('a', [{ start: 101 * M, end: 130 * M }], 'riot')).toBe(0)
+    expect(library.game('a').sessions).toEqual([])
+  })
+})

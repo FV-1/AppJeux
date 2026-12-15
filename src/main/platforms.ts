@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { basename, isAbsolute, join, relative } from 'node:path'
 import type { Platform } from '@shared/types'
+import { riotClientPath } from './riotLaunch'
 
 export interface ImportedGame {
   platform: Platform
@@ -202,9 +203,8 @@ const detectBattlenet = () => detectByPublisher('battlenet', /^blizzard/i, /^bat
 /** Produits installés par le Riot Client : il les lance lui-même (connexion, mises à jour, anti-triche). */
 async function detectRiot(): Promise<ImportedGame[]> {
   const data = join(process.env['ProgramData'] ?? 'C:\\ProgramData', 'Riot Games')
-  const installs = JSON.parse(await readFile(join(data, 'RiotClientInstalls.json'), 'utf8').catch(() => '{}')) as { rc_default?: string; rc_live?: string }
-  const client = (installs.rc_live || installs.rc_default)?.replace(/\//g, '\\')
-  if (!client || !existsSync(client)) return []
+  const client = await riotClientPath()
+  if (!client) return []
   const games: ImportedGame[] = []
   for (const dir of await readdir(join(data, 'Metadata')).catch(() => [] as string[])) {
     const m = dir.match(/^([a-z0-9_]+)\.(live|pbe)$/i)

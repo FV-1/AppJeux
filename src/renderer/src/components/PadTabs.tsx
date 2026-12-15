@@ -14,19 +14,27 @@ export const PAD_DISCOVER_FILTERS: [PadDiscoverFilter, string][] = [
   ['all', 'Tout le catalogue']
 ]
 
+/** Dernier état de Découvrir reçu : l'onglet s'affiche aussitôt en y revenant, puis se met à jour. */
+let discoverCache: DiscoverState | null = null
+const byTitle = new Intl.Collator('fr')
+
 /** Jeux de Découvrir pour le mode manette (trouvés sur Steam et encore en vente), selon le filtre. */
 export function usePadDiscover(filter: PadDiscoverFilter, wishlist: number[], active: boolean): DiscoverItem[] {
-  const [d, setD] = useState<DiscoverState | null>(null)
+  const [d, setD] = useState<DiscoverState | null>(discoverCache)
   useEffect(() => {
     if (!active) return
-    void window.api.discoverState().then(setD, () => undefined)
-    return window.api.onDiscover(setD)
+    const keep = (x: DiscoverState) => {
+      discoverCache = x
+      setD(x)
+    }
+    void window.api.discoverState().then(keep, () => undefined)
+    return window.api.onDiscover(keep)
   }, [active])
   return useMemo(() => {
     const wish = new Set(wishlist)
     const items = (d?.items ?? []).filter((i) => i.appId && !i.delisted && !i.notFound)
     if (filter === 'wish') return items.filter((i) => wish.has(i.appId!))
-    return [...items].sort((a, b) => (a.name ?? a.title).localeCompare(b.name ?? b.title, 'fr'))
+    return [...items].sort((a, b) => byTitle.compare(a.name ?? a.title, b.name ?? b.title))
   }, [d, filter, wishlist])
 }
 
@@ -37,8 +45,7 @@ export function PadDiscoverGrid({
   cardW,
   rowH,
   filter,
-  wishlist,
-  downloadable
+  wishlist
 }: {
   items: DiscoverItem[]
   index: number
@@ -47,9 +54,7 @@ export function PadDiscoverGrid({
   rowH: number
   filter: PadDiscoverFilter
   wishlist: number[]
-  downloadable: (i: DiscoverItem) => boolean
 }) {
-  const cur = items[index]
   const rowOf = Math.floor(index / cols)
   const firstRow = Math.max(0, rowOf - 2)
   const start = firstRow * cols
@@ -61,13 +66,6 @@ export function PadDiscoverGrid({
         <span className="muted">
           {items.length} jeu{items.length > 1 ? 'x' : ''}
         </span>
-        {cur && (
-          <span className="bp-lib-current">
-            <b>{cur.name ?? cur.title}</b>
-            {wishlist.includes(cur.appId!) ? ' · ♥ dans ta liste' : ''}
-            {downloadable(cur) ? ' · téléchargeable' : ''}
-          </span>
-        )}
       </div>
       <div className="bp-lib-bar">
         {PAD_DISCOVER_FILTERS.map(([k, label]) => (
@@ -78,7 +76,7 @@ export function PadDiscoverGrid({
       </div>
       <div className="bp-lib-viewport">
         {items.length ? (
-          <div className="bp-lib-grid" style={{ gridTemplateColumns: `repeat(${cols}, ${cardW}px)`, transform: `translateY(${(firstRow - Math.max(0, rowOf - 1)) * rowH}px)` }}>
+          <div className="bp-lib-grid" style={{ gridTemplateColumns: `repeat(${cols}, ${cardW}px)`, justifyContent: 'space-between', transform: `translateY(${(firstRow - Math.max(0, rowOf - 1)) * rowH}px)` }}>
             {items.slice(start, end).map((i, k) => (
               <div key={i.title} className={'bp-card' + (start + k === index ? ' focus' : '')} style={{ width: cardW }}>
                 <Cover
@@ -119,15 +117,18 @@ const dlState = (t: DownloadTask) => {
 export function PadDownloads({ tasks, index, confirm, busy, onPrimary, onStop, onClear, onSelect }: { tasks: DownloadTask[]; index: number; confirm: boolean; busy: boolean; onPrimary: () => void; onStop: () => void; onClear: () => void; onSelect: (index: number) => void }) {
   const task = tasks[index]
   const primary = task && downloadPrimary(task)
+  const clearable = tasks.some(canClearDownloadHistory)
+  // Boutons seulement s'il y a quelque chose à faire (pas de bouton grisé au-dessus d'une liste vide).
+  const controls = !!primary || task?.status === 'completed' || (!!task && canStopDownload(task)) || clearable
   return (
     <section className="bp-options fade-in">
       <h1>Téléchargements</h1>
-      <div className="bp-download-controls">
+      {controls && <div className="bp-download-controls">
         {primary && <button className="btn" disabled={busy} onClick={onPrimary}>{primary.label}</button>}
         {task?.status === 'completed' && <button className="btn" disabled={busy} onClick={onPrimary}>{task.gameId ? 'Jouer' : 'Afficher le fichier'}</button>}
         {task && canStopDownload(task) && <button className="btn" disabled={busy} onClick={onStop}>{confirm ? 'Confirmer l’arrêt' : 'Arrêter'}</button>}
-        <button className="btn" disabled={busy || !tasks.some(canClearDownloadHistory)} onClick={onClear}>Effacer l’historique</button>
-      </div>
+        {clearable && <button className="btn" disabled={busy} onClick={onClear}>Effacer l’historique</button>}
+      </div>}
       <div className="bp-options-list">
         {tasks.length ? (
           tasks.map((t, i) => {

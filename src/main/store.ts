@@ -55,6 +55,7 @@ export const DEFAULT_SETTINGS: Settings = {
   wishlist: [],
   padSounds: true,
   padSoundTheme: 'doux',
+  padTheme: 'classique',
   padRumble: true,
   padRumbleStrength: 1,
   padGlyphs: 'auto',

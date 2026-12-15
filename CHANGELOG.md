@@ -4,6 +4,25 @@
 
 ## Non publié
 
+## 0.9.18 — 15/12/2026
+
+VALORANT et les jeux Riot se lancent de nouveau depuis AppJeux (mode bureau et mode manette)
+
+- VALORANT et les autres jeux Riot se lancent de nouveau depuis AppJeux (mode bureau et mode manette). Lancé directement, VALORANT.exe est refusé par Windows, et le Riot Client ne démarre plus le jeu tout seul quand on le lui demande au lancement. AppJeux ouvre donc le Riot Client si besoin, puis lui demande de lancer le jeu, comme son bouton « Jouer ». S'il faut d'abord se connecter ou laisser une mise à jour se faire, le jeu démarre ensuite tout seul (jusqu'à 3 minutes d'attente).
+
+## 0.9.17 — 12/12/2026
+
+Mode manette : thème PS5, interface allégée et plus fluide
+
+- Mode manette : nouveau thème « PS5 » (Options › Affichage, ou Paramètres › Manette). L'Accueil devient une rangée de tuiles carrées aux proportions de la console (jeux joués récemment, puis la tuile Bibliothèque de jeux) : la tuile choisie reste à la même place avec les jeux déjà passés visibles à sa gauche, et son nom s'affiche sous la rangée avec sa plateforme en badge. L'image du jeu choisi remplit l'écran, avec son logo et ses boutons Jouer (en pilule) et « … » (rond) en bas, l'avancement et le temps de jeu en pastilles à droite, et des cartes en dessous (progression, à propos, captures, collections). En descendant dans les cartes, la page défile comme sur la console : la rangée et la barre du haut s'effacent, le jeu monte et les cartes s'agrandissent. La carte « Ta progression » montre les cartes à collectionner du jeu comme des trophées (pourcentage, barre, cartes obtenues). Le bouton « … » ouvre un petit menu à côté du jeu choisi au lieu du panneau latéral. Le menu ☰ devient un centre de contrôle en bas de l'écran, la Bibliothèque passe en tuiles carrées sur toute la largeur, la sélection devient blanche et les sons prennent le style « Console (PS5) ». Le thème remet la taille de l'interface en « Automatique (TV) », la seule où ses proportions sont celles de la console (elle reste réglable), et n'emploie que trois graisses de texte : fine pour les grands titres, normale pour le texte, moyenne pour ce qui est choisi.
+- Mode manette plus léger et plus fluide : la légende des boutons ne montre plus que l'essentiel (2 à 4 commandes, « Retour » seulement dans ce qui s'ouvre par-dessus ; L1 / R1 affichés autour des onglets à la place de « Onglets »). Le menu d'actions ne répète plus « Jouer ». Les en-têtes de la Bibliothèque et de Découvrir ne répètent plus le nom du jeu choisi ; dans la Bibliothèque, LT / RT montrent un instant la lettre atteinte. Dans Découvrir, A et Y disent ce qu'ils feront sur ce jeu (Télécharger, Installer avec Steam ou Voir sur Steam ; Ajouter à ma liste ou Retirer de ma liste), et les jaquettes occupent toute la largeur. L'onglet Téléchargements vide n'affiche plus de bouton grisé, et les Statistiques tiennent dans l'écran sans couper leur titre. Plus fluide : la Bibliothèque ne recharge plus d'image ni de bande-annonce de fond (cachées sous le voile sombre) à chaque déplacement, Découvrir s'affiche aussitôt en y revenant, et l'album des Cartes défile sans à-coups. Thème PS5 : la valeur réglée de la ligne choisie (Options) est de nouveau lisible, les interrupteurs passent en bleu, les petits libellés ne sont plus en majuscules et la plateforme de la Fiche prend le badge blanc de l'Accueil.
+
+## 0.9.16 — 01/12/2026
+
+Temps de jeu de VALORANT et des jeux Riot lancés hors d'AppJeux, retrouvé dans leurs journaux
+
+- Temps de jeu de VALORANT (et des autres jeux Riot) lancés hors d'AppJeux : les parties sont retrouvées dans les journaux du Riot Client et de VALORANT (au démarrage, au retour sur AppJeux et toutes les 10 minutes) et comptent dans les Statistiques, la fiche du jeu et le mode manette. Une partie lancée depuis AppJeux n'est jamais comptée deux fois. Ces parties ne rapportent pas de Booster, comme le temps Steam.
+
 ## 0.9.15 — 02/11/2026
 
 Cartes : choix du wiki, wiki français, rareté par carte, pitié et paliers, sons et vibrations

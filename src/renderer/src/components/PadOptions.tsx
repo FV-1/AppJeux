@@ -6,6 +6,7 @@ import { dualSenseLink, testTriggers } from '../lib/dualsense'
 import { haptic, padInfo, rumble, RUMBLE_LEVELS, rumbleLevelName } from '../lib/gamepad'
 import { cycle, nudge } from '../lib/padNav'
 import { sfx, SOUND_THEMES } from '../lib/sfx'
+import { PAD_THEMES, themePatch } from '../lib/ps5Home'
 import { deviceText } from './ControllerCompat'
 import { Icon } from './Icon'
 import type { PanelItem } from './PadViews'
@@ -22,7 +23,7 @@ export const PAD_OPTION_SECTIONS = [
   { id: 'controller', label: 'Manette', hint: 'Boutons, sticks et diagnostic', keys: ['glyphs', 'dz', 'test-pad', 'diag-manette'] },
   { id: 'feedback', label: 'Vibrations et DualSense', hint: 'Vibrations, gâchettes et lumière', keys: ['vib', 'vib-force', 'test-vib', 'light', 'trig', 'test-trig'] },
   { id: 'audio', label: 'Audio', hint: 'Sons de navigation', keys: ['sons', 'son-theme'] },
-  { id: 'display', label: 'Affichage', hint: 'Taille, vidéos et économiseur', keys: ['taille', 'video', 'saver'] },
+  { id: 'display', label: 'Affichage', hint: 'Thème, taille, vidéos et économiseur', keys: ['theme', 'taille', 'video', 'saver'] },
   { id: 'startup', label: 'Démarrage', hint: 'Windows et lancement des jeux', keys: ['startup', 'transition'] }
 ] as const
 export type PadOptionSection = typeof PAD_OPTION_SECTIONS[number]['id']
@@ -144,6 +145,22 @@ export function padOptions({ s, setting, toast, openTest, onExit }: {
     },
     { key: 'startup', label: 'Démarrer Windows en mode manette', checked: s.padStartup, run: () => setting({ padStartup: !s.padStartup }) },
     { key: 'transition', label: 'Animation de lancement des jeux', checked: s.launchTransition !== false, run: () => setting({ launchTransition: s.launchTransition === false }) },
+    {
+      key: 'theme',
+      label: 'Thème du mode manette',
+      hint: s.padTheme === 'ps5' ? 'Accueil, menu et sons de la PS5' : undefined,
+      value: PAD_THEMES.find(([k]) => k === s.padTheme)?.[1] ?? 'AppJeux',
+      adjust: (step) => {
+        const next = cycle(PAD_THEMES.map(([k]) => k), s.padTheme ?? 'classique', step)
+        setting(themePatch(next, s))
+        if (next === 'ps5') sfx('select', s.padSounds, 'ps5')
+      },
+      run: () => {
+        const next = cycle(PAD_THEMES.map(([k]) => k), s.padTheme ?? 'classique', 1)
+        setting(themePatch(next, s))
+        if (next === 'ps5') sfx('select', s.padSounds, 'ps5')
+      }
+    },
     { key: 'video', label: 'Bande-annonce en fond', checked: s.heroVideo, run: () => setting({ heroVideo: !s.heroVideo }) },
     {
       key: 'taille',

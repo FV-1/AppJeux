@@ -281,7 +281,16 @@ export const topGames = (games: Game[]) => games.filter((g) => g.playtimeSec > 0
 
 export function StatsView({ games, index, onDetails }: { games: Game[]; index: number; onDetails: (game: Game, index: number) => void }) {
   const topRef = useRef<HTMLDivElement>(null)
-  useEffect(() => { topRef.current?.children[index]?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' }) }, [index])
+  // Défilement de la rangée seulement : scrollIntoView faisait aussi descendre toute la page, titre coupé sous la barre du haut.
+  useEffect(() => {
+    const row = topRef.current
+    const el = row?.children[index] as HTMLElement | undefined
+    if (!row || !el) return
+    const r = row.getBoundingClientRect()
+    const e = el.getBoundingClientRect()
+    if (e.left < r.left) row.scrollLeft -= r.left - e.left
+    else if (e.right > r.right) row.scrollLeft += e.right - r.right
+  }, [index])
   const today = dayStart(Date.now())
   const sessions = games.flatMap((g) => g.sessions.map((s) => ({ ...s, game: g })))
   const total = games.reduce((n, g) => n + g.playtimeSec, 0)

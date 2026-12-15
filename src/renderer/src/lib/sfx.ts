@@ -19,7 +19,9 @@ const THEMES: Record<PadSoundTheme, { wave: OscillatorType; pitch: number; lengt
   clic: { wave: 'triangle', pitch: 1.9, length: 0.45, volume: 1.1 },
   retro: { wave: 'square', pitch: 0.75, length: 0.9, volume: 0.32 },
   cristal: { wave: 'sine', pitch: 1.6, length: 1.8, volume: 0.8, harmonic: 2.01 },
-  bulle: { wave: 'sine', pitch: 0.9, length: 1.1, volume: 1.2, drop: true }
+  bulle: { wave: 'sine', pitch: 0.9, length: 1.1, volume: 1.2, drop: true },
+  // Console : petits « tic » feutrés et brefs, avec une pointe cristalline, comme l'accueil d'une PS5.
+  ps5: { wave: 'sine', pitch: 1.45, length: 0.55, volume: 0.9, harmonic: 2.98 }
 }
 
 /** Thèmes proposés dans les réglages, dans l'ordre d'affichage. */
@@ -28,7 +30,8 @@ export const SOUND_THEMES: [PadSoundTheme, string][] = [
   ['clic', 'Clic'],
   ['retro', 'Rétro'],
   ['cristal', 'Cristal'],
-  ['bulle', 'Bulle']
+  ['bulle', 'Bulle'],
+  ['ps5', 'Console (PS5)']
 ]
 
 function tone(c: AudioContext, wave: OscillatorType, f: number, to: number | undefined, gain: number, sec: number): void {

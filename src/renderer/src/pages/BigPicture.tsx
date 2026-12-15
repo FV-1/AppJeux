@@ -30,6 +30,10 @@ import { useCols, useFocusTrailer } from '../lib/padHooks'
 import { padLegend, type LegendItem } from '../lib/padLegend'
 import { PadCards, type PadCardsCommand } from '../components/PadCards'
 import { powerIndex, usePadQuickMenu, type QuickMenuState } from '../lib/padQuickMenu'
+import { PS5_HOME, ps5RowGames, ps5Step, type Ps5Focus } from '../lib/ps5Home'
+import { ps5Cards, Ps5ControlCenter, Ps5Home, Ps5OptionsMenu } from '../components/PadPs5'
+import { useCardsAlbum } from '../lib/cards'
+import type { MenuItem } from '../components/PadExtras'
 
 type Tab = 'home' | 'library' | 'discover' | 'cards' | 'downloads' | 'stats' | 'options'
 const TABS: [Tab, string][] = [
@@ -41,6 +45,8 @@ const TABS: [Tab, string][] = [
   ['stats', 'Statistiques'],
   ['options', 'Options']
 ]
+/** Place de « Collections » dans le menu d'actions (après « Ajouter aux favoris ») : B y revient depuis la liste. */
+const PANEL_COLLECTIONS = 1
 type LibSort = 'az' | 'recent' | 'time' | 'size'
 const SORTS: [LibSort, string][] = [
   ['az', 'Nom'],
@@ -64,6 +70,8 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   const { state, run, toast } = useApp()
   const s = state.settings
   const style = usePadStyle(s.padGlyphs)
+  /** Thème PS5 : Accueil en rangée de tuiles, centre de contrôle en bas de l'écran, tuiles carrées. */
+  const ps5 = s.padTheme === 'ps5'
   // Chaque son d'interface s'accompagne de son retour haptique (si les vibrations sont activées).
   const play = useCallback(
     (k: Sfx) => {
@@ -158,6 +166,13 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   const [row, setRow] = useState(0)
   const [rowCols, setRowCols] = useState<Record<string, number>>({})
   const [libIndex, setLibIndex] = useState(0)
+  /** Lettre atteinte avec LT / RT, montrée un instant par-dessus la grille. */
+  const [letterFlash, setLetterFlash] = useState<{ l: string; n: number } | null>(null)
+  useEffect(() => {
+    if (!letterFlash) return
+    const t = setTimeout(() => setLetterFlash(null), 750)
+    return () => clearTimeout(t)
+  }, [letterFlash])
   /** Position dans la barre de filtres de la Bibliothèque (null = dans la grille). */
   const [libBar, setLibBar] = useState<number | null>(null)
   const [statIndex, setStatIndex] = useState(0)
@@ -180,6 +195,21 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   const cols = useCols()
 
   const tops = useMemo(() => topGames(state.games), [state.games])
+  /* ---------- Thème PS5 : rangée de l'Accueil (jeux puis tuile Bibliothèque) ---------- */
+  const ps5Row = useMemo(() => ps5RowGames(state.games), [state.games])
+  const [ps5Focus, setPs5Focus] = useState<Ps5Focus>(PS5_HOME)
+  const ps5Tile = Math.min(ps5Focus.tile, ps5Row.length)
+  // Jeu qui change de place dans la rangée (il vient d'être joué) : la sélection le suit.
+  const ps5Id = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    const i = ps5Row.findIndex((g) => g.id === ps5Id.current)
+    if (i >= 0 && i !== ps5Focus.tile) setPs5Focus((f) => ({ ...f, tile: i }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ps5Row])
+  useEffect(() => {
+    ps5Id.current = ps5Row[ps5Tile]?.id
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ps5Tile])
   const current = rows[Math.min(row, rows.length - 1)]
   const homeCol = current ? Math.min(rowCols[current.id] ?? 0, current.games.length - 1) : 0
   // Rangée apparue ou disparue au-dessus (premier favori, nouvelle collection) : la sélection reste sur la même rangée.
@@ -195,7 +225,9 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   }, [row])
   const positional: Game | undefined =
     tab === 'home'
-      ? current?.games[homeCol]
+      ? ps5
+        ? ps5Row[ps5Tile]
+        : current?.games[homeCol]
       : tab === 'library'
         ? library[Math.min(libIndex, library.length - 1)]
         : tab === 'stats'
@@ -208,9 +240,38 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => setPinnedId(pinnedOpen ? (positional?.id ?? null) : null), [pinnedOpen])
   const game: Game | undefined = (pinnedOpen && pinnedId && state.games.find((g) => g.id === pinnedId)) || positional
-  const backgroundAllowed = !saver && (tab === 'home' || tab === 'library' || !!fiche)
+  // Fond du jeu choisi (image puis bande-annonce) : à l'Accueil et dans la Fiche seulement. Dans la Bibliothèque il restait
+  // caché sous le voile sombre, mais se rechargeait (image plein écran, vidéo) à chaque déplacement.
+  const backgroundAllowed = !saver && (tab === 'home' || !!fiche)
   const trailer = useFocusTrailer(backgroundAllowed && s.heroVideo ? game : undefined)
   const runningGame = state.running ? state.games.find((g) => g.id === state.running!.gameId) : undefined
+  // Thème PS5 : cartes d'activité du jeu choisi, sous ses boutons. L'avancement des Séries de cartes (la « progression »)
+  // vient de l'album, lu une fois pour tous les jeux et relu quand les cartes changent : il est là dès l'arrivée sur une
+  // tuile. Tant que l'album n'est pas lu (ouverture du mode manette), ni cartes ni pastilles : rien ne change sous les
+  // yeux (le temps de jeu remplacé par la progression, la coupe qui apparaît après coup).
+  const cardsOn = s.cardsEnabled !== false
+  const { album: ps5Album } = useCardsAlbum(ps5 && cardsOn)
+  const ps5Ready = !cardsOn || !!ps5Album
+  const ps5Serie = cardsOn ? ps5Album?.series.find((x) => x.gameId === game?.id) : undefined
+  const ps5Collection = ps5Serie?.total ? { owned: ps5Serie.owned, total: ps5Serie.total } : null
+  const ps5CardItems = useMemo(
+    () =>
+      ps5 && ps5Ready && tab === 'home' && game
+        ? ps5Cards(
+            game,
+            {
+              stats: () => setStatsGameId(game.id),
+              fiche: (t) => setFiche({ tab: t, shot: 0 }),
+              collections: () => setPanel({ index: 0, collections: true })
+            },
+            ps5Collection
+          )
+        : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ps5, ps5Ready, tab, game, ps5Collection?.owned, ps5Collection?.total]
+  )
+  /** Icônes du centre de contrôle, gardées pendant le sous-menu Alimentation. */
+  const ps5Bar = useRef<MenuItem[]>([])
 
   /* ---------- DualSense : barre lumineuse aux couleurs du jeu ---------- */
   const accent = useMemo(() => hexRgb(s.accent), [s.accent])
@@ -308,11 +369,10 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
           run: () => void run(window.api.updateGame(game.id, { collectionIds: ids.includes(c.id) ? ids.filter((x) => x !== c.id) : [...ids, c.id] }))
         })),
         { key: 'nouvelle', label: '+ Nouvelle collection', run: () => setKb({ purpose: 'newColl', value: '', r: 1, c: 0 }) },
-        { key: 'retour', label: 'Retour', run: () => setPanel({ index: 2, collections: false }) }
+        { key: 'retour', label: 'Retour', run: () => setPanel({ index: PANEL_COLLECTIONS, collections: false }) }
       ]
     }
     return [
-      { key: 'jouer', label: game.missing ? 'Introuvable' : state.running?.gameId === game.id ? 'Reprendre la partie' : 'Jouer', run: () => launch(game) },
       { key: 'fav', label: game.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris', run: () => toggleFav(game) },
       {
         key: 'coll',
@@ -354,7 +414,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
             }
           ])
     ]
-  }, [game, panel?.collections, panel?.confirm, state.collections, state.running, run, launch, toggleFav, padPlan, toast])
+  }, [game, panel?.collections, panel?.confirm, state.collections, state.running, run, toggleFav, padPlan, toast])
 
   const setting = (patch: Parameters<typeof window.api.updateSettings>[0]) => void run(window.api.updateSettings(patch))
   const allOptions = padOptions({ s, setting, toast, openTest: () => setTest(true), onExit })
@@ -481,12 +541,15 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       // Menu rapide
       if (menu) {
         const items = menuItems
-        if (a === 'up' || a === 'down') {
+        // Centre de contrôle PS5 : les icônes se suivent de gauche à droite, la valeur se règle avec ↑ ↓.
+        const across = ps5 && menu.sub === 'main'
+        const [prev, next] = across ? ['left', 'right'] : ['up', 'down']
+        if (a === prev || a === next) {
           play('move')
-          setMenu({ ...menu, confirm: undefined, index: (menu.index + (a === 'down' ? 1 : -1) + items.length) % items.length })
-        } else if ((a === 'left' || a === 'right') && items[menu.index]?.adjust) {
+          setMenu({ ...menu, confirm: undefined, index: (menu.index + (a === next ? 1 : -1) + items.length) % items.length })
+        } else if ((across ? a === 'up' || a === 'down' : a === 'left' || a === 'right') && items[menu.index]?.adjust) {
           sfx('move', s.padSounds, s.padSoundTheme)
-          items[menu.index].adjust!(a === 'right' ? 1 : -1)
+          items[menu.index].adjust!(a === 'right' || a === 'up' ? 1 : -1)
         } else if (a === 'a') {
           play('select')
           items[menu.index]?.run()
@@ -522,7 +585,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
           panelItems[panel.index].alt!()
         } else if (a === 'b' || a === 'y') {
           play('back')
-          if (panel.collections) setPanel({ index: 2, collections: false })
+          if (panel.collections) setPanel({ index: PANEL_COLLECTIONS, collections: false })
           else setPanel(null)
         }
         return
@@ -678,6 +741,26 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         else if (a === 'b') { play('back'); setTab('home') }
         return
       }
+      // Thème PS5 : rangée de tuiles, boutons Jouer et « … », cartes d'activité.
+      if (ps5 && tab === 'home') {
+        const step = ps5Step({ ...ps5Focus, tile: ps5Tile }, a, ps5Row.length + 1, ps5CardItems.length)
+        if (step) {
+          if (step.moved) play(a === 'b' ? 'back' : 'move')
+          setPs5Focus(step.focus)
+          if (step.command === 'launch' && game) launch(game)
+          else if (step.command === 'more') {
+            play('select')
+            setPanel({ index: 0, collections: false })
+          } else if (step.command === 'library') {
+            play('tab')
+            setTab('library')
+          } else if (step.command === 'card') {
+            play('select')
+            ps5CardItems[step.focus.card]?.run()
+          }
+          return
+        }
+      }
       // Accueil et Bibliothèque : commandes communes sur le jeu sélectionné
       if (a === 'a' && game) return launch(game)
       if (a === 'x' && game) return toggleFav(game)
@@ -691,7 +774,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         else toast(`Appuie sur ${glyph('☰', style)} pour le menu`)
         return
       }
-      if (tab === 'home' && current) {
+      if (tab === 'home' && current && !ps5) {
         const setCol = (c: number) => setRowCols((m) => ({ ...m, [current.id]: Math.max(0, Math.min(current.games.length - 1, c)) }))
         const moves: Partial<Record<PadAction, () => void>> = {
           left: () => setCol(homeCol - 1),
@@ -740,6 +823,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
           }
           play('tab')
           setLibIndex(j)
+          setLetterFlash({ l: letterOf(library[j]), n: Date.now() })
           return
         }
         if (a === 'up' && i < cols) {
@@ -756,7 +840,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [saver, kb, kbSubmit, menu, menuItems, panel, panelItems, fiche, tab, options, optIndex, optSection, statsGame, libBar, chips, filter, query, game, launch, toggleFav, current, homeCol, rows.length, library, libIndex, libSort, cols, tops.length, toast, play, style, state.games, runningGame, lottery, discItems, discIndex, dlTasks, dlIndex, dlConfirm, s.wishlist, sourcesOf, cardsModal, tabs]
+    [saver, kb, kbSubmit, menu, menuItems, panel, panelItems, fiche, tab, options, optIndex, optSection, statsGame, libBar, chips, filter, query, game, launch, toggleFav, current, homeCol, rows.length, library, libIndex, libSort, cols, tops.length, toast, play, style, state.games, runningGame, lottery, discItems, discIndex, dlTasks, dlIndex, dlConfirm, s.wishlist, sourcesOf, cardsModal, tabs, ps5, ps5Focus, ps5Tile, ps5Row.length, ps5CardItems]
   )
 
   const connected = useGamepad(act, !test)
@@ -815,6 +899,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         setTab('home')
         setRow(0)
         setRowCols((m) => ({ ...m, recents: 0 }))
+        setPs5Focus(PS5_HOME)
       }),
     []
   )
@@ -892,6 +977,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   const bg = backdropGame && backgroundAllowed ? heroOf(backdropGame, settledId === backdropGame.id) : undefined
 
   /* ---------- Légende contextuelle ---------- */
+  const discItem = tab === 'discover' && !fiche ? discItems[Math.min(discIndex, discItems.length - 1)] : undefined
   const legend = padLegend({
     keyboard: !!kb,
     lottery: !!lottery,
@@ -909,11 +995,16 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
     favorite: !!game?.favorite,
     statsDetail: !!statsGame, optionSection: !!optSection,
     downloadPrimary: selectedDownload ? downloadPrimary(selectedDownload)?.label ?? (selectedDownload.gameId ? 'Jouer' : selectedDownload.status === 'completed' ? 'Afficher le fichier' : undefined) : undefined,
-    downloadStop: !!selectedDownload && canStopDownload(selectedDownload), downloadHistory: dlTasks.some(canClearDownloadHistory)
+    downloadStop: !!selectedDownload && canStopDownload(selectedDownload), downloadHistory: dlTasks.some(canClearDownloadHistory),
+    ps5Home: ps5 && tab === 'home' && !fiche && state.games.length ? (ps5Focus.zone === 'tiles' && ps5Tile >= ps5Row.length ? 'library' : ps5Focus.zone) : undefined,
+    controlCenter: ps5 && menu?.sub === 'main',
+    discoverPrimary: discItem ? (sourcesOf(discItem).length ? 'Télécharger' : discItem.free ? 'Installer avec Steam' : 'Voir sur Steam') : undefined,
+    discoverWished: !!discItem?.appId && (s.wishlist ?? []).includes(discItem.appId)
   })
+  if (menu?.sub === 'main') ps5Bar.current = menuItems
 
   return createPortal(
-    <div className={'bp' + (style === 'ps' ? ' ps' : '')} role="application" aria-label="Mode manette">
+    <div className={'bp' + (style === 'ps' ? ' ps' : '') + (ps5 ? ' theme-ps5' : '')} role="application" aria-label="Mode manette">
       {bg && <img decoding="async" key={bg} className="bp-bg" src={bg} alt="" />}
       {game && backdropGame?.id === game.id && trailer && bg && !game.fiche?.animated?.hero && <HeroVideo key={trailer.hls} trailer={trailer} controls={false} />}
       <div className={'bp-shade' + (tab !== 'home' ? ' strong' : '')} />
@@ -949,7 +1040,12 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
 
       {fiche && game && <FicheView game={game} tab={fiche.tab} shot={fiche.shot} bodyRef={ficheBody} style={style} />}
 
-      {!fiche && tab === 'home' && <PadHome game={game} rows={rows} row={row} rowCols={rowCols} style={style} running={state.running?.gameId === game?.id} />}
+      {!fiche && tab === 'home' &&
+        (ps5 ? (
+          <Ps5Home row={ps5Row} total={state.games.length} focus={{ ...ps5Focus, tile: ps5Tile }} cards={ps5CardItems} ready={ps5Ready} running={!!game && state.running?.gameId === game.id} />
+        ) : (
+          <PadHome game={game} rows={rows} row={row} rowCols={rowCols} style={style} running={state.running?.gameId === game?.id} />
+        ))}
 
       {!fiche && tab === 'library' && (
         <LibraryGrid
@@ -962,6 +1058,8 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
           bar={libBar}
           filter={filter}
           query={liveQuery}
+          letter={letterFlash}
+          square={ps5}
         />
       )}
 
@@ -974,7 +1072,6 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
           rowH={GRID_ROW}
           filter={discFilter}
           wishlist={s.wishlist ?? []}
-          downloadable={(i) => sourcesOf(i).length > 0}
         />
       )}
 
@@ -986,9 +1083,22 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
 
       {!fiche && tab === 'options' && <PadOptionsView options={options} index={optIndex} listRef={optionsList} section={optSection} onBack={backFromOptions} onChoose={i => { setOptIndex(i); play('select'); options[i]?.run() }} />}
 
-      {panel && game && <ActionPanel game={game} items={panelItems} index={panel.index} sub={panel.collections} />}
+      {panel && game && (ps5 ? <Ps5OptionsMenu game={game} items={panelItems} index={panel.index} sub={panel.collections} /> : <ActionPanel game={game} items={panelItems} index={panel.index} sub={panel.collections} />)}
 
-      {menu && (
+      {menu && ps5 && (
+        <Ps5ControlCenter
+          bar={ps5Bar.current}
+          barIndex={menu.sub === 'main' ? Math.min(menu.index, menuItems.length - 1) : powerIndex(runningGame)}
+          items={menuItems}
+          index={Math.min(menu.index, menuItems.length - 1)}
+          sub={menu.sub}
+          running={runningGame ? { game: runningGame, hms } : undefined}
+          clock={clock}
+          battery={battery}
+        />
+      )}
+
+      {menu && !ps5 && (
         <QuickMenu
           items={menuItems}
           index={Math.min(menu.index, menuItems.length - 1)}

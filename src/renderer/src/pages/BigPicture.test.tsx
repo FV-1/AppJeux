@@ -12,9 +12,9 @@ const games = () => [
   game('doom', { customName: 'DOOM', playtimeSec: 7200, lastPlayedAt: Date.now(), sessions: [{ start: Date.now() - 3600_000, end: Date.now() }], fiche: { controller: 'full' } }),
   game('mario', { customName: 'Super Mario Odyssey', emulation: { system: 'switch', emulatorId: 'eden', file: 'C:\\Switch\\mario.nsp', format: 'nsp' } })
 ]
-function open(tasks: DownloadTask[] = [], overrides: Record<string, unknown> = {}) {
+function open(tasks: DownloadTask[] = [], overrides: Record<string, unknown> = {}, settings: Record<string, unknown> = {}) {
   const api = fakeApi({ downloadList: async () => structuredClone(tasks), ...overrides })
-  const state = appState({ games: games() }, { padSounds: false, padRumble: false, padScreensaver: 0, padLightbar: false, padTriggers: false, heroVideo: false, padGlyphs: 'xbox', padDeadzone: 0.5, padUiScale: 0 })
+  const state = appState({ games: games() }, { padSounds: false, padRumble: false, padScreensaver: 0, padLightbar: false, padTriggers: false, heroVideo: false, padGlyphs: 'xbox', padDeadzone: 0.5, padUiScale: 0, ...settings })
   const rendered = renderWithApp(<BigPicture onExit={vi.fn()} />, state)
   return { api, ...rendered }
 }
@@ -84,6 +84,13 @@ describe('Mode manette : menus, navigation et actions', () => {
     await waitFor(() => expect(api.downloadClearHistory).toHaveBeenCalledOnce())
   })
 
+  it('sans téléchargement, pas de bouton grisé : seulement le message', async () => {
+    const { baseElement } = open([])
+    fireEvent.click(nav().getByRole('button', { name: 'Téléchargements' }))
+    await screen.findByText(/Aucun téléchargement/)
+    expect(baseElement.querySelector('.bp-download-controls')).toBeNull()
+  })
+
   it('applique pause, reprise et arrêt confirmé sans envoyer deux commandes pendant une attente', async () => {
     const tasks = [task({ status: 'downloading', speed: 10 })]
     let release!: () => void
@@ -105,5 +112,105 @@ describe('Mode manette : menus, navigation et actions', () => {
     key('f')
     await screen.findByRole('button', { name: 'Relancer' })
     expect(api.downloadAction.mock.calls).toEqual([['doom-transfer', 'pause'], ['doom-transfer', 'resume'], ['doom-transfer', 'cancel']])
+  })
+})
+
+describe('Mode manette : thème PS5', () => {
+  // Album des cartes : DOOM a une Série (3 cartes sur 12), Super Mario Odyssey n'en a pas.
+  const album = { series: [{ gameId: 'doom', title: 'DOOM', archived: false, progressSec: 0, total: 12, owned: 3, complete: false }], stats: {}, packs: [], dust: 0, opened: 0, daily: false }
+  const ps5 = (albumCall: () => Promise<unknown> = async () => album) =>
+    open([], { controllerPlan: async () => ({ plan: { mode: 'auto', warnings: [] } }), cardsAlbum: albumCall }, { padTheme: 'ps5' })
+  const progress = (root: HTMLElement) => root.querySelector('.ps5-card.progress, .ps5-card')?.textContent
+  const trophy = (root: HTMLElement) => [...root.querySelectorAll('.ps5-pills > span')].map((x) => x.textContent?.trim())
+
+  it('montre la progression des cartes et la coupe dès l’arrivée sur un jeu, jamais le temps de jeu d’abord', async () => {
+    let loaded!: () => void
+    const { baseElement } = ps5(() => new Promise((r) => (loaded = () => r(album))))
+    // Album pas encore lu : ni cartes ni pastilles, plutôt qu'un temps de jeu remplacé ensuite par la progression.
+    expect(baseElement.querySelector('.ps5-card')).toBeNull()
+    expect(baseElement.querySelector('.ps5-pills')).toBeNull()
+    loaded()
+    await waitFor(() => expect(progress(baseElement)).toContain('25 %'))
+    expect(progress(baseElement)).toContain('3 / 12 cartes')
+    expect(trophy(baseElement)).toEqual(['25 %', '2 h'])
+    // Le jeu suivant s'affiche tout de suite avec ses propres chiffres : pas de Série, donc le temps de jeu et pas de coupe.
+    key('ArrowRight')
+    expect(progress(baseElement)).toContain('Jamais joué')
+    expect(trophy(baseElement)).toEqual(['Jamais joué'])
+    key('ArrowLeft')
+    expect(progress(baseElement)).toContain('25 %')
+  })
+
+  it('présente l’Accueil en rangée de tuiles, le dernier jeu joué en premier, avec la tuile Bibliothèque au bout', () => {
+    const { baseElement } = ps5()
+    expect(baseElement.querySelector('.bp.theme-ps5')).toBeTruthy()
+    // Le nom du jeu choisi, sous la rangée, avec sa plateforme en badge comme sur la console.
+    const name = () => baseElement.querySelector('.ps5-tile-name > span')?.textContent
+    expect(name()).toBe('DOOM')
+    expect(baseElement.querySelector('.ps5-play')?.textContent).toBe('Jouer')
+    key('ArrowRight')
+    expect(name()).toBe('Super Mario Odyssey')
+    expect(baseElement.querySelector('.ps5-tile-name .ps5-badge')?.textContent).toBe('Nintendo Switch')
+    key('ArrowRight')
+    expect(name()).toBe('Bibliothèque de jeux')
+    key('Enter')
+    expect(baseElement.querySelector('.bp-lib .ps5-tile.focus')).toBeTruthy()
+  })
+
+  it('A sur une tuile lance le jeu ; ↓ puis → choisit « … » qui ouvre les actions ; B remonte à la rangée', async () => {
+    const { api, baseElement } = ps5()
+    key('ArrowDown')
+    expect(baseElement.querySelector('.ps5-play.focus')).toBeTruthy()
+    key('ArrowRight')
+    expect(baseElement.querySelector('.ps5-more.focus')).toBeTruthy()
+    key('Enter')
+    expect(screen.getByRole('menu')).toBeTruthy()
+    expect(api.launch).not.toHaveBeenCalled()
+    key('Escape')
+    key('Escape')
+    expect(baseElement.querySelector('.ps5-home.zone-tiles')).toBeTruthy()
+    key('Enter')
+    await waitFor(() => expect(api.launch).toHaveBeenCalledWith('doom'))
+  })
+
+  it('ouvre la Fiche depuis la carte « À propos du jeu »', async () => {
+    const { baseElement } = ps5()
+    await waitFor(() => expect(baseElement.querySelector('.ps5-card')).toBeTruthy())
+    key('ArrowDown')
+    key('ArrowDown')
+    key('ArrowRight')
+    expect(baseElement.querySelector('.ps5-card.focus')?.textContent).toContain('À propos du jeu')
+    key('Enter')
+    expect(baseElement.querySelector('.bp-fiche')).toBeTruthy()
+  })
+
+  it('le menu « … » ne répète pas Jouer, et B depuis les collections revient sur « Collections »', () => {
+    const { baseElement } = ps5()
+    key('ArrowDown')
+    key('ArrowRight')
+    key('Enter')
+    const lines = () => [...baseElement.querySelectorAll('.ps5-menu .bp-action')].map((x) => x.textContent ?? '')
+    expect(lines()[0]).toContain('Ajouter aux favoris')
+    expect(lines().some((l) => /^Jouer/.test(l))).toBe(false)
+    key('ArrowDown')
+    key('Enter')
+    expect(baseElement.querySelector('.ps5-menu .bp-action.focus')?.textContent).not.toContain('Collections')
+    key('Escape')
+    expect(baseElement.querySelector('.ps5-menu .bp-action.focus')?.textContent).toContain('Collections')
+  })
+
+  it('ouvre le centre de contrôle en bas : ← → choisit une icône, le menu Alimentation s’ouvre en liste', () => {
+    const { baseElement } = ps5()
+    key('m')
+    const cc = screen.getByRole('menu', { name: 'Centre de contrôle' })
+    expect(cc.querySelector('.ps5-cc-icon.focus')?.getAttribute('aria-label')).toBe('Reprendre')
+    for (let i = 0; i < 4; i++) key('ArrowRight')
+    expect(cc.querySelector('.ps5-cc-icon.focus')?.getAttribute('aria-label')).toBe('Alimentation')
+    key('Enter')
+    expect(baseElement.querySelector('.ps5-cc-line.focus')?.textContent).toBe('Mettre en veille')
+    expect(baseElement.querySelector('.ps5-cc-icon.open')?.getAttribute('aria-label')).toBe('Alimentation')
+    key('Escape')
+    key('Escape')
+    expect(screen.queryByRole('menu', { name: 'Centre de contrôle' })).toBeNull()
   })
 })

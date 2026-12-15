@@ -1,6 +1,7 @@
 // Paramètres : Controller (extrait de pages/Settings.tsx).
 import { useState } from 'react'
-import { type Settings as S } from '@shared/types'
+import { type PadTheme, type Settings as S } from '@shared/types'
+import { PAD_THEMES, themePatch } from '../../lib/ps5Home'
 import { useApp } from '../../lib/app'
 import { Select } from '../Select'
 import { haptic, rumble, RUMBLE_LEVELS } from '../../lib/gamepad'
@@ -132,6 +133,22 @@ export function Controller() {
         </span>
       </label>
       <h3 className="sub-sec">Mode manette</h3>
+      <div className="check-row" style={{ cursor: 'default' }}>
+        <span>
+          Thème du mode manette
+          <small>PS5 : rangée de tuiles carrées, image du jeu en plein écran, centre de contrôle en bas de l'écran et sons de console.</small>
+        </span>
+        <Select
+          ariaLabel="Thème du mode manette"
+          width={170}
+          value={s.padTheme ?? 'classique'}
+          onChange={(v) => {
+            void run(window.api.updateSettings(themePatch(v as PadTheme, s)))
+            if (v === 'ps5') sfx('select', s.padSounds, 'ps5')
+          }}
+          options={PAD_THEMES.map(([value, label]) => ({ value, label }))}
+        />
+      </div>
       <div className="check-row" style={{ cursor: 'default' }}>
         <span>
           Taille de l'interface du mode manette
