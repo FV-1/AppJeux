@@ -4,7 +4,7 @@ Launcher de bureau personnel qui centralise les jeux installés sur le PC, en pa
 
 ## Installer
 
-Lancer le dernier `AppJeux Setup … .exe` dans `dist/`, ou utiliser la mise à jour intégrée. L'installateur n'est pas signé : Windows SmartScreen peut afficher « Informations complémentaires › Exécuter quand même ».
+Télécharger `AppJeux-Setup-….exe` dans la dernière [release GitHub](https://github.com/FV-1/AppJeux/releases/latest), ou lancer le dernier `AppJeux Setup … .exe` de `dist/`, ou utiliser la mise à jour intégrée. L'installateur n'est pas signé : Windows SmartScreen peut afficher « Informations complémentaires › Exécuter quand même ».
 
 Les données (bibliothèque, images en cache) sont dans `%APPDATA%\appjeux`.
 
@@ -27,6 +27,10 @@ npm run release -- "Nouveautés de la version" minor    # 0.2.0 → 0.3.0
 ```
 
 Le script augmente la version, construit l'installateur et le dépose avec `derniere-version.json` dans `%LOCALAPPDATA%\AppJeux-mises-a-jour` (ou `APPJEUX_UPDATES`). L'appli installée surveille ce dossier : une version publiée pendant qu'elle tourne est détectée en quelques secondes. Elle le relit aussi au démarrage, au retour au premier plan (au plus une fois par minute) et toutes les 15 minutes en secours (dossier absent, lecteur réseau). Elle affiche alors une bannière et un popup, et « Installer et redémarrer » lance l'installateur en silence (`/S --force-run`). Les deux dernières versions sont conservées.
+
+Le script envoie ensuite la version sur GitHub : commit « AppJeux X.Y.Z » de tout le projet, tag `vX.Y.Z`, envoi sur la branche suivie (`origin/main`). Le tag déclenche le workflow **Release** (`.github/workflows/release.yml`) : il vérifie que le tag correspond à `package.json`, lance `npm run check`, construit l'installateur sur un Windows de GitHub et publie la release avec la section de la version du CHANGELOG et `AppJeux-Setup-X.Y.Z.exe`. Suivi dans l'onglet **Actions** du dépôt (environ 10 minutes). Si l'envoi échoue (hors ligne), la version locale reste publiée et le script affiche les deux `git push` à refaire. `APPJEUX_NO_GITHUB=1` s'en tient au dossier local.
+
+Pour reconstruire la release d'une version déjà taguée : Actions › Release › **Run workflow**, avec son tag (`v0.9.18`) ; l'installateur de la release est remplacé. Le workflow **Vérifications** lance TypeScript et les tests à chaque envoi sur `main` et sur chaque pull request.
 
 `APPJEUX_DATA=<dossier>` lance l'appli sur un autre dossier de données (utile pour les essais).
 

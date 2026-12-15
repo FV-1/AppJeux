@@ -1,0 +1,69 @@
+# Release GitHub d'une version : déclenchée par l'envoi d'un tag vX.Y.Z (fait par `npm run release`).
+# Vérifie, construit l'installateur Windows et le publie avec la section de la version du CHANGELOG.
+# Pour reconstruire une version (échec, installateur à refaire) : Actions › Release › Run workflow, avec son tag.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag de la version à (re)construire, par exemple v0.9.18
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Version du tag = version de package.json
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::Le tag $TAG ne correspond pas à la version de package.json ($version)"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - run: npm ci
+      - run: npm run check
+
+      - name: Installateur Windows
+        run: |
+          npx electron-vite build
+          npx electron-builder --win --publish never
+          cp "dist/AppJeux Setup $VERSION.exe" "dist/AppJeux-Setup-$VERSION.exe"
+
+      - name: Release GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/release-notes.mjs "$VERSION" > notes.md
+          file="dist/AppJeux-Setup-$VERSION.exe"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$file" --clobber
+            gh release edit "$TAG" --title "AppJeux $VERSION" --notes-file notes.md
+          else
+            gh release create "$TAG" "$file" --title "AppJeux $VERSION" --notes-file notes.md --verify-tag
+          fi
