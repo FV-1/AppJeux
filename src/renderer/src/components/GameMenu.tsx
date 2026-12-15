@@ -86,7 +86,7 @@ function GameMenu({ game: g, x, y, onClose }: { game: Game; x: number; y: number
         </button>
       )}
       <button role="menuitem" onClick={act(() => go({ page: 'game', id: g.id }))}>
-        <Icon name="grid" size={16} /> Voir la Fiche
+        <Icon name="grid" size={16} /> Voir la fiche
       </button>
       <hr />
       <button role="menuitemcheckbox" aria-checked={g.favorite} onClick={act(() => run(window.api.updateGame(g.id, { favorite: !g.favorite })))}>
@@ -98,7 +98,7 @@ function GameMenu({ game: g, x, y, onClose }: { game: Game; x: number; y: number
       </button>
       {collections && (
         <div className="ctx-sub">
-          {!state.collections.some((c) => !c.rules) && <span className="dim" style={{ padding: '6px 10px', fontSize: 12.5 }}>Aucune collection</span>}
+          {!state.collections.some((c) => !c.rules) && <span className="dim" style={{ padding: '6px 10px', fontSize: 13 }}>Aucune collection</span>}
           {state.collections.filter((c) => !c.rules).map((c) => (
             <label key={c.id} className="ctx-check">
               <input

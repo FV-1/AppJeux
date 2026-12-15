@@ -68,10 +68,10 @@ export function Storage() {
                   <i className="games" style={{ width: `${(Math.min(mine, used) / d.totalGb) * 100}%` }} />
                   <i className="other" style={{ width: `${(Math.max(0, used - mine) / d.totalGb) * 100}%` }} />
                 </div>
-                <div className="row" style={{ gap: 16, fontSize: 12.5 }}>
+                <div className="row disk-legend">
                   <span className="legend-dot games">Jeux {Math.round(mine)} Go</span>
                   <span className="legend-dot other">Autres {Math.round(Math.max(0, used - mine))} Go</span>
-                  <span className="dim">sur {d.totalGb} Go</span>
+                  <span className="dim" style={{ marginLeft: 'auto' }}>sur {d.totalGb} Go</span>
                 </div>
               </div>
             )

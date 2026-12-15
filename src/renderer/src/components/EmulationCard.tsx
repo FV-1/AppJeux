@@ -68,7 +68,7 @@ export function EmulationCard({ game: g }: { game: Game }) {
           </button>
         )}
       </div>
-      <span className="dim" style={{ fontSize: 12.5 }}>
+      <span className="dim" style={{ fontSize: 13 }}>
         « Jouer » ouvre {EMULATOR_NAMES[emu.emulatorId]} directement sur le jeu. Graphismes, manette (DualSense comprise), sauvegardes et firmware se règlent dans {EMULATOR_NAMES[emu.emulatorId]}. Le Temps de jeu compte dès que le jeu est affiché et s’arrête quand il est quitté.
       </span>
     </div>

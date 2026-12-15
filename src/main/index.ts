@@ -1,3 +1,4 @@
+import { pruneThumbs, serveThumb } from './thumbs'
 import { installYoutubeIdentity } from './youtube'
 import { downloadFolderFor } from '@shared/downloadFolders'
 import { nxEntries } from './nxCatalogue'
@@ -711,6 +712,8 @@ app.whenReady().then(() => {
   // Images en cache servies depuis le dossier de données, sans exposer le reste du disque.
   protocol.handle('appjeux', async (req) => {
     const url = new URL(req.url)
+    // Jaquette réduite à sa taille d'affichage (voir shared/thumbs.ts).
+    if (url.host === 'vignette') return serveThumb(req.url)
     const root = imagesRoot()
     const file = normalize(join(root, decodeURIComponent(url.pathname)))
     if (url.host !== 'img' || !file.startsWith(root + sep)) return new Response('Interdit', { status: 403 })
@@ -730,6 +733,7 @@ app.whenReady().then(() => {
     callback(details.deviceList.find((d) => d.vendorId === 0x054c)?.deviceId ?? '')
   })
 
+  void pruneThumbs()
   library = new Library()
   cards = new CardsService(library)
   debugLog.protect(library.settings.igdbClientSecret, library.settings.steamGridDbKey, library.settings.igdbClientId, library.settings.steamApiKey)

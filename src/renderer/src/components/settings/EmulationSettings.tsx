@@ -31,8 +31,8 @@ export function Emulators() {
                 {EMU_STATE_TEXT[e.state].label}
               </span>
             </span>
-            <span className="mono selectable" style={{ fontSize: 12.5, wordBreak: 'break-all' }}>{e.path ?? 'Aucun chemin'}</span>
-            {e.state !== 'ok' && e.message && <span className="dim" style={{ fontSize: 12.5 }}>{e.message}</span>}
+            <span className="mono selectable" style={{ fontSize: 13, wordBreak: 'break-all' }}>{e.path ?? 'Aucun chemin'}</span>
+            {e.state !== 'ok' && e.message && <span className="dim" style={{ fontSize: 13 }}>{e.message}</span>}
             <span className="row wrap" style={{ gap: 8, paddingTop: 4 }}>
               <button
                 className="btn btn-sm"
@@ -89,7 +89,7 @@ export function EmulationFolders() {
             </span>
             <span className="grow" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               <span className="mono selectable">{f.path}</span>
-              <span className="dim" style={{ fontSize: 12.5, color: '#8b93a7' }}>
+              <span className="dim" style={{ fontSize: 13 }}>
                 {SYSTEM_NAMES[f.system]} · {count(f.path)} jeu{count(f.path) > 1 ? 'x' : ''} · {f.lastScanAt ? `scanné ${ago(f.lastScanAt).toLowerCase()}` : 'jamais scanné'}
                 {f.system === 'switch' && emu.folders.find(folder => folder.system === 'switch')?.path === f.path ? ' · destination des téléchargements Switch' : ''}
               </span>

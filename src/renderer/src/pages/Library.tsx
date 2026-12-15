@@ -235,7 +235,7 @@ export function Library({ query, collectionId }: { query?: string; collectionId?
       <div className="lib-toolbar">
         <label className="row search-field lib-search">
           <Icon name="search" size={17} />
-          <input aria-label="Rechercher dans la bibliothèque" placeholder="Rechercher un jeu…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input aria-label="Rechercher dans la bibliothèque" placeholder="Filtrer la bibliothèque…" value={q} onChange={(e) => setQ(e.target.value)} />
           {q && (
             <button className="search-clear" aria-label="Effacer la recherche" onClick={() => setQ('')}>
               <Icon name="x" size={14} />
@@ -257,6 +257,8 @@ export function Library({ query, collectionId }: { query?: string; collectionId?
         )}
         <FiltersButton items={filterItems} facets={popupFacets} sel={sel} onChange={setSel} groups={FILTER_GROUPS} />
         <Select
+          prefix="Trier par"
+          width={262}
           ariaLabel="Trier les jeux"
           value={sort}
           onChange={(v) => {
@@ -264,7 +266,7 @@ export function Library({ query, collectionId }: { query?: string; collectionId?
             setDir(1)
           }}
           options={[
-            { value: 'recent', label: 'Récents' },
+            { value: 'recent', label: 'Joués récemment' },
             { value: 'az', label: 'Nom (A → Z)' },
             { value: 'time', label: 'Temps de jeu' },
             { value: 'rating', label: 'Ma note' },
@@ -296,7 +298,7 @@ export function Library({ query, collectionId }: { query?: string; collectionId?
             ) : (
               <div className="grid">
                 {list.map((g) => (
-                  <GameTile key={g.id} game={g} letter={firsts.has(g.id) ? letterOf(g) : undefined} selected={picked.has(g.id)} />
+                  <GameTile key={g.id} game={g} letter={firsts.has(g.id) ? letterOf(g) : undefined} selected={picked.has(g.id)} large={state.settings.coverSize === 'large'} />
                 ))}
               </div>
             )}
@@ -313,7 +315,7 @@ export function Library({ query, collectionId }: { query?: string; collectionId?
                 : 'Change de filtre ou de recherche.'
               : collection
                 ? 'Choisis les jeux à ranger dans cette collection.'
-                : 'Ajoute un Dossier de bibliothèque dans Paramètres.'}
+                : 'Ajoute un dossier de bibliothèque dans Paramètres.'}
           </span>
           {!games.length && collection && !smart && (
             <button className="btn btn-primary" onClick={() => setPicking(true)}>

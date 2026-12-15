@@ -34,8 +34,8 @@ export function Discover() {
   }, [])
   return <div className={'page discover-page' + (platform === 'switch' ? ' discover-switch' : '')}>
     <div className="page-head"><div><h1>Découvrir</h1><div className="sub">Ton catalogue PC et Nintendo Switch</div></div></div>
-    <div className="row wrap" role="tablist" aria-label="Plateforme">
-      {([['pc', 'PC'], ['switch', 'Nintendo Switch']] as const).map(([key, label]) => <button key={key} role="tab" aria-selected={platform === key} className={'btn' + (platform === key ? ' btn-primary' : '')} onClick={() => { rememberedPlatform = key; setPlatform(key) }}>{label}</button>)}
+    <div className="seg seg-fit" role="radiogroup" aria-label="Plateforme">
+      {([['pc', 'PC'], ['switch', 'Nintendo Switch']] as const).map(([key, label]) => <button key={key} role="radio" aria-checked={platform === key} className={'seg-tab' + (platform === key ? ' on' : '')} style={{ height: 34, padding: '0 14px' }} onClick={() => { rememberedPlatform = key; setPlatform(key) }}>{label}</button>)}
     </div>
     {d ? <Catalogue key={platform} d={d} platform={platform} /> : <p className="muted">Chargement…</p>}
   </div>
@@ -80,30 +80,37 @@ function Catalogue({ d, platform }: { d: DiscoverState; platform: Platform }) {
     for (const g of app.games) for (const genre of normalizeGenres(g.fiche?.genres)) mine.set(genre, (mine.get(genre) ?? 0) + 1 + Math.sqrt(g.playtimeSec / 3600))
     const frequency = new Map<string, number>()
     for (const i of items) for (const genre of normalizeGenres(i.genres)) frequency.set(genre, (frequency.get(genre) ?? 0) + 1)
+    // Score calculé une fois par jeu (et non à chaque comparaison du tri).
+    const scores = new Map<DiscoverItem, number>()
     const score = (i: DiscoverItem) => {
+      let s = scores.get(i)
+      if (s !== undefined) return s
       const genres = normalizeGenres(i.genres)
-      return genres.length ? genres.reduce((sum, genre) => sum + (mine.get(genre) ?? 0) * Math.log(1 + items.length / (frequency.get(genre) ?? 1)), 0) / Math.sqrt(genres.length) : 0
+      s = genres.length ? genres.reduce((sum, genre) => sum + (mine.get(genre) ?? 0) * Math.log(1 + items.length / (frequency.get(genre) ?? 1)), 0) / Math.sqrt(genres.length) : 0
+      scores.set(i, s)
+      return s
     }
     const available = items.filter(i => i.appId && !owned.has(i.appId) && !i.comingSoon)
     const disk = hw && [...hw.disks].sort((a, b) => b.freeGb - a.freeGb)[0]
     return [
       { key: 'wish', title: 'Ta liste de souhaits', items: items.filter(i => !!i.appId && wishlist.has(i.appId)) },
       { key: 'genres', title: 'Pour toi', items: available.filter(i => score(i) > 0).sort((a, b) => score(b) - score(a)).slice(0, 30) },
-      { key: 'compat', title: 'Compatibles avec ton PC', items: hw ? available.filter(i => i.requirements && verdict(i.requirements, hw, { freeGb: disk?.freeGb, ssd: disk?.ssd }).level === 'rec').sort((a, b) => score(b) - score(a)).slice(0, 30) : [] }
+      { key: 'compat', title: 'Compatibles avec ton PC', items: hw ? available.filter(i => i.requirements && recommended(i, hw, disk)).sort((a, b) => score(b) - score(a)).slice(0, 30) : [] }
     ].filter(row => row.items.length)
   }, [platform, items, app.games, wishlist, owned, hw])
+  const counts = useMemo(() => new Map(filters.map((value) => [value, items.filter((i) => matchesDiscoverFilter(i, value, wishlist)).length])), [filters, items, wishlist])
   const draw = (i: DiscoverItem) => <DiscoverTile key={i.title} item={i} owned={!!i.appId && owned.has(i.appId)} wished={!!i.appId && wishlist.has(i.appId)} />
   const resolving = platform === 'pc' && d.busy && d.resolved < d.total
   return <>
     {resolving && <p className="muted">Identification des jeux PC sur Steam… {d.resolved} / {d.total}</p>}
     <div className="row wrap">
-      <label className="row search-field" style={{ flex: '1 1 280px', maxWidth: 380, height: 44, padding: '0 14px', borderRadius: 11, background: 'var(--panel2)', border: '1px solid var(--control-line)' }}><Icon name="search" size={17} /><input aria-label="Rechercher un jeu" placeholder={platform === 'switch' ? 'Rechercher un jeu Switch' : 'Rechercher un jeu PC'} value={q} onChange={e => patch({ q: e.target.value })} style={{ flex: 1, minWidth: 0, border: 0, outline: 'none', background: 'transparent', color: 'var(--text)' }} /></label>
+      <label className="row search-field" style={{ flex: '1 1 280px', maxWidth: 380, height: 44, padding: '0 14px', borderRadius: 'var(--r-m)', background: 'var(--panel2)', border: '1px solid var(--control-line)' }}><Icon name="search" size={17} /><input aria-label="Rechercher un jeu" placeholder={platform === 'switch' ? 'Rechercher un jeu Switch' : 'Rechercher un jeu PC'} value={q} onChange={e => patch({ q: e.target.value })} style={{ flex: 1, minWidth: 0, border: 0, outline: 'none', background: 'transparent', color: 'var(--text)' }} /></label>
       <FiltersButton items={items} facets={facets} sel={sel} onChange={sel => patch({ sel })} />
       <Select prefix="Trier par" ariaLabel="Trier les jeux" width={290} value={sort} onChange={sort => patch({ sort })} options={[{ value: 'az', label: 'Nom (A → Z)' }, { value: 'za', label: 'Nom (Z → A)' }, { value: 'major', label: 'Grandes licences en premier' }]} />
       <button className="btn lottery-btn" onClick={() => setLottery(true)}><Icon name="dice" size={17} /> Au hasard</button>
     </div>
     <div className="row wrap" role="group" aria-label={platform === 'switch' ? 'Filtres Switch' : 'Filtres PC'} style={{ gap: 8 }}>
-      {filters.map(value => <button key={value} className={'chip' + (filter === value ? ' on' : '')} aria-pressed={filter === value} title={value === 'Exclusivités Switch' ? 'Jeux identifiés uniquement sur Nintendo Switch par IGDB' : value === 'Grandes licences' ? platform === 'switch' ? 'Mario, Zelda, Pokémon, LEGO et autres grandes séries' : 'GTA, Assassin’s Creed, Call of Duty, LEGO et autres grandes séries' : value === 'AAA' ? 'Sélection de grandes productions PC : GTA, Cyberpunk 2077, Elden Ring…' : undefined} onClick={() => patch({ filter: value })}>{value}<span className="dim"> {items.filter(i => matchesDiscoverFilter(i, value, wishlist)).length}</span></button>)}
+      {filters.map(value => <button key={value} className={'chip' + (filter === value ? ' on' : '')} aria-pressed={filter === value} title={value === 'Exclusivités Switch' ? 'Jeux identifiés uniquement sur Nintendo Switch par IGDB' : value === 'Grandes licences' ? platform === 'switch' ? 'Mario, Zelda, Pokémon, LEGO et autres grandes séries' : 'GTA, Assassin’s Creed, Call of Duty, LEGO et autres grandes séries' : value === 'AAA' ? 'Sélection de grandes productions PC : GTA, Cyberpunk 2077, Elden Ring…' : undefined} onClick={() => patch({ filter: value })}>{value}<span className="dim"> {counts.get(value)}</span></button>)}
     </div>
     <ActiveFilters facets={facets} sel={sel} onChange={sel => patch({ sel })} shown={`${list.length} jeu${list.length > 1 ? 'x' : ''}`} />
     {home && rows.map(row => <section key={row.key} className="strip-sec"><h2 className="sec">{row.title}</h2><div className="strip">{row.items.map(draw)}</div></section>)}
@@ -111,6 +118,20 @@ function Catalogue({ d, platform }: { d: DiscoverState; platform: Platform }) {
     {list.length ? <><div className="grid">{list.slice(0, shown).map(draw)}</div>{shown < list.length && <div ref={sentinel}><button className="btn btn-sm" onClick={() => setView(v => ({ ...v, shown: v.shown + PAGE }))}>Afficher plus ({list.length - shown} restants)</button></div>}</> : <div className="empty"><strong>Aucun jeu ne correspond</strong><span>Change de filtre ou de recherche.</span></div>}
     {lottery && <Lottery pools={[{ key: 'shown', label: 'Selon tes filtres', entries: drawable(list) }, ...(home ? rows.map(row => ({ key: row.key, label: row.title, entries: drawable(row.items) })) : [])]} onClose={() => setLottery(false)} actions={w => <button className="btn btn-primary" onClick={() => { const i = items.find(i => i.title === w.id); if (i) { setLottery(false); go({ page: 'discoverGame', title: i.title, appId: i.appId }) } }}>Voir la fiche</button>} />}
   </>
+}
+
+/** Verdict « Recommandé » par jeu, gardé d'une visite à l'autre tant que le PC et le disque ne changent pas (≈ 100 ms de calcul sinon). */
+const recCache = { key: '', map: new Map<string, boolean>() }
+function recommended(i: DiscoverItem, hw: NonNullable<ReturnType<typeof useHardware>>, disk?: { freeGb: number; ssd?: boolean } | null): boolean {
+  const key = JSON.stringify(hw)
+  if (recCache.key !== key) recCache.key = key, recCache.map.clear()
+  const id = `${i.appId}\u0000${i.title}`
+  let rec = recCache.map.get(id)
+  if (rec === undefined) {
+    rec = verdict(i.requirements!, hw, { freeGb: disk?.freeGb, ssd: disk?.ssd }).level === 'rec'
+    recCache.map.set(id, rec)
+  }
+  return rec
 }
 
 function drawable(items: DiscoverItem[]): LotteryEntry[] {

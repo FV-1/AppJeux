@@ -15,7 +15,7 @@ export function Platforms() {
         Plateformes
       </h2>
       <p className="muted" style={{ margin: '0 0 4px' }}>
-        Jeux installés ajoutés automatiquement à chaque Scan.
+        Jeux installés ajoutés automatiquement à chaque scan.
       </p>
       {(Object.keys(PLATFORM_NAMES) as Platform[]).map((p) => (
         <label key={p} className="check-row">
@@ -47,7 +47,7 @@ export function Platforms() {
       </div>
       <details className="settings-more" style={{ marginTop: 12 }}>
         <summary>En savoir plus</summary>
-        <p>Ces jeux se lancent par leur Plateforme et leur Temps de jeu est compté comme pour les autres. Un jeu retiré de la Bibliothèque n'est plus réimporté : il se réactive dans « Dossiers ignorés ».</p>
+        <p>Ces jeux se lancent par leur plateforme et leur temps de jeu est compté comme pour les autres. Un jeu retiré de la Bibliothèque n'est plus réimporté : il se réactive dans « Dossiers ignorés ».</p>
       </details>
     </>
   )

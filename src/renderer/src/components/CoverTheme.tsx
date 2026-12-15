@@ -69,7 +69,7 @@ export function CoverThemePicker() {
             <label className="theme-custom" title="Choisir une couleur précise">
               <input type="color" value={custom} onChange={(e) => setCustom(e.target.value)} aria-label="Couleur personnalisée" />
             </label>
-            <span className="mono grow" style={{ fontSize: 12.5 }}>
+            <span className="mono grow" style={{ fontSize: 13 }}>
               {custom.toUpperCase()}
             </span>
             <button className="btn btn-sm" onClick={() => apply(custom)}>
@@ -78,7 +78,7 @@ export function CoverThemePicker() {
           </div>
           {progress && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <span className="muted" style={{ fontSize: 12.5 }}>
+              <span className="muted" style={{ fontSize: 13 }}>
                 Recherche des jaquettes… {progress.done} / {progress.total}
               </span>
               <div className="bar">
@@ -87,7 +87,7 @@ export function CoverThemePicker() {
             </div>
           )}
           {!state.settings.steamGridDbKey && (
-            <span className="dim" style={{ fontSize: 12.5 }}>
+            <span className="dim" style={{ fontSize: 13 }}>
               Sans clé SteamGridDB, seules les jaquettes actuelles sont disponibles.{' '}
               <a href="#" onClick={(e) => (e.preventDefault(), setOpen(false), go({ page: 'settings', section: 'cles' }))}>
                 Ajouter la clé

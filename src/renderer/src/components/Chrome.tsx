@@ -169,7 +169,7 @@ function Collections({ active }: { active?: string }) {
         <span className="side-label" style={{ paddingBottom: 6 }}>
           Collections
         </span>
-        <button className="nav-btn" style={{ width: 26, height: 26, border: 0, borderRadius: 7, background: 'transparent', color: 'var(--muted)', display: 'grid', placeItems: 'center' }} aria-label="Nouvelle collection" onClick={() => setAdding(true)}>
+        <button className="nav-btn" style={{ width: 26, height: 26, border: 0, borderRadius: 'var(--r-s)', background: 'transparent', color: 'var(--muted)', display: 'grid', placeItems: 'center' }} aria-label="Nouvelle collection" onClick={() => setAdding(true)}>
           <Icon name="plus" size={15} />
         </button>
       </div>
@@ -177,7 +177,7 @@ function Collections({ active }: { active?: string }) {
         <button
           key={c.id}
           className={'nav-item' + (active === c.id ? ' on' : '')}
-          style={{ padding: '8px 12px', fontSize: 13.5 }}
+          style={{ padding: '8px 12px', fontSize: 14 }}
           onClick={() => go({ page: 'library', collectionId: c.id })}
         >
           <span className="grow" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -194,7 +194,7 @@ function Collections({ active }: { active?: string }) {
         </button>
       ))}
       {!state.collections.length && !adding && (
-        <span className="dim" style={{ padding: '0 12px', fontSize: 12.5 }}>
+        <span className="dim" style={{ padding: '0 12px', fontSize: 13 }}>
           Ex. « Coop », « À finir »
         </span>
       )}
@@ -301,8 +301,8 @@ export function Sidebar() {
           <div className="bar">
             <i style={{ width: `${Math.round(((disk.totalGb - disk.freeGb) / Math.max(1, disk.totalGb)) * 100)}%` }} />
           </div>
-          <span className="dim" style={{ color: '#8b93a7' }}>
-            Bibliothèque : {size(libBytes)} · {state.games.length} jeu{state.games.length > 1 ? 'x' : ''}
+          <span className="dim">
+            {state.games.length} jeu{state.games.length > 1 ? 'x' : ''} · {size(libBytes)}
           </span>
         </button>
       )}

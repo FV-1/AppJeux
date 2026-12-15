@@ -408,7 +408,7 @@ export function Lottery({
                   <button className="btn btn-primary lottery-go" disabled={phase === 'spinning' || phase === 'loading'} onClick={() => void spin()}>
                     <Icon name="dice" size={18} /> {phase === 'spinning' ? 'Tirage en cours…' : phase === 'loading' ? 'Préparation…' : 'Tirer au sort'}
                   </button>
-                  <span className="dim" style={{ fontSize: 12.5 }}>
+                  <span className="dim" style={{ fontSize: 13 }}>
                     {pad ? 'A pour tirer · LB RB pour changer de tirage · B pour fermer' : 'Espace pour lancer · Échap pour fermer'}
                   </span>
                 </>

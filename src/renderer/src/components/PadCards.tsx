@@ -187,7 +187,7 @@ export function PadCards({
         <span className="muted">
           {series
             ? `${kind ? `${KIND_PLURALS[kind]} · ` : ''}${ownedCount(series, owned)}/${series.cards.length} cartes${series.archived ? ' · archivée' : ` · ${minutes(series.progressSec)} / ${minutes(PACK_SECONDS)} avant le prochain booster`}`
-            : `${stats.owned}/${stats.total} cartes · ${stats.complete} série${stats.complete > 1 ? 's' : ''} complète${stats.complete > 1 ? 's' : ''}`}
+            : `${stats.owned} / ${stats.total} cartes · ${stats.complete} série${stats.complete > 1 ? 's' : ''} complète${stats.complete > 1 ? 's' : ''}`}
         </span>
         <span className="bp-lib-current">
           ✦ {album?.dust ?? 0} Poussière{album?.packs.length ? ` · ${album.packs.length} booster${album.packs.length > 1 ? 's' : ''} à ouvrir` : ''}

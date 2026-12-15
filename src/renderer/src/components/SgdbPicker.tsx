@@ -86,7 +86,7 @@ export function SgdbPicker({ game, target, initialKind = 'cover', onClose }: Pic
           </div>}
         </div>
         {animated && (
-          <p className="dim" style={{ margin: 0, fontSize: 12.5 }}>
+          <p className="dim" style={{ margin: 0, fontSize: 13 }}>
             Les visuels animés pèsent souvent plusieurs Mo : leur téléchargement peut prendre quelques secondes.
           </p>
         )}
@@ -116,7 +116,7 @@ export function SgdbPicker({ game, target, initialKind = 'cover', onClose }: Pic
               <span>
                 {animated
                   ? 'Personne n’a encore proposé de visuel animé de ce type pour ce jeu sur SteamGridDB.'
-                  : 'SteamGridDB ne propose rien pour ce jeu, ou la Fiche associée ne correspond pas. Essaie « Changer la Fiche associée ».'}
+                  : 'SteamGridDB ne propose rien pour ce jeu, ou la fiche associée ne correspond pas. Essaie « Changer la fiche associée ».'}
               </span>
             </div>
           ) : (

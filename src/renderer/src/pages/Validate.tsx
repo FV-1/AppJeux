@@ -19,7 +19,7 @@ export function Validate() {
           <h1>À valider</h1>
           <div className="sub">
             {list.length
-              ? `${list.length} Jeu${list.length > 1 ? 'x' : ''} candidat${list.length > 1 ? 's' : ''} trouvé${list.length > 1 ? 's' : ''} dans tes Dossiers de bibliothèque`
+              ? `${list.length} jeu${list.length > 1 ? 'x' : ''} candidat${list.length > 1 ? 's' : ''} trouvé${list.length > 1 ? 's' : ''} dans tes dossiers de bibliothèque`
               : 'Aucun Jeu candidat en attente'}
           </div>
         </div>
@@ -84,10 +84,10 @@ function CandidateCard({ c }: { c: Candidate }) {
         </span>
         <span className="row wrap" style={{ gap: 10 }}>
           {pending && !match ? (
-            <span className="muted">Recherche de la Fiche pour « {c.cleanedName} »…</span>
+            <span className="muted">Recherche de la fiche pour « {c.cleanedName} »…</span>
           ) : match ? (
             <>
-              <b style={{ fontSize: 17 }}>{match.title}</b>
+              <b style={{ fontSize: 18 }}>{match.title}</b>
               {match.year && <span className="dim">{match.year}</span>}
               <span className={'pill ' + (conf >= SURE ? 'ok' : 'warn')}>
                 {chosen ? 'Choisi' : conf >= SURE ? 'Sûr' : 'À confirmer'}
@@ -96,7 +96,7 @@ function CandidateCard({ c }: { c: Candidate }) {
             </>
           ) : (
             <>
-              <b style={{ fontSize: 17 }}>{c.cleanedName}</b>
+              <b style={{ fontSize: 18 }}>{c.cleanedName}</b>
               <span className="pill bad">Aucune correspondance</span>
               {c.confidence === 0 && <span className="muted">Probablement pas un jeu</span>}
             </>
@@ -153,7 +153,7 @@ function CandidateCard({ c }: { c: Candidate }) {
       </div>
       {picker && (
         <MatchPicker
-          title="Choisir la Fiche"
+          title="Choisir la fiche"
           initial={c.cleanedName}
           onClose={() => setPicker(false)}
           onPick={(m) => {

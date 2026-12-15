@@ -1,5 +1,6 @@
 // Écrans complémentaires du mode manette : clavier virtuel, test de manette, statistiques,
 // menu rapide, économiseur d'écran, batterie et bilan de fin de session.
+import { LARGE_COVER_SIZES } from '@shared/thumbs'
 import { useEffect, useRef, useState } from 'react'
 import type { Game } from '@shared/types'
 import { displayName, playtime } from '../lib/format'
@@ -346,7 +347,7 @@ export function StatsView({ games, index, onDetails }: { games: Game[]; index: n
         <div className="bp-stat-top" ref={topRef}>
           {top.map((g, i) => (
             <button key={g.id} className={'bp-stat-game' + (i === index ? ' focus' : '')} aria-label={`Statistiques de ${displayName(g)}`} onClick={() => onDetails(g, i)}>
-              <Cover src={visual(g, 'cover', i === index && settled === index)} title={displayName(g)} missing={g.missing} />
+              <Cover src={visual(g, 'cover', i === index && settled === index)} title={displayName(g)} missing={g.missing} sizes={LARGE_COVER_SIZES} />
               <b>{displayName(g)}</b>
               <span className="bar">
                 <i style={{ width: `${(g.playtimeSec / topMax) * 100}%` }} />

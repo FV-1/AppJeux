@@ -1,5 +1,6 @@
 // Carte à collectionner : face (image, nom, jeu, rareté, numéro), silhouette si manquante, et vue agrandie
 // qui se retourne pour montrer le dos (description). Partagée par le mode bureau et le mode manette.
+import { COVER_SIZES, coverSrcSet } from '@shared/thumbs'
 import { memo, useState, type CSSProperties, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { craftCost, KIND_NAMES, RARITY_NAMES, rarityOf, type CardDef, type OwnedCard, type SeriesSummary } from '@shared/cards'
@@ -159,7 +160,7 @@ export function CardZoom({ card, title, total, owned, summary, dust, flipped, on
 export function SeriesTile({ series: s, focus, onOpen, eager }: { series: SeriesSummary; focus?: boolean; onOpen?: () => void; eager?: boolean }) {
   return (
     <button className={'cards-series' + (s.complete ? ' complete' : '') + (s.archived ? ' archived' : '') + (focus ? ' focus' : '')} onClick={onOpen}>
-      <span className="cards-series-art">{s.cover && <img src={s.cover} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" />}</span>
+      <span className="cards-series-art">{s.cover && <img loading={eager ? 'eager' : 'lazy'} decoding="async" sizes={COVER_SIZES} srcSet={coverSrcSet(s.cover)} src={s.cover} alt="" />}</span>
       <span className="cards-series-info">
         <b>{s.title}</b>
         <span className="cards-series-meta">

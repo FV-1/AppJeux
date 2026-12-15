@@ -20,10 +20,25 @@ const SERIES: [string, RegExp][] = [
   ['EA Sports', /\bea sports\b|\bfifa\b|\bnba 2k\d*\b/]
 ]
 const NINTENDO = new Set(['Mario', 'Zelda', 'Pokémon', 'Donkey Kong', 'Kirby', 'Metroid', 'Animal Crossing', 'Splatoon', 'Smash Bros.', 'Fire Emblem', 'Xenoblade', 'Pikmin'])
-export function switchSeries(item: DiscoverItem): string[] {
+/**
+ * Résultat mémorisé par titre : les licences d'un jeu ne dépendent que de ses noms, et Découvrir les redemande
+ * pour chaque compteur de filtre et à chaque tri (des centaines d'expressions régulières × ~850 jeux par affichage).
+ */
+function cached<T>(fn: (item: DiscoverItem) => T): (item: DiscoverItem) => T {
+  const memo = new Map<string, T>()
+  return (item) => {
+    const key = `${item.system ?? ''}\u0000${item.title}\u0000${item.name ?? ''}`
+    if (memo.has(key)) return memo.get(key)!
+    const value = fn(item)
+    memo.set(key, value)
+    return value
+  }
+}
+
+export const switchSeries = cached((item: DiscoverItem): string[] => {
   const text = `${item.title} ${item.name ?? ''}`.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   return SERIES.filter(([, pattern]) => pattern.test(text)).map(([name]) => name)
-}
+})
 export const isMajorSwitch = (item: DiscoverItem) => switchSeries(item).length > 0
 export const isNintendoSeries = (item: DiscoverItem) => switchSeries(item).some(name => NINTENDO.has(name))
 
@@ -61,12 +76,12 @@ const PC_SERIES: [string, RegExp][] = [
   ['The Forest', /\b(?:the forest|sons of the forest)\b/], ['Subnautica', /\bsubnautica\b/]
 ]
 
-const pcTitles = (item: DiscoverItem) => [item.name, item.title].filter((title): title is string => !!title).map(title => title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim())
-export function pcSeries(item: DiscoverItem): string[] {
+const pcTitles = cached((item: DiscoverItem) => [item.name, item.title].filter((title): title is string => !!title).map(title => title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()))
+export const pcSeries = cached((item: DiscoverItem): string[] => {
   if (item.system) return []
   const titles = pcTitles(item)
   return PC_SERIES.filter(([, pattern]) => titles.some(title => pattern.test(title))).map(([name]) => name)
-}
+})
 export const isMajorPc = (item: DiscoverItem) => pcSeries(item).length > 0
 
 /** Sélection éditoriale : ni la popularité, ni l'éditeur, ni le poids ne suffisent à classer un jeu AAA. */
@@ -91,11 +106,11 @@ const PC_AAA = [
   /^(?:s t a l k e r 2|stalker 2|warhammer 40 ?000 space marine 2|stellar blade|pragmata|crimson desert)\b/
 ]
 const PC_AAA_SPINOFFS = /\b(?:chronicles|go|retro revenge|umbrella corps|resistance|re verse|fallout shelter|elder scrolls legends|witcher (?:adventure|monster slayer)|halo spartan|call of duty mobile)\b/
-export function isAaaPc(item: DiscoverItem): boolean {
+export const isAaaPc = cached((item: DiscoverItem): boolean => {
   if (item.system) return false
   const titles = pcTitles(item)
   return !titles.some(title => PC_AAA_SPINOFFS.test(title)) && titles.some(title => PC_AAA.some(pattern => pattern.test(title)))
-}
+})
 export const isMajorDiscover = (item: DiscoverItem) => item.system === 'switch' ? isMajorSwitch(item) : isMajorPc(item)
 export const SWITCH_FILTERS = ['Tous', 'Grandes licences', 'Exclusivités Switch', 'Nintendo', 'LEGO', 'Mario', 'Zelda', 'Pokémon'] as const
 export const PC_FILTERS = ['Tous', 'Grandes licences', 'AAA', 'Liste de souhaits', 'À venir', 'Pas sur Steam'] as const

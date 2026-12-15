@@ -198,7 +198,12 @@ export class CardsService {
       .map((s): SeriesSummary => {
         const { archived, progressSec } = this.albumSeries(s)
         const cover = s.cards.find((x) => x.kind === 'cover') ?? s.cards[s.cards.length - 1]
-        return { gameId: s.gameId, title: s.title, archived, progressSec, reduced: s.reduced, wiki: s.wiki, total: s.cards.length, owned: ownedCount(s, c.owned), complete: seriesComplete(s, c.owned), cover: cover?.image ?? cover?.remote }
+        const image = cover?.image ?? cover?.remote
+        // Jaquette animée (WebP, APNG de plusieurs Mo) : l'album montre son aperçu fixe, comme la bibliothèque.
+        // Animée, chacune de ses images se redécodait en continu et faisait saccader le défilement de l'album.
+        const f = this.library.games.find((g) => g.id === s.gameId)?.fiche
+        const still = f?.animated?.cover && image === f.cover ? f.posters?.cover : undefined
+        return { gameId: s.gameId, title: s.title, archived, progressSec, reduced: s.reduced, wiki: s.wiki, total: s.cards.length, owned: ownedCount(s, c.owned), complete: seriesComplete(s, c.owned), cover: still ?? image }
       })
       .sort((a, b) => Number(a.archived) - Number(b.archived) || a.title.localeCompare(b.title, 'fr'))
     const stats = {

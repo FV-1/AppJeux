@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createPortal } from 'react-dom'
 import type { DiscoverDetails } from '@shared/types'
 import { useApp } from '../lib/app'
-import { ago, errorMessage, hue, playtime } from '../lib/format'
+import { ago, count, errorMessage, hue, playtime } from '../lib/format'
 import { PlayButton } from '../components/common'
 import { RequirementsTable } from '../components/FicheParts'
 import { HeroVideo, MediaSection } from '../components/Media'
@@ -77,7 +77,7 @@ export function DiscoverGame({ appId, title, owned = false }: { appId?: number; 
       {owned ? <SteamHero d={d} /> : <Hero d={d} title={title} />}
       <div className="fiche-body">
         {!owned && <GameDownloadProgress title={title} />}
-        <div className="tabs" role="tablist" aria-label="Sections de la Fiche">
+        <div className="tabs" role="tablist" aria-label="Sections de la fiche">
           {TABS.filter(([k]) => !d.system || k !== 'cfg').map(([k, label]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>
               {label}
@@ -143,7 +143,7 @@ function Hero({ d, title }: { d: DiscoverDetails; title: string }) {
           {owned ? (
             <>
               <PlayButton game={owned} />
-              <button className="btn btn-ghost" style={{ height: 54, borderRadius: 13, padding: '0 22px' }} onClick={() => go({ page: 'game', id: owned.id })}>
+              <button className="btn btn-ghost btn-hero" onClick={() => go({ page: 'game', id: owned.id })}>
                 Voir dans ma bibliothèque
               </button>
             </>
@@ -152,8 +152,7 @@ function Hero({ d, title }: { d: DiscoverDetails; title: string }) {
               <DownloadHeroButton title={title} />
               {appId && (
                 <button
-                  className={'btn btn-ghost wish-btn' + (state.settings.wishlist?.includes(appId) ? ' on' : '')}
-                  style={{ height: 54, borderRadius: 13, padding: '0 18px' }}
+                  className={'btn btn-ghost btn-hero wish-btn' + (state.settings.wishlist?.includes(appId) ? ' on' : '')}
                   aria-pressed={!!state.settings.wishlist?.includes(appId)}
                   title="Ajouter ou retirer de la liste de souhaits"
                   onClick={() =>
@@ -240,7 +239,7 @@ function Hero({ d, title }: { d: DiscoverDetails; title: string }) {
             <div className="stat">
               <dt className="label-up">Évaluations Steam</dt>
               <dd style={{ margin: 0 }}>
-                <b>{d.reviews.toLocaleString('fr-FR')}</b>
+                <b>{count(d.reviews)}</b>
               </dd>
             </div>
           )}
@@ -298,7 +297,7 @@ function SteamHero({ d }: { d: DiscoverDetails }) {
           <button className="btn btn-play" onClick={() => run(window.api.openSteam(appId, 'install'), 'Steam s’ouvre pour installer le jeu')}>
             <Icon name="download" /> Installer
           </button>
-          <button className="btn btn-ghost" style={{ height: 54, borderRadius: 13, padding: '0 22px' }} onClick={() => run(window.api.openSteam(appId, 'store'))}>
+          <button className="btn btn-ghost btn-hero" onClick={() => run(window.api.openSteam(appId, 'store'))}>
             <Icon name="external" size={16} /> Page Steam
           </button>
           <MoreMenu label={d.name}>
@@ -392,7 +391,7 @@ function MoreMenu({ label, children }: { label: string; children: (act: (fn: () 
   }
   return (
     <>
-      <button ref={button} className="btn btn-ghost" style={{ height: 54, borderRadius: 13, padding: '0 22px' }} aria-haspopup="menu" aria-expanded={!!at} onClick={toggle}>
+      <button ref={button} className="btn btn-ghost btn-hero" aria-haspopup="menu" aria-expanded={!!at} onClick={toggle}>
         Plus <Icon name="chevron" size={15} className={at ? 'flip' : ''} />
       </button>
       {at &&

@@ -4,6 +4,19 @@
 
 ## Non publié
 
+- Plus fluide : l'album des Cartes défile sans à-coups. Les jaquettes animées (VALORANT, Celeste…) y tournaient en boucle et se redécodaient en continu ; l'album montre maintenant leur aperçu fixe, comme la Bibliothèque. Les jaquettes s'affichent en vignettes à leur taille réelle (fabriquées une fois et gardées sur le disque) au lieu d'images 600×900 à décoder, et Découvrir s'ouvre plus vite (licences et compatibilité avec ton PC ne sont plus recalculées à chaque visite).
+- Interface plus sobre : plus de halo violet sous les boutons ni autour des jaquettes choisies, plus de libellés en capitales espacées, plus de cadres en pointillés ni de cartes qui se soulèvent au survol, plus de trait violet au-dessus des titres.
+- Accueil : les boutons de la suggestion du jour tiennent sur une ligne, les rangées de jaquettes ont des flèches pour défiler et ne débordent plus sur une 2e ligne, et la section « En chiffres » (avec un raccourci vers les Statistiques) remplace les tuiles de chiffres.
+- Même style d'onglets partout (fiche, Découvrir, Téléchargements), même sélecteur PC / Nintendo Switch dans la Bibliothèque et Découvrir, et titres de page alignés (Téléchargements, Paramètres). « Au hasard » remplace « Tirage au sort » sur l'Accueil.
+- Corrections d'affichage : « Durée pour finir » et « Dernier scan » ne sont plus collés au texte qui suit, la liste « Ne pas compter l'inactivité » n'est plus tronquée, « sur 931 Go » et le nombre de jeux du menu latéral ne passent plus à la ligne, « il y a 3 heures » sans majuscule en milieu de phrase, nombres avec séparateur de milliers (« 52 606 »), « fiche », « scan », « dossier de bibliothèque » en minuscules dans les phrases.
+- Téléchargements : « Aucun transfert en cours » au repos, dossiers PC et Switch présentés de la même façon, et le bouton « Effacer l'historique » n'apparaît que s'il y a quelque chose à effacer.
+- Mode manette : genres en français dans « À propos du jeu », vrai symbole du bouton (✕ sur une manette PlayStation) dans l'onglet Téléchargements, et la dernière rangée des grilles s'efface en bas de l'écran au lieu d'être coupée net.
+- Moins de variations visuelles : trois arrondis seulement (petits éléments, contrôles, panneaux) au lieu d'une vingtaine, une échelle fixe de tailles de texte (plus de demi-pixels) et deux gris de texte au lieu de trois.
+- Temps de jeu : l'Accueil précise que son total couvre toute la période (temps Steam compris), et les Statistiques affichent « Temps de jeu en 2026 », pour qu'on comprenne pourquoi les deux chiffres diffèrent.
+- Bibliothèque : le tri s'affiche « Trier par Joués récemment », et la recherche de la page s'appelle « Filtrer la bibliothèque… » pour ne plus se confondre avec « Aller à un jeu… » en haut.
+- Cartes : plus de boutons grisés sans explication ; « Recycler les doublons » n'apparaît que s'il y a des doublons, et sans booster en attente l'en-tête indique « 1 par heure de jeu ».
+- Mode manette : l'heure et la batterie ne s'affichent plus deux fois quand le menu ou le centre de contrôle est ouvert, Découvrir indique « N jeux sur Steam » (le bureau compte aussi ceux qui n'y sont pas), et Téléchargements et Options ont la même largeur de colonne.
+
 ## 0.9.18 — 15/12/2026
 
 VALORANT et les jeux Riot se lancent de nouveau depuis AppJeux (mode bureau et mode manette)

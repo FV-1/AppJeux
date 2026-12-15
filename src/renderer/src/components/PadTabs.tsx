@@ -1,9 +1,12 @@
 // Mode manette : onglets Découvrir (catalogue et liste de souhaits) et Téléchargements (progression, pause).
 // La sélection et les commandes restent dans BigPicture ; ce fichier fournit les données et l'affichage.
+import { LARGE_COVER_SIZES } from '@shared/thumbs'
 import { useEffect, useMemo, useState } from 'react'
 import type { DiscoverItem, DiscoverState, DownloadSource, DownloadTask } from '@shared/types'
 import { downloadBytes, downloadTitle, useDownloads } from '../lib/downloads'
 import { Cover } from './common'
+import { PadBtn } from './PadExtras'
+import type { PadStyle } from '../lib/gamepad'
 import { canClearDownloadHistory, canStopDownload, downloadPrimary } from '@shared/downloadControls'
 
 const STEAM_CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
@@ -64,7 +67,8 @@ export function PadDiscoverGrid({
       <div className="bp-lib-head">
         <h1>Découvrir</h1>
         <span className="muted">
-          {items.length} jeu{items.length > 1 ? 'x' : ''}
+          {/* Seulement les jeux trouvés sur Steam : le bureau compte aussi ceux « Pas sur Steam ». */}
+          {items.length} jeu{items.length > 1 ? 'x' : ''} sur Steam
         </span>
       </div>
       <div className="bp-lib-bar">
@@ -83,6 +87,7 @@ export function PadDiscoverGrid({
                   src={i.cover ?? (!i.artChecked ? `${STEAM_CDN}/${i.appId}/library_600x900.jpg` : undefined)}
                   fallback={i.header ?? `${STEAM_CDN}/${i.appId}/header.jpg`}
                   title={i.name ?? i.title}
+                  sizes={LARGE_COVER_SIZES}
                 />
                 {wishlist.includes(i.appId!) && <span className="bp-fav">♥</span>}
                 {start + k === index && <span className="bp-card-name">{i.name ?? i.title}</span>}
@@ -114,7 +119,7 @@ const dlState = (t: DownloadTask) => {
   return t.importMessage ?? 'Terminé'
 }
 
-export function PadDownloads({ tasks, index, confirm, busy, onPrimary, onStop, onClear, onSelect }: { tasks: DownloadTask[]; index: number; confirm: boolean; busy: boolean; onPrimary: () => void; onStop: () => void; onClear: () => void; onSelect: (index: number) => void }) {
+export function PadDownloads({ tasks, index, confirm, busy, style, onPrimary, onStop, onClear, onSelect }: { tasks: DownloadTask[]; index: number; confirm: boolean; busy: boolean; style: PadStyle; onPrimary: () => void; onStop: () => void; onClear: () => void; onSelect: (index: number) => void }) {
   const task = tasks[index]
   const primary = task && downloadPrimary(task)
   const clearable = tasks.some(canClearDownloadHistory)
@@ -141,7 +146,7 @@ export function PadDownloads({ tasks, index, confirm, busy, onPrimary, onStop, o
                     <i style={{ width: `${pct}%` }} />
                   </span>
                   <small className="muted">
-                    {i === index && confirm ? 'Appuie encore sur X pour arrêter ce téléchargement' : dlState(t)}
+                    {i === index && confirm ? <>Appuie encore sur <PadBtn k="x" label="X" style={style} /> pour arrêter ce téléchargement</> : dlState(t)}
                   </small>
                 </span>
                 <b>{pct} %</b>
@@ -149,7 +154,7 @@ export function PadDownloads({ tasks, index, confirm, busy, onPrimary, onStop, o
             )
           })
         ) : (
-          <p className="bp-help">Aucun téléchargement. Dans Découvrir, A télécharge le jeu sélectionné s'il est disponible.</p>
+          <p className="bp-help">Aucun téléchargement. Dans Découvrir, <PadBtn k="a" label="A" style={style} /> télécharge le jeu sélectionné s'il est disponible.</p>
         )}
       </div>
     </section>

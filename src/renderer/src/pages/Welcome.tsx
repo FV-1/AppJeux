@@ -24,7 +24,7 @@ export function Welcome() {
               <span className="muted">Par exemple D:\Jeux : chaque sous-dossier sera proposé comme jeu dans « À valider ».</span>
               <div className="row wrap">
                 <button className="btn btn-primary" onClick={() => run(window.api.addLibraryFolder())}>
-                  <Icon name="folder" size={16} /> Ajouter un Dossier de bibliothèque
+                  <Icon name="folder" size={16} /> Ajouter un dossier de bibliothèque
                 </button>
                 {state.settings.libraryFolders.map((f) => (
                   <span key={f.path} className="pill ok mono">
@@ -40,7 +40,7 @@ export function Welcome() {
           <div className="step">
             <span className="step-n">2</span>
             <div className="grow">
-              <b style={{ fontSize: 16 }}>Facultatif : de plus belles Fiches</b>
+              <b style={{ fontSize: 16 }}>Facultatif : de plus belles fiches</b>
               <div style={{ marginTop: 12 }}>
                 <Keys compact />
               </div>

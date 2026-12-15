@@ -56,7 +56,7 @@ export function PlaytimeSettings() {
         </span>
         <input type="checkbox" className="toggle" checked={s.countSteamPlaytime !== false} onChange={(e) => run(window.api.updateSettings({ countSteamPlaytime: e.target.checked }))} />
       </label>
-      <p className="dim" style={{ margin: '8px 0 0', fontSize: 12.5 }}>
+      <p className="dim" style={{ margin: '8px 0 0', fontSize: 13 }}>
         La mise en veille du PC n'est jamais comptée : la partie s'arrête à la veille et reprend au réveil.
       </p>
     </>
@@ -70,7 +70,7 @@ export function BackupSettings() {
       <h2 className="sec" style={{ fontSize: 18, marginBottom: 6 }}>
         Sauvegardes
       </h2>
-      <p className="muted" style={{ margin: '0 0 6px', fontSize: 13.5 }}>
+      <p className="muted" style={{ margin: '0 0 6px', fontSize: 14 }}>
         Une copie de la bibliothèque est faite chaque jour (les 7 dernières sont gardées). Si le fichier devient illisible, AppJeux reprend la plus récente tout seul.
       </p>
       <div className="check-row" style={{ cursor: 'default' }}>

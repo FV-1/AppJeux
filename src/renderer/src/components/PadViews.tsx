@@ -1,4 +1,6 @@
 // Mode manette : éléments d'affichage (jaquettes, grille de la Bibliothèque, panneau d'actions, Fiche complète).
+import { LARGE_COVER_SIZES } from '@shared/thumbs'
+import { normalizeGenres } from '@shared/genres'
 import { formatReleaseDate } from '@shared/dates'
 import { memo, useEffect, useRef, useState, type RefObject } from 'react'
 import { PLATFORM_NAMES, type Game } from '@shared/types'
@@ -59,7 +61,7 @@ export const Card = memo(function Card({ game: g, focus, width }: { game: Game; 
   const animate = useSettled(focus, 700) === true && focus
   return (
     <div className={'bp-card' + (focus ? ' focus' : '')} style={{ width }}>
-      <Cover src={visual(g, 'cover', animate)} title={displayName(g)} missing={g.missing} />
+      <Cover src={visual(g, 'cover', animate)} title={displayName(g)} missing={g.missing} sizes={LARGE_COVER_SIZES} />
       {g.favorite && <span className="bp-fav">♥</span>}
       {focus && <span className="bp-card-name">{displayName(g)}</span>}
     </div>
@@ -214,7 +216,7 @@ export function ActionPanel({ game: g, items, index, sub }: { game: Game; items:
         {!!g.fiche?.genres.length && (
           <>
             <dt>Genres</dt>
-            <dd>{g.fiche.genres.slice(0, 3).join(', ')}</dd>
+            <dd>{normalizeGenres(g.fiche.genres).slice(0, 3).join(', ')}</dd>
           </>
         )}
       </dl>
@@ -319,7 +321,7 @@ export function FicheView({
               {!!f?.genres.length && (
                 <div>
                   <span className="label-up">Genres</span>
-                  <b>{f.genres.join(', ')}</b>
+                  <b>{normalizeGenres(f.genres).join(', ')}</b>
                 </div>
               )}
               <div>

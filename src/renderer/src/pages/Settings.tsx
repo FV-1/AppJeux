@@ -32,7 +32,7 @@ const TABS = [
   ['apparence', 'Apparence', 'image', 'Couleurs, jaquettes et taille de l’interface'],
   ['manette', 'Manette', 'gamepad', 'Vibrations, sons, sticks et mode manette'],
   ['overlay', 'Overlay', 'list', 'Statistiques et FPS par-dessus le jeu, façon RivaTuner'],
-  ['cles', 'Clés API', 'external', 'IGDB, SteamGridDB et Steam pour des Fiches plus complètes'],
+  ['cles', 'Clés API', 'external', 'IGDB, SteamGridDB et Steam pour des fiches plus complètes'],
   ['general', 'Général', 'sliders', 'Démarrage, temps de jeu, cartes à collectionner, mises à jour et diagnostic']
 ] as const
 type Tab = (typeof TABS)[number][0]
@@ -119,9 +119,11 @@ export function Settings({ section }: { section?: string }) {
 
   return (
     <div className="page page-narrow">
+      <div className="page-head">
+        <h1>Paramètres</h1>
+      </div>
       <div className="settings">
         <nav className="settings-nav" aria-label="Sections des paramètres">
-          <h1 style={{ margin: '0 0 16px 12px', fontFamily: 'var(--display)', fontSize: 28, letterSpacing: -0.8 }}>Paramètres</h1>
           {TABS.map(([id, label, icon]) => (
             <button key={id} className={tab === id && !find ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => open(id)}>
               <Icon name={icon} size={17} /> {label}
@@ -162,7 +164,7 @@ export function Settings({ section }: { section?: string }) {
                     </span>
                     <span className="grow" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                       <span className="mono selectable">{f.path}</span>
-                      <span className="dim" style={{ fontSize: 12.5, color: '#8b93a7' }}>
+                      <span className="dim" style={{ fontSize: 13 }}>
                         {count} jeu{count > 1 ? 'x' : ''} · {f.lastScanAt ? `scanné ${ago(f.lastScanAt).toLowerCase()}` : 'jamais scanné'}
                       </span>
                     </span>

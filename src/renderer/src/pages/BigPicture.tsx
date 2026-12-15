@@ -289,7 +289,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   const launching = useRef(false)
   const launch = useCallback(
     (g: Game) => {
-      if (g.missing) return toast(g.emulation ? 'Fichier du jeu introuvable : retrouve-le depuis la Bibliothèque (ou relance le Scan des jeux émulés)' : 'Dossier d’installation introuvable : localise-le depuis la Bibliothèque', true)
+      if (g.missing) return toast(g.emulation ? 'Fichier du jeu introuvable : retrouve-le depuis la Bibliothèque (ou relance le scan des jeux émulés)' : 'Dossier d’installation introuvable : localise-le depuis la Bibliothèque', true)
       // Le jeu est déjà ouvert : A le reprend (retour à sa fenêtre, son rétabli).
       if (state.running?.gameId === g.id) {
         play('select')
@@ -391,7 +391,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       }]),
       {
         key: 'fiche',
-        label: 'Voir la Fiche complète',
+        label: 'Voir la fiche complète',
         run: () => {
           setPanel(null)
           setFiche({ tab: 0, shot: 0 })
@@ -1076,7 +1076,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       )}
 
       {!fiche && tab === 'cards' && <PadCards command={cardsCmd} onExit={() => setTab('home')} onModal={setCardsModal} onLegend={setCardsLegend} play={play} />}
-      {!fiche && tab === 'downloads' && <PadDownloads tasks={dlTasks} index={Math.min(dlIndex, Math.max(0, dlTasks.length - 1))} confirm={dlConfirm === selectedDownload?.id} busy={dlBusy} onPrimary={primaryDownload} onStop={stopDownload} onClear={() => void downloadCommand()} onSelect={i => { dlFocusId.current = dlTasks[i].id; setDlIndex(i); setDlConfirm(null) }} />}
+      {!fiche && tab === 'downloads' && <PadDownloads tasks={dlTasks} index={Math.min(dlIndex, Math.max(0, dlTasks.length - 1))} confirm={dlConfirm === selectedDownload?.id} busy={dlBusy} style={style} onPrimary={primaryDownload} onStop={stopDownload} onClear={() => void downloadCommand()} onSelect={i => { dlFocusId.current = dlTasks[i].id; setDlIndex(i); setDlConfirm(null) }} />}
 
       {!fiche && !statsGame && tab === 'stats' && <StatsView games={state.games} index={Math.min(statIndex, tops.length - 1)} onDetails={(g, i) => { setStatIndex(i); setStatsGameId(g.id) }} />}
       {statsGame && <PadGameStats game={statsGame} bodyRef={statsBody} onClose={() => setStatsGameId(null)} />}

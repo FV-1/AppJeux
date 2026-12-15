@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom'
+import { COVER_SIZES, coverSrcSet, LARGE_COVER_SIZES } from '@shared/thumbs'
 import { memo, useEffect, useState } from 'react'
 import { PLATFORM_NAMES, type EmuSystem, type Game, type MatchResult, type Platform } from '@shared/types'
 import { useActions, useApp } from '../lib/app'
@@ -15,7 +16,8 @@ export function Cover({
   title,
   missing,
   className = '',
-  eager = false
+  eager = false,
+  sizes = COVER_SIZES
 }: {
   src?: string
   /** Image de secours (ex. visuel horizontal) si la jaquette ne charge pas. */
@@ -25,6 +27,8 @@ export function Cover({
   className?: string
   /** Chargée tout de suite, même hors de la vue (bobine de la loterie, qui défile trop vite pour un chargement différé). */
   eager?: boolean
+  /** Largeur affichée (attribut `sizes`) : choisit la vignette (voir shared/thumbs.ts). */
+  sizes?: string
 }) {
   const [failures, setFailures] = useState(0)
   useEffect(() => setFailures(0), [src])
@@ -32,7 +36,19 @@ export function Cover({
   return (
     <div className={`cover ${missing ? 'missing' : ''} ${className}`} style={{ ['--h' as string]: hue(title) }}>
       <div className="fb">{title}</div>
-      {current && <img decoding="async" key={current} src={current} alt="" loading={eager ? 'eager' : 'lazy'} onError={() => setFailures((f) => f + 1)} />}
+      {current && (
+        // Vignette à la taille affichée au lieu d'un 600×900 à décoder (voir shared/thumbs.ts).
+        <img
+          key={current}
+          loading={eager ? 'eager' : 'lazy'}
+          decoding="async"
+          sizes={sizes}
+          srcSet={coverSrcSet(current)}
+          src={current}
+          alt=""
+          onError={() => setFailures((f) => f + 1)}
+        />
+      )}
       {missing && <div className="lost">Introuvable</div>}
     </div>
   )
@@ -60,7 +76,7 @@ export function SystemIcon({ system, className = '' }: { system: EmuSystem; clas
 }
 
 /** Mémorisée : redessinée seulement quand son jeu change (voir `reconcile`). */
-export const GameTile = memo(function GameTile({ game, letter, meta, selected }: { game: Game; letter?: string; meta?: string; selected?: boolean }) {
+export const GameTile = memo(function GameTile({ game, letter, meta, selected, large }: { game: Game; letter?: string; meta?: string; selected?: boolean; large?: boolean }) {
   const { go, run } = useActions()
   // Jaquette animée : fixe au repos, animée seulement au survol.
   const [hover, setHover] = useState(false)
@@ -78,7 +94,7 @@ export const GameTile = memo(function GameTile({ game, letter, meta, selected }:
       </button>
       <button className="tile-open" onClick={() => go({ page: 'game', id: game.id })}>
         <span className="cover-wrap">
-          <Cover src={visual(game, 'cover', hover)} title={name} missing={game.missing} />
+          <Cover src={visual(game, 'cover', hover)} title={name} missing={game.missing} sizes={large ? LARGE_COVER_SIZES : COVER_SIZES} />
           {!game.missing && <CoverBadges game={game} />}
         </span>
         <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
@@ -96,7 +112,7 @@ export function PlayButton({ game, label = 'Jouer' }: { game: Game; label?: stri
   // Jeu de Plateforme désinstallé : c'est elle qui le réinstalle (Localiser n'aurait pas de sens).
   if (game.missing && game.platform)
     return (
-      <button className="btn btn-play" onClick={() => run(window.api.reinstallGame(game.id), 'Installation demandée à la Plateforme')}>
+      <button className="btn btn-play" onClick={() => run(window.api.reinstallGame(game.id), 'Installation demandée à la plateforme')}>
         <Icon name="download" /> Réinstaller
       </button>
     )

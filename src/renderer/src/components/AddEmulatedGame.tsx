@@ -68,7 +68,7 @@ export function AddEmulatedGame({ onClose }: { onClose: () => void }) {
             Émulateur
             <span className="input" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               {emulator ? EMULATOR_NAMES[emulator.id] : '…'}
-              {emulator && <span className={'pill ' + (emulator.state === 'ok' ? 'ok' : 'bad')} style={{ fontSize: 11.5 }}>{emulator.state === 'ok' ? 'Détecté' : 'Introuvable'}</span>}
+              {emulator && <span className={'pill ' + (emulator.state === 'ok' ? 'ok' : 'bad')} style={{ fontSize: 12 }}>{emulator.state === 'ok' ? 'Détecté' : 'Introuvable'}</span>}
             </span>
           </label>
         </div>
@@ -110,7 +110,7 @@ export function AddEmulatedGame({ onClose }: { onClose: () => void }) {
             <div className="field">
               Jaquette (facultatif)
               <span className="field-row">
-                <span className="input mono" style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center' }}>{cover ?? 'Celle de la Fiche trouvée'}</span>
+                <span className="input mono" style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center' }}>{cover ?? 'Celle de la fiche trouvée'}</span>
                 <button
                   className="btn"
                   onClick={async () => {

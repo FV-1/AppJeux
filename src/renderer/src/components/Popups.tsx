@@ -61,7 +61,7 @@ export function PopupHost() {
           return {
             tone: 'ok', icon: 'check', gameId: game.id, kicker: 'Partie terminée', title: name,
             text: `${playtime(e.sec)} de jeu · ${playtime(game.playtimeSec)} au total`,
-            actions: [{ label: 'Rejouer', run: launch }, { label: 'Voir la Fiche', run: fiche, desktopOnly: true }]
+            actions: [{ label: 'Rejouer', run: launch }, { label: 'Voir la fiche', run: fiche, desktopOnly: true }]
           }
         case 'game-not-started':
           if (!game) return null
@@ -76,7 +76,7 @@ export function PopupHost() {
           return {
             tone: 'ok', icon: 'check', gameId: game?.id, kicker: 'Prêt à jouer', title: name,
             text: 'Téléchargé, extrait et ajouté à ta bibliothèque.',
-            actions: game ? [{ label: 'Jouer', run: launch }, { label: 'Voir la Fiche', run: fiche, desktopOnly: true }] : []
+            actions: game ? [{ label: 'Jouer', run: launch }, { label: 'Voir la fiche', run: fiche, desktopOnly: true }] : []
           }
         case 'download-done':
           return {
@@ -95,7 +95,7 @@ export function PopupHost() {
           }
         case 'scan': {
           const parts = [
-            e.added ? `${e.added} jeu${e.added > 1 ? 'x ajoutés' : ' ajouté'} depuis tes Plateformes` : '',
+            e.added ? `${e.added} jeu${e.added > 1 ? 'x ajoutés' : ' ajouté'} depuis tes plateformes` : '',
             e.candidates ? `${plural(e.candidates, 'dossier')} à valider` : ''
           ].filter(Boolean)
           return {

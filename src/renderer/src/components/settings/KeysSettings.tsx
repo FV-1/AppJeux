@@ -33,7 +33,7 @@ export function Keys({ compact = false }: { compact?: boolean }) {
         </h2>
       )}
       <p className="muted" style={{ margin: 0, lineHeight: 1.6 }}>
-        Facultatives : sans clé, les Fiches viennent de Steam. Ces clés gratuites ajoutent les jeux absents de Steam, de plus beaux visuels et tes jeux Steam non installés.
+        Facultatives : sans clé, les fiches viennent de Steam. Ces clés gratuites ajoutent les jeux absents de Steam, de plus beaux visuels et tes jeux Steam non installés.
       </p>
       <div className="key-block">
       <div className="row between">
@@ -114,7 +114,7 @@ export function Keys({ compact = false }: { compact?: boolean }) {
       </div>
       {(steam.error || steam.at) && (
         <span className={steam.error ? 'muted bad-text' : 'muted'} role="status">
-          {steam.error ?? `${steam.games.length} jeux Steam possédés, lus ${ago(steam.at!)}`}
+          {steam.error ?? `${steam.games.length} jeux Steam possédés, lus ${ago(steam.at!).toLowerCase()}`}
         </span>
       )}
       </div>

@@ -176,7 +176,7 @@ const BannerCard = memo(function BannerCard({ game: g, letter, running, busy, se
           </span>}
         </span>
         {g.missing && g.platform ? (
-          <button className="btn btn-sm" onClick={() => run(window.api.reinstallGame(g.id), 'Installation demandée à la Plateforme')}>
+          <button className="btn btn-sm" onClick={() => run(window.api.reinstallGame(g.id), 'Installation demandée à la plateforme')}>
             <Icon name="download" size={15} /> Réinstaller
           </button>
         ) : g.missing ? (

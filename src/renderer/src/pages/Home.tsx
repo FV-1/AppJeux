@@ -1,4 +1,5 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { normalizeGenres } from '@shared/genres'
 import { Lottery } from '../components/Lottery'
 import { lotteryPools } from '../lib/lottery'
 import type { Game } from '@shared/types'
@@ -29,7 +30,7 @@ export function Home() {
           <span>Ajoute le dossier où sont installés tes jeux : AppJeux y repère chaque jeu et te propose de le valider.</span>
           <div className="row wrap" style={{ justifyContent: 'center', marginTop: 8 }}>
             <button className="btn btn-primary" onClick={() => run(window.api.addLibraryFolder())}>
-              <Icon name="folder" size={16} /> Ajouter un Dossier de bibliothèque
+              <Icon name="folder" size={16} /> Ajouter un dossier de bibliothèque
             </button>
             <button
               className="btn"
@@ -53,15 +54,14 @@ export function Home() {
         <div className="hero-fade" />
         <div className="hero-content">
           <span className="kicker">
-            <span className="dot" />
             {featured.lastPlayedAt ? `Reprendre · ${ago(featured.lastPlayedAt).toLowerCase()}` : 'Ajouté récemment'}
           </span>
           <Logo game={featured} />
           {featured.fiche?.summary && <p>{featured.fiche.summary}</p>}
           <div className="row wrap">
             <PlayButton game={featured} />
-            <button className="btn btn-ghost" style={{ height: 54, borderRadius: 13, padding: '0 22px' }} onClick={() => go({ page: 'game', id: featured.id })}>
-              Voir la Fiche
+            <button className="btn btn-ghost btn-hero" onClick={() => go({ page: 'game', id: featured.id })}>
+              Voir la fiche
             </button>
             <div className="row" style={{ gap: 28, marginLeft: 16 }}>
               <div className="stat">
@@ -85,7 +85,7 @@ export function Home() {
               Toute la bibliothèque
             </button>
           </div>
-          <div className="caps">
+          <div className="caps one-row">
             {played.slice(1, 9).map((g) => (
               <button key={g.id} className="cap" onClick={() => go({ page: 'game', id: g.id })}>
                 <div className="cap-img" style={{ ['--h' as string]: hue(displayName(g)) }}>
@@ -129,46 +129,83 @@ export function Home() {
         ))}
       </Strip>
 
-      <section className="tiles" aria-label="Ta bibliothèque en chiffres">
-        <div className="kpi">
-          <span>Jeux</span>
-          <b>{games.length}</b>
-        </div>
-        <div className="kpi">
-          <span>Temps de jeu total</span>
-          <b>{playtime(totalSec)}</b>
-        </div>
-        <button className="kpi" onClick={() => go({ page: 'storage' })}>
-          <span>Poids total</span>
-          <b>{size(totalBytes)}</b>
-        </button>
-        {state.candidates.length > 0 && (
-          <button className="kpi" onClick={() => go({ page: 'validate' })}>
-            <span>À valider</span>
-            <b>{state.candidates.length}</b>
+      <section className="strip-sec" aria-label="Ta bibliothèque en chiffres">
+        <div className="row between">
+          <h2 className="sec">En chiffres</h2>
+          <button className="btn btn-sm" onClick={() => go({ page: 'stats' })}>
+            <Icon name="chart" size={16} /> Statistiques
           </button>
-        )}
-        <button className="kpi" onClick={() => go({ page: 'stats' })}>
-          <span>Statistiques</span>
-          <b style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Icon name="chart" size={22} /> Voir
-          </b>
-        </button>
+        </div>
+        <div className="tiles">
+          <div className="kpi">
+            <span>Jeux</span>
+            <b>{games.length}</b>
+          </div>
+          <div className="kpi">
+            <span>Temps de jeu total</span>
+            <b>{playtime(totalSec)}</b>
+            {/* Les Statistiques comptent une année, et seulement les parties suivies par AppJeux : on dit d'où vient ce total. */}
+            <small>{state.settings.countSteamPlaytime !== false ? 'Depuis toujours, temps Steam compris' : 'Depuis toujours'}</small>
+          </div>
+          <button className="kpi kpi-link" onClick={() => go({ page: 'storage' })}>
+            <span>
+              Espace disque <Icon name="forward" size={14} />
+            </span>
+            <b>{size(totalBytes)}</b>
+          </button>
+          {state.candidates.length > 0 && (
+            <button className="kpi kpi-link" onClick={() => go({ page: 'validate' })}>
+              <span>
+                À valider <Icon name="forward" size={14} />
+              </span>
+              <b>{state.candidates.length}</b>
+            </button>
+          )}
+        </div>
       </section>
     </div>
   )
 }
 
-/** Une rangée de jaquettes qui défile horizontalement ; rien si elle est vide. */
+/** Une rangée de jaquettes qui défile horizontalement ; rien si elle est vide. Sans barre de défilement :
+ * deux flèches dans l'en-tête, actives seulement s'il reste des jeux de ce côté (molette et glisser marchent aussi). */
 function Strip({ title, hint, children }: { title: string; hint?: string; children: ReactNode[] }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [edges, setEdges] = useState({ start: true, end: true })
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const update = () => setEdges({ start: el.scrollLeft < 4, end: el.scrollLeft + el.clientWidth > el.scrollWidth - 4 })
+    update()
+    el.addEventListener('scroll', update, { passive: true })
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => {
+      el.removeEventListener('scroll', update)
+      ro.disconnect()
+    }
+  }, [children.length])
   if (!children.length) return null
+  const page = (dir: 1 | -1) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.85, behavior: 'smooth' })
   return (
     <section className="strip-sec">
       <div className="row" style={{ gap: 14, alignItems: 'baseline' }}>
         <h2 className="sec">{title}</h2>
         {hint && <span className="muted" style={{ fontSize: 13 }}>{hint}</span>}
+        {!(edges.start && edges.end) && (
+          <span className="strip-nav">
+            <button className="btn btn-sm btn-square" aria-label="Jeux précédents" disabled={edges.start} onClick={() => page(-1)}>
+              <Icon name="back" size={16} />
+            </button>
+            <button className="btn btn-sm btn-square" aria-label="Jeux suivants" disabled={edges.end} onClick={() => page(1)}>
+              <Icon name="forward" size={16} />
+            </button>
+          </span>
+        )}
       </div>
-      <div className="strip">{children}</div>
+      <div ref={ref} className={'strip' + (edges.end ? '' : ' more-right') + (edges.start ? '' : ' more-left')}>
+        {children}
+      </div>
     </section>
   )
 }
@@ -192,22 +229,20 @@ function DailyPick({ games, finish, never }: { games: Game[]; finish: Game[]; ne
       {img && <img decoding="async" className="daily-img" src={img} alt="" />}
       <div className="daily-fade" />
       <div className="daily-in">
-        <span className="kicker">
-          <span className="dot" /> Suggestion du jour
-        </span>
+        <span className="kicker">Suggestion du jour</span>
         <h2>{displayName(g)}</h2>
         <span className="muted">{reason}</span>
-        {g.fiche?.genres.length ? <span className="dim">{g.fiche.genres.slice(0, 3).join(' · ')}</span> : null}
-        <div className="row wrap" style={{ marginTop: 6 }}>
+        {g.fiche?.genres.length ? <span className="dim">{normalizeGenres(g.fiche.genres).slice(0, 3).join(', ')}</span> : null}
+        <div className="row" style={{ marginTop: 6 }}>
           <PlayButton game={g} />
-          <button className="btn btn-ghost" style={{ height: 54, borderRadius: 13, padding: '0 20px' }} onClick={() => go({ page: 'game', id: g.id })}>
-            Voir la Fiche
+          <button className="btn btn-ghost btn-hero" onClick={() => go({ page: 'game', id: g.id })}>
+            Voir la fiche
           </button>
-          <button className="btn btn-ghost" style={{ height: 54, borderRadius: 13, padding: '0 20px' }} onClick={() => setOffset((o) => o + 1)}>
+          <button className="btn btn-ghost btn-hero" onClick={() => setOffset((o) => o + 1)}>
             <Icon name="refresh" size={16} /> Autre idée
           </button>
-          <button className="btn btn-ghost" style={{ height: 54, borderRadius: 13, padding: '0 20px' }} onClick={() => setLottery(true)} title="Tirer un jeu au sort">
-            <Icon name="dice" size={16} /> Tirage au sort
+          <button className="btn btn-ghost btn-hero" onClick={() => setLottery(true)}>
+            <Icon name="dice" size={16} /> Au hasard
           </button>
         </div>
       </div>

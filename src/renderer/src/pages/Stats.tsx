@@ -137,7 +137,7 @@ export function Stats() {
 
       <section className="tiles tiles-4" aria-label="Chiffres de l'année">
         <div className="kpi">
-          <span>Temps de jeu</span>
+          <span>Temps de jeu en {year}</span>
           <b>{st.total ? playtime(st.total) : '0 h'}</b>
         </div>
         <div className="kpi">

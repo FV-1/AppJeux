@@ -50,12 +50,19 @@ export function CardsPage({ gameId }: { gameId?: string }) {
               Booster du jour
             </button>
           )}
-          <button className="btn" disabled={!stats.duplicatesDust} onClick={recycle}>
-            Recycler les doublons{stats.duplicatesDust ? ` (+${stats.duplicatesDust})` : ''}
-          </button>
-          <button className="btn btn-primary" disabled={!album?.packs.length} onClick={() => flow.start()}>
-            Ouvrir un booster {!!album?.packs.length && <span className="badge on-accent">{album.packs.length}</span>}
-          </button>
+          {/* Boutons montrés seulement quand ils servent : grisés sans explication, ils avaient l'air en panne. */}
+          {!!stats.duplicatesDust && (
+            <button className="btn" onClick={recycle}>
+              Recycler les doublons (+{stats.duplicatesDust})
+            </button>
+          )}
+          {album?.packs.length ? (
+            <button className="btn btn-primary" onClick={() => flow.start()}>
+              Ouvrir un booster <span className="badge on-accent">{album.packs.length}</span>
+            </button>
+          ) : (
+            album && <span className="muted cards-no-pack">Aucun booster en attente · 1 par heure de jeu</span>
+          )}
         </div>
       </div>
 
@@ -80,7 +87,7 @@ export function CardsPage({ gameId }: { gameId?: string }) {
       ) : album.series.length ? (
         <div className="cards-album">
           {album.series.map((s) => (
-            <SeriesTile key={s.gameId} series={s} onOpen={() => go({ page: 'cards', gameId: s.gameId })} />
+            <SeriesTile key={s.gameId} series={s} onOpen={() => go({ page: 'cards', gameId: s.gameId })} eager />
           ))}
         </div>
       ) : (

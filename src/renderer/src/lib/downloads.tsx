@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { DownloadSource, DownloadTask } from '@shared/types'
-import { errorMessage } from './format'
+import { count, errorMessage } from './format'
 import { appVisible, onAppVisibility } from './visibility'
 
 /** Un transfert, une vérification ou une extraction avance : la liste est relue souvent. */
@@ -16,7 +16,7 @@ const Context = createContext<{ sourcesByTitle: Map<string, DownloadSource[]>; t
 export const downloadTitle = (title: string) => title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')
 export const downloadBytes = (bytes: number) => {
   const unit = bytes >= 1024 ** 3 ? 3 : bytes >= 1024 ** 2 ? 2 : bytes >= 1024 ? 1 : 0
-  return `${(bytes / 1024 ** unit).toLocaleString('fr-FR', { maximumFractionDigits: unit ? 1 : 0 })} ${['o', 'Ko', 'Mo', 'Go'][unit]}`
+  return `${count(bytes / 1024 ** unit, unit ? 1 : 0)} ${['o', 'Ko', 'Mo', 'Go'][unit]}`
 }
 export const useDownloads = () => useContext(Context)
 

@@ -101,9 +101,9 @@ export function GamePage({ id }: { id: string }) {
       <div className="fiche-body">
         <GameDownloadProgress title={g.emulation ? `${displayName(g)} · Nintendo Switch` : displayName(g)} aliases={g.fiche?.title ? [g.emulation ? `${g.fiche.title} · Nintendo Switch` : g.fiche.title] : []} gameId={g.id} />
         <div className="fiche-nav">
-          <div className="seg" role="tablist" aria-label="Sections de la Fiche">
+          <div className="tabs" role="tablist" aria-label="Sections de la fiche">
             {TABS.filter(([k]) => !(k === 'cfg' && g.emulation)).map(([k, label]) => (
-              <button key={k} role="tab" aria-selected={tab === k} className={'seg-tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>
+              <button key={k} role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>
                 {label}
                 {k === 'med' && mediaCount > 0 && <small>{mediaCount}</small>}
               </button>
@@ -194,7 +194,7 @@ function Hero({ game: g, trailer }: { game: Game; trailer?: Trailer }) {
                 ))}
                 {g.actions.length > 0 && <hr />}
                 <button role="menuitem" onClick={() => run(window.api.openFolder(g.folder))}>
-                  <b>{g.emulation ? 'Ouvrir le dossier du jeu' : "Ouvrir le Dossier d'installation"}</b>
+                  <b>{g.emulation ? 'Ouvrir le dossier du jeu' : "Ouvrir le dossier d'installation"}</b>
                 </button>
                 {g.emulation && (
                   <button role="menuitem" onClick={() => go({ page: 'settings', section: 'emulation' })}>
@@ -226,7 +226,7 @@ function Hero({ game: g, trailer }: { game: Game; trailer?: Trailer }) {
           ) : (
             g.lastPlayedAt && (
               <span className="hero-last">
-                Dernière session <b>{ago(g.lastPlayedAt)}</b> · {playtime(g.lastSessionSec ?? 0)}
+                Dernière session <b>{ago(g.lastPlayedAt).toLowerCase()}</b> · {playtime(g.lastSessionSec ?? 0)}
               </span>
             )
           )}
@@ -241,7 +241,7 @@ function Hero({ game: g, trailer }: { game: Game; trailer?: Trailer }) {
 function HeroMeta({ game: g }: { game: Game }) {
   const f = g.fiche
   const v = usePcVerdict(f?.requirements, { drive: g.folder, installed: true })
-  const parts = [f?.developers[0], formatReleaseDate(f?.releaseDate), normalizeGenres(f?.genres).slice(0, 2).join(' · ')].filter(Boolean)
+  const parts = [f?.developers[0], formatReleaseDate(f?.releaseDate), normalizeGenres(f?.genres).slice(0, 2).join(', ')].filter(Boolean)
   if (!parts.length && (!v || v.level === 'unknown')) return null
   return (
     <div className="hero-meta">
@@ -273,7 +273,7 @@ function HeroProgress({ game: g }: { game: Game }) {
       </div>
       {/* Jeu Steam joué aussi hors AppJeux : le total vient de Steam. */}
       {g.steamPlaytimeSec != null && (
-        <span className="muted" style={{ fontSize: 12.5 }}>
+        <span className="muted" style={{ fontSize: 13 }}>
           {g.appPlaytimeSec != null
             ? `Relevé par Steam · ${playtime(g.appPlaytimeSec)} via AppJeux`
             : `Steam : ${playtime(g.steamPlaytimeSec)}`}
@@ -370,10 +370,10 @@ function Presentation({ game: g, trailer, mediaCount, onMedia }: { game: Game; t
           text={desc.text}
             empty={
             <>
-              Aucune présentation pour ce jeu. Associe-lui une Fiche ou écris la tienne dans Réglages.
+              Aucune présentation pour ce jeu. Associe-lui une fiche ou écris la tienne dans Réglages.
               <br />
               <button className="btn btn-sm" style={{ marginTop: 14 }} onClick={() => setPicker(true)}>
-                <Icon name="search" size={15} /> Chercher une Fiche
+                <Icon name="search" size={15} /> Chercher une fiche
               </button>
             </>
           }
@@ -429,7 +429,7 @@ function Presentation({ game: g, trailer, mediaCount, onMedia }: { game: Game; t
       </aside>
       {picker && (
         <MatchPicker
-          title="Chercher une Fiche"
+          title="Chercher une fiche"
           initial={displayName(g)}
           gameId={g.id}
           onClose={() => setPicker(false)}
@@ -500,9 +500,9 @@ function Reglages({ game: g }: { game: Game }) {
       <div className="card" style={{ flex: '1 1 420px', minWidth: 0 }}>
         <h3 className="card-title">Lancement</h3>
         {g.platform && g.launchUri && (
-          <span className="pill" style={{ alignSelf: 'flex-start', background: 'var(--accent-soft)', color: 'var(--accent-text)', whiteSpace: 'normal' }}>
-            « Jouer » passe par {PLATFORM_NAMES[g.platform]}. Les champs ci-dessous servent aux Actions secondaires.
-          </span>
+          <p className="muted" style={{ margin: 0, fontSize: 14 }}>
+            « Jouer » passe par {PLATFORM_NAMES[g.platform]}. Les champs ci-dessous servent aux actions secondaires.
+          </p>
         )}
         <label className="field">
           Exécutable principal
@@ -545,8 +545,8 @@ function Reglages({ game: g }: { game: Game }) {
             onBlur={(e) => e.target.value !== g.watchProcess && save({ watchProcess: e.target.value })}
           />
         </label>
-        <span className="dim" style={{ fontSize: 12.5 }}>
-          Le Temps de jeu est compté tant qu'un programme du Dossier d'installation tourne. À remplir seulement si le jeu se lance depuis un autre dossier.
+        <span className="dim" style={{ fontSize: 13 }}>
+          Le temps de jeu est compté tant qu'un programme du dossier d'installation tourne. À remplir seulement si le jeu se lance depuis un autre dossier.
         </span>
       </div>
       )}
@@ -623,10 +623,10 @@ function Reglages({ game: g }: { game: Game }) {
           </div>
           <div className="row wrap" style={{ gap: 8 }}>
             <button className="btn btn-sm" onClick={() => setPicker(true)}>
-              Changer la Fiche associée
+              Changer la fiche associée
             </button>
             <button className="btn btn-sm" onClick={() => setEditingFiche(!editingFiche)}>
-              {editingFiche ? 'Fermer la saisie' : 'Saisir la Fiche à la main'}
+              {editingFiche ? 'Fermer la saisie' : 'Saisir la fiche à la main'}
             </button>
           </div>
           {editingFiche && <ManualFiche game={g} />}
@@ -666,7 +666,7 @@ function Reglages({ game: g }: { game: Game }) {
               <button
                 className="btn btn-sm btn-danger"
                 onClick={async () => {
-                  const detail = g.emulation ? 'Le fichier du jeu (NSP / XCI) n’est pas supprimé, et il ne sera plus réimporté par le Scan.' : 'Les fichiers du jeu ne sont pas supprimés.'
+                  const detail = g.emulation ? 'Le fichier du jeu (NSP / XCI) n’est pas supprimé, et il ne sera plus réimporté par le scan.' : 'Les fichiers du jeu ne sont pas supprimés.'
                   if (!(await confirmAction({ title: 'Retirer de la bibliothèque', message: `Retirer « ${displayName(g)} » de la bibliothèque ?`, detail, confirm: 'Retirer', tone: 'danger' }))) return
                   if (await removeWithUndo([g.id], run, toast)) go({ page: 'library' })
                 }}
@@ -681,7 +681,7 @@ function Reglages({ game: g }: { game: Game }) {
       {sgdb && <SgdbPicker game={g} initialKind={sgdb} onClose={() => setSgdb(null)} />}
       {picker && (
         <MatchPicker
-          title="Changer la Fiche associée"
+          title="Changer la fiche associée"
           initial={displayName(g)}
           gameId={g.id}
           onClose={() => setPicker(false)}
@@ -755,7 +755,7 @@ function ManualFiche({ game: g }: { game: Game }) {
         </label>
       </div>
       <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }}>
-        Enregistrer la Fiche
+        Enregistrer la fiche
       </button>
     </form>
   )

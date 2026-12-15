@@ -1,7 +1,9 @@
 // Mode manette, thème PS5 : Accueil en rangée de tuiles carrées, tuiles de la Bibliothèque et centre de contrôle.
+import { LARGE_COVER_SIZES } from '@shared/thumbs'
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Game } from '@shared/types'
 import { ago, displayName, hue, playtime, size, sourceTag } from '../lib/format'
+import { normalizeGenres } from '@shared/genres'
 import type { Ps5Focus } from '../lib/ps5Home'
 import { useSettled, visual } from '../lib/visual'
 import { Cover } from './common'
@@ -51,7 +53,7 @@ export function ps5Cards(g: Game, open: { stats: () => void; fiche: (tab: number
     {
       key: 'fiche',
       label: 'À propos du jeu',
-      value: f?.genres.length ? f.genres.slice(0, 3).join(', ') : f?.developers.length ? f.developers.join(', ') : 'Présentation',
+      value: f?.genres.length ? normalizeGenres(f.genres).slice(0, 3).join(', ') : f?.developers.length ? f.developers.join(', ') : 'Présentation',
       image: visual(g, 'hero'),
       run: () => open.fiche(0)
     },
@@ -76,7 +78,7 @@ export const Ps5Tile = memo(function Ps5Tile({ game: g, focus, name = false }: {
           <img decoding="async" loading="lazy" className="ps5-tile-logo" src={logo} alt={displayName(g)} onError={() => setLogoFailed(true)} />
         </div>
       ) : (
-        <Cover src={visual(g, 'cover', animate)} title={displayName(g)} missing={g.missing} />
+        <Cover src={visual(g, 'cover', animate)} title={displayName(g)} missing={g.missing} sizes={LARGE_COVER_SIZES} />
       )}
       {g.favorite && <span className="bp-fav">♥</span>}
       {name && focus && <span className="bp-card-name">{displayName(g)}</span>}

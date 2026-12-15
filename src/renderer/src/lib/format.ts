@@ -17,6 +17,11 @@ export function playtime(sec: number): string {
   return h < 10 && min % 60 ? `${h} h ${String(min % 60).padStart(2, '0')}` : `${h} h`
 }
 
+/** Nombre à la française (« 52 606 ») : espace insécable ordinaire, car la fine insécable d'Intl manque dans la police de l'interface. */
+export function count(n: number, digits = 0): string {
+  return n.toLocaleString('fr-FR', { maximumFractionDigits: digits }).replace(/\u202f/g, '\u00a0')
+}
+
 export function size(bytes?: number): string {
   if (bytes == null) return '…'
   const gb = bytes / 1024 ** 3
