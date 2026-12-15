@@ -54,7 +54,8 @@ describe('Légende du mode manette', () => {
       expect(labels(l)).not.toContain('Retour')
       expect(labels(l)).not.toContain('Onglets')
     }
-    expect(labels({ tab: 'options', optionSection: true, adjustable: true })).toEqual(['Changer', 'Régler', 'Retour'])
+    expect(labels({ tab: 'options', settingsAction: 'Ouvrir' })).toEqual(['Ouvrir'])
+    expect(labels({ tab: 'options', settingsAction: 'Changer', settingsInside: true })).toEqual(['Changer', 'Retour'])
   })
 
   it('Découvrir : A dit ce qu’il fera sur ce jeu, Y suit la liste de souhaits', () => {

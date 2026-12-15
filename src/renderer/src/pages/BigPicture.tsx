@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CONTROLLER_MODE_LABELS, CONTROLLER_MODES, PLATFORM_NAMES, SYSTEM_NAMES, type ControllerMode, type EmuSystem, type Game, type Platform } from '@shared/types'
 import { useApp } from '../lib/app'
-import { heroOf, useSettled } from '../lib/visual'
+import { heroOf, useHero, useSettled } from '../lib/visual'
 import { displayName } from '../lib/format'
 import { glyph, haptic, keyToAction, takeGuide, useGamepad, usePadStyle, type PadAction } from '../lib/gamepad'
 import { dualSenseLight, dualSenseStop, dualSenseTrigger } from '../lib/dualsense'
@@ -19,7 +19,8 @@ import { lotteryPools } from '../lib/lottery'
 import { collectionGames } from '../lib/libraryFacets'
 import { GRID_W, GRID_ROW, norm, letterOf, LibraryGrid, ActionPanel, FicheView, type PanelItem, type Chip } from '../components/PadViews'
 import { PadHome, type PadRow } from '../components/PadHome'
-import { optionMenu, PAD_OPTION_SECTIONS, padOptions, PadOptionsView, type PadOptionSection } from '../components/PadOptions'
+import { padSettings, PadSettingsView } from '../components/PadOptions'
+import { SETTINGS_START, settingsAction, settingsInput, type SettingsPos } from '../lib/padSettings'
 import { PadGameStats } from '../components/PadGameStats'
 import { useDownloads } from '../lib/downloads'
 import { canClearDownloadHistory, canStopDownload, downloadPrimary } from '@shared/downloadControls'
@@ -43,7 +44,7 @@ const TABS: [Tab, string][] = [
   ['cards', 'Cartes'],
   ['downloads', 'Téléchargements'],
   ['stats', 'Statistiques'],
-  ['options', 'Options']
+  ['options', 'Paramètres']
 ]
 /** Place de « Collections » dans le menu d'actions (après « Ajouter aux favoris ») : B y revient depuis la liste. */
 const PANEL_COLLECTIONS = 1
@@ -179,9 +180,8 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   const [statsGameId, setStatsGameId] = useState<string | null>(null)
   const statsGame = state.games.find(g => g.id === statsGameId)
   const statsBody = useRef<HTMLDivElement>(null)
-  const [optIndex, setOptIndex] = useState(0)
-  const [optSection, setOptSection] = useState<PadOptionSection | null>(null)
-  const optionPositions = useRef<Partial<Record<PadOptionSection, number>>>({})
+  /** Paramètres : catégorie, rubrique, réglage et liste de choix ouverte. */
+  const [settingsPos, setSettingsPos] = useState<SettingsPos>(SETTINGS_START)
   // confirm : action à confirmer par un second appui (désinstallation).
   const [panel, setPanel] = useState<{ index: number; collections: boolean; confirm?: string } | null>(null)
   const [menu, setMenu] = useState<QuickMenuState | null>(() => (takeGuide() ? { index: 0, sub: 'main' } : null))
@@ -190,7 +190,6 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   const [test, setTest] = useState(false)
   const [saver, setSaver] = useState(false)
   const ficheBody = useRef<HTMLDivElement>(null)
-  const optionsList = useRef<HTMLDivElement>(null)
   const lastInput = useRef(Date.now())
   const cols = useCols()
 
@@ -417,13 +416,14 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   }, [game, panel?.collections, panel?.confirm, state.collections, state.running, run, toggleFav, padPlan, toast])
 
   const setting = (patch: Parameters<typeof window.api.updateSettings>[0]) => void run(window.api.updateSettings(patch))
-  const allOptions = padOptions({ s, setting, toast, openTest: () => setTest(true), onExit })
-  const options = optionMenu(allOptions, optSection, section => { setOptSection(section); setOptIndex(optionPositions.current[section] ?? 0) })
-  const backFromOptions = () => {
-    if (!optSection) return setTab('home')
-    optionPositions.current[optSection] = optIndex
-    setOptIndex(PAD_OPTION_SECTIONS.findIndex(section => section.id === optSection))
-    setOptSection(null)
+  const settingsCats = padSettings({ s, update: state.update, running: !!state.running, setting, toast, openTest: () => setTest(true), onExit })
+  /** Une commande dans les Paramètres, depuis la position actuelle ou celle qu'un clic vient de choisir. */
+  const settingsDo = (a: PadAction, from: SettingsPos = settingsPos) => {
+    const step = settingsInput(settingsCats, from, a)
+    setSettingsPos(step.pos)
+    if (step.sound) play(step.sound)
+    if (step.leave) setTab('home')
+    step.act?.()
   }
   const downloadCommand = async (id?: string, action?: DownloadAction) => {
     if (dlLock.current) return
@@ -631,22 +631,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         return
       }
       if (tab === 'options') {
-        if (a === 'up' || a === 'down') {
-          play('move')
-          setOptIndex((i) => (i + (a === 'down' ? 1 : -1) * (optSection ? 1 : 2) + options.length) % options.length)
-        } else if ((a === 'left' || a === 'right') && !optSection) {
-          play('move')
-          setOptIndex(i => (i + (a === 'right' ? 1 : -1) + options.length) % options.length)
-        } else if ((a === 'left' || a === 'right') && options[optIndex]?.adjust) {
-          sfx('move', s.padSounds, s.padSoundTheme)
-          options[optIndex].adjust!(a === 'right' ? 1 : -1)
-        } else if (a === 'a') {
-          play('select')
-          options[optIndex]?.run()
-        } else if (a === 'b') {
-          play('back')
-          backFromOptions()
-        }
+        settingsDo(a)
         return
       }
       if (tab === 'discover') {
@@ -840,7 +825,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [saver, kb, kbSubmit, menu, menuItems, panel, panelItems, fiche, tab, options, optIndex, optSection, statsGame, libBar, chips, filter, query, game, launch, toggleFav, current, homeCol, rows.length, library, libIndex, libSort, cols, tops.length, toast, play, style, state.games, runningGame, lottery, discItems, discIndex, dlTasks, dlIndex, dlConfirm, s.wishlist, sourcesOf, cardsModal, tabs, ps5, ps5Focus, ps5Tile, ps5Row.length, ps5CardItems]
+    [saver, kb, kbSubmit, menu, menuItems, panel, panelItems, fiche, tab, settingsCats, settingsPos, statsGame, libBar, chips, filter, query, game, launch, toggleFav, current, homeCol, rows.length, library, libIndex, libSort, cols, tops.length, toast, play, style, state.games, runningGame, lottery, discItems, discIndex, dlTasks, dlIndex, dlConfirm, s.wishlist, sourcesOf, cardsModal, tabs, ps5, ps5Focus, ps5Tile, ps5Row.length, ps5CardItems]
   )
 
   const connected = useGamepad(act, !test)
@@ -934,10 +919,11 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
     }
   }, [])
 
-  // Options : la ligne choisie reste visible.
+  // Paramètres : la ligne choisie reste visible ; changer d'onglet referme la liste de choix.
   useEffect(() => {
-    optionsList.current?.children[optIndex]?.scrollIntoView({ block: 'nearest', behavior: 'auto' })
-  }, [optIndex, optSection, tab])
+    document.querySelector('.bp-settings .focus')?.scrollIntoView({ block: 'nearest', behavior: 'auto' })
+  }, [settingsPos, tab])
+  useEffect(() => setSettingsPos((p) => (p.choice == null ? p : { ...p, choice: null })), [tab])
   useEffect(() => { if (tab === 'downloads') document.querySelector('.bp-download.focus')?.scrollIntoView({ block: 'nearest', behavior: 'auto' }) }, [dlIndex, tab])
   // Panneau d'actions (Y) : il défile avec la sélection, jusqu'aux dernières actions.
   useEffect(() => {
@@ -974,7 +960,8 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
     const timer = setTimeout(() => setBackdropGame(game), 180)
     return () => clearTimeout(timer)
   }, [game, backgroundAllowed])
-  const bg = backdropGame && backgroundAllowed ? heroOf(backdropGame, settledId === backdropGame.id) : undefined
+  const backdrop = useHero(backdropGame, !!backdropGame && settledId === backdropGame.id)
+  const bg = backdropGame && backgroundAllowed ? backdrop : undefined
 
   /* ---------- Légende contextuelle ---------- */
   const discItem = tab === 'discover' && !fiche ? discItems[Math.min(discIndex, discItems.length - 1)] : undefined
@@ -985,7 +972,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
     overlay: !!(menu || panel),
     fiche,
     tab,
-    adjustable: !!((menu && menuItems[menu.index]?.adjust) || (panel && panelItems[panel.index]?.adjust) || (!menu && !panel && tab === 'options' && options[optIndex]?.adjust)),
+    adjustable: !!((menu && menuItems[menu.index]?.adjust) || (panel && panelItems[panel.index]?.adjust)),
     renamable: !!(panel && panelItems[panel.index]?.alt),
     libBar,
     libBarSearch: libBar != null && chips[libBar]?.key === 'search',
@@ -993,7 +980,9 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
     sortLabel: SORTS.find(([k]) => k === libSort)![1],
     running: state.running?.gameId === game?.id,
     favorite: !!game?.favorite,
-    statsDetail: !!statsGame, optionSection: !!optSection,
+    statsDetail: !!statsGame,
+    settingsAction: tab === 'options' ? settingsAction(settingsCats, settingsPos) : undefined,
+    settingsInside: settingsPos.open || settingsPos.choice != null,
     downloadPrimary: selectedDownload ? downloadPrimary(selectedDownload)?.label ?? (selectedDownload.gameId ? 'Jouer' : selectedDownload.status === 'completed' ? 'Afficher le fichier' : undefined) : undefined,
     downloadStop: !!selectedDownload && canStopDownload(selectedDownload), downloadHistory: dlTasks.some(canClearDownloadHistory),
     ps5Home: ps5 && tab === 'home' && !fiche && state.games.length ? (ps5Focus.zone === 'tiles' && ps5Tile >= ps5Row.length ? 'library' : ps5Focus.zone) : undefined,
@@ -1081,7 +1070,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       {!fiche && !statsGame && tab === 'stats' && <StatsView games={state.games} index={Math.min(statIndex, tops.length - 1)} onDetails={(g, i) => { setStatIndex(i); setStatsGameId(g.id) }} />}
       {statsGame && <PadGameStats game={statsGame} bodyRef={statsBody} onClose={() => setStatsGameId(null)} />}
 
-      {!fiche && tab === 'options' && <PadOptionsView options={options} index={optIndex} listRef={optionsList} section={optSection} onBack={backFromOptions} onChoose={i => { setOptIndex(i); play('select'); options[i]?.run() }} />}
+      {!fiche && tab === 'options' && <PadSettingsView cats={settingsCats} pos={settingsPos} onPos={(next, press) => (press ? settingsDo('a', next) : setSettingsPos(next))} />}
 
       {panel && game && (ps5 ? <Ps5OptionsMenu game={game} items={panelItems} index={panel.index} sub={panel.collections} /> : <ActionPanel game={game} items={panelItems} index={panel.index} sub={panel.collections} />)}
 

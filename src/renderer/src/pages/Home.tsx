@@ -8,7 +8,7 @@ import { remainingText, toFinish } from '../lib/finish'
 import { ago, displayName, hue, playtime, size } from '../lib/format'
 import { GameTile, Logo, PlayButton } from '../components/common'
 import { Icon } from '../components/Icon'
-import { heroOf } from '../lib/visual'
+import { heroOf, useHero } from '../lib/visual'
 
 export function Home() {
   const { state, go, run } = useApp()
@@ -21,6 +21,7 @@ export function Home() {
   const finish = useMemo(() => toFinish(games, state.collections).filter((g) => g.id !== featured?.id), [games, state.collections, featured?.id])
   const never = useMemo(() => games.filter((g) => !g.playtimeSec && !g.missing).sort((a, b) => b.addedAt - a.addedAt), [games])
   const recentlyAdded = useMemo(() => [...games].sort((a, b) => b.addedAt - a.addedAt).slice(0, 14), [games])
+  const heroSrc = useHero(featured, true)
 
   if (!featured)
     return (
@@ -46,7 +47,6 @@ export function Home() {
       </div>
     )
 
-  const heroSrc = heroOf(featured, true)
   return (
     <div className="page">
       <section className="hero fade-in" aria-label={displayName(featured)} style={{ ['--h' as string]: hue(displayName(featured)) }}>

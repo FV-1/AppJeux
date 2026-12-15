@@ -4,6 +4,10 @@
 
 ## Non publié
 
+- Mode manette : la Bibliothèque et Découvrir glissent en douceur à chaque rangée, jusqu'en bas de la grille. À partir de la 4ᵉ rangée, elles sautaient d'un coup.
+- Mode manette : les Options deviennent des Paramètres comme sur la PS5. Une liste de catégories (Manettes, Son, Écran et vidéo, Système), puis deux colonnes : les rubriques à gauche, leurs réglages à droite. Une valeur se choisit dans une petite liste qui s'ouvre sur la valeur actuelle ; chaque style de son s'entend et chaque intensité de vibration se ressent en passant dessus. Nouveau : la version d'AppJeux et la recherche de mise à jour dans Système.
+- Plus de gels en passant la souris sur une jaquette animée (VALORANT, Celeste…) : l'animation, qui pèse jusqu'à 50 Mo, se charge à part et ne s'affiche qu'une fois prête, sans être relancée à chaque passage. Elle ne démarre que si la souris s'arrête un instant sur le jeu. Même chose en mode manette et pour les bannières animées.
+
 ## 0.9.19 — 15/12/2026
 
 Interface plus sobre et plus fluide : album des Cartes sans à-coups, jaquettes allégées, onglets, arrondis et textes harmonisés, nombreuses corrections d'affichage au bureau et en mode manette.

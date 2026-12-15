@@ -44,6 +44,58 @@ export function visual(g: Game, kind: VisualKind, animate = false): string | und
 /** Bannière (ou à défaut jaquette), fixe ou animée. */
 export const heroOf = (g: Game, animate = false) => visual(g, 'hero', animate) ?? visual(g, 'cover', animate)
 
+/* Un visuel animé pèse souvent plusieurs dizaines de Mo. Affiché pendant qu'il arrive, il est relu en entier à chaque
+   morceau reçu : l'interface gèle par à-coups, et tout est perdu si la souris ou la sélection repart avant la fin.
+   On le charge donc à part, sans l'afficher, et on ne le montre qu'une fois complet. Le chargement va jusqu'au bout
+   même si on ne le regarde plus, et les derniers visuels chargés restent en mémoire pour réapparaître aussitôt. */
+const loaded = new Map<string, HTMLImageElement>()
+const loading = new Map<string, Promise<void>>()
+const KEEP_LOADED = 6
+
+function preload(src: string): Promise<void> {
+  let p = loading.get(src)
+  if (!p) {
+    const img = new Image()
+    img.decoding = 'async'
+    p = new Promise<void>((resolve) => {
+      img.onload = () => {
+        loaded.set(src, img)
+        if (loaded.size > KEEP_LOADED) loaded.delete(loaded.keys().next().value!)
+        resolve()
+      }
+      img.onerror = () => resolve()
+    }).finally(() => loading.delete(src))
+    loading.set(src, p)
+    img.src = src
+  }
+  return p
+}
+
+/**
+ * Comme `visual`, pour un composant : l'aperçu fixe tant que le visuel animé demandé (`animate`) n'est pas chargé
+ * en entier à part, puis l'animation.
+ */
+export function useVisual(g: Game | undefined, kind: VisualKind, animate: boolean): string | undefined {
+  const still = g ? visual(g, kind) : undefined
+  const moving = g && animate ? visual(g, kind, true) : undefined
+  const wanted = moving && moving !== still ? moving : undefined
+  const [, setLoaded] = useState(0)
+  useEffect(() => {
+    if (!wanted || loaded.has(wanted)) return
+    let alive = true
+    void preload(wanted).then(() => alive && setLoaded((n) => n + 1))
+    return () => {
+      alive = false
+    }
+  }, [wanted])
+  return wanted && loaded.has(wanted) ? wanted : still
+}
+
+/** Comme `heroOf`, pour un composant : bannière (ou à défaut jaquette), animée seulement une fois chargée. */
+export function useHero(g: Game | undefined, animate: boolean): string | undefined {
+  return useVisual(g, g && visual(g, 'hero') ? 'hero' : 'cover', animate)
+}
+
 /**
  * Valeur qui ne change qu'après être restée stable `ms` millisecondes : pendant une navigation rapide,
  * on n'anime (donc ne charge) pas chaque jaquette survolée, seulement celle où l'on s'arrête.

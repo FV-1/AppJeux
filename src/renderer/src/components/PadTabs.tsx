@@ -7,6 +7,7 @@ import { downloadBytes, downloadTitle, useDownloads } from '../lib/downloads'
 import { Cover } from './common'
 import { PadBtn } from './PadExtras'
 import type { PadStyle } from '../lib/gamepad'
+import { useGridWindow } from '../lib/padGrid'
 import { canClearDownloadHistory, canStopDownload, downloadPrimary } from '@shared/downloadControls'
 
 const STEAM_CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
@@ -59,7 +60,7 @@ export function PadDiscoverGrid({
   wishlist: number[]
 }) {
   const rowOf = Math.floor(index / cols)
-  const firstRow = Math.max(0, rowOf - 2)
+  const { firstRow, ref: gridRef, style: scroll } = useGridWindow<HTMLDivElement>(rowOf, rowH)
   const start = firstRow * cols
   const end = Math.min(items.length, (rowOf + Math.ceil(window.innerHeight / rowH) + 2) * cols)
   return (
@@ -80,7 +81,7 @@ export function PadDiscoverGrid({
       </div>
       <div className="bp-lib-viewport">
         {items.length ? (
-          <div className="bp-lib-grid" style={{ gridTemplateColumns: `repeat(${cols}, ${cardW}px)`, justifyContent: 'space-between', transform: `translateY(${(firstRow - Math.max(0, rowOf - 1)) * rowH}px)` }}>
+          <div className="bp-lib-grid" ref={gridRef} style={{ gridTemplateColumns: `repeat(${cols}, ${cardW}px)`, justifyContent: 'space-between', ...scroll }}>
             {items.slice(start, end).map((i, k) => (
               <div key={i.title} className={'bp-card' + (start + k === index ? ' focus' : '')} style={{ width: cardW }}>
                 <Cover

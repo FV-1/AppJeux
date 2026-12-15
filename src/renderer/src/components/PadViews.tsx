@@ -4,7 +4,7 @@ import { normalizeGenres } from '@shared/genres'
 import { formatReleaseDate } from '@shared/dates'
 import { memo, useEffect, useRef, useState, type RefObject } from 'react'
 import { PLATFORM_NAMES, type Game } from '@shared/types'
-import { useSettled, visual } from '../lib/visual'
+import { useSettled, useVisual, visual } from '../lib/visual'
 import { ago, displayName, hue, playtime, size, sourceName, sourceTag } from '../lib/format'
 import { glyph, type PadStyle } from '../lib/gamepad'
 import { RequirementsTable } from './FicheParts'
@@ -12,6 +12,7 @@ import { Description } from './Description'
 import { Cover } from './common'
 import { Icon } from './Icon'
 import { useDescription } from '../lib/description'
+import { useGridWindow } from '../lib/padGrid'
 import { PadBtn } from './PadExtras'
 import { Ps5Tile } from './PadPs5'
 
@@ -59,9 +60,10 @@ export const letterOf = (g: Game) => {
 export const Card = memo(function Card({ game: g, focus, width }: { game: Game; focus: boolean; width: number }) {
   // La jaquette animée ne démarre que si la sélection reste dessus un instant.
   const animate = useSettled(focus, 700) === true && focus
+  const cover = useVisual(g, 'cover', animate)
   return (
     <div className={'bp-card' + (focus ? ' focus' : '')} style={{ width }}>
-      <Cover src={visual(g, 'cover', animate)} title={displayName(g)} missing={g.missing} sizes={LARGE_COVER_SIZES} />
+      <Cover src={cover} title={displayName(g)} missing={g.missing} sizes={LARGE_COVER_SIZES} />
       {g.favorite && <span className="bp-fav">♥</span>}
       {focus && <span className="bp-card-name">{displayName(g)}</span>}
     </div>
@@ -138,7 +140,7 @@ export function LibraryGrid({
   const tileW = square ? squareWidth(cols) : GRID_W
   const rowH = square ? tileW + GRID_GAP + 30 : GRID_ROW
   const rowOf = Math.floor(index / cols)
-  const firstRow = Math.max(0, rowOf - 2)
+  const { firstRow, ref: gridRef, style: scroll } = useGridWindow<HTMLDivElement>(rowOf, rowH)
   const start = firstRow * cols
   const end = Math.min(games.length, (rowOf + Math.ceil(window.innerHeight / rowH) + 2) * cols)
   const barRef = useRef<HTMLDivElement>(null)
@@ -178,7 +180,8 @@ export function LibraryGrid({
         {games.length ? (
           <div
             className="bp-lib-grid"
-            style={{ gridTemplateColumns: `repeat(${cols}, ${tileW}px)`, justifyContent: 'space-between', transform: `translateY(${(firstRow - Math.max(0, rowOf - 1)) * rowH}px)` }}
+            ref={gridRef}
+            style={{ gridTemplateColumns: `repeat(${cols}, ${tileW}px)`, justifyContent: 'space-between', ...scroll }}
           >
             {games.slice(start, end).map((x, i) =>
               square ? (

@@ -1,12 +1,12 @@
 import { createPortal } from 'react-dom'
 import { COVER_SIZES, coverSrcSet, LARGE_COVER_SIZES } from '@shared/thumbs'
-import { memo, useEffect, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { PLATFORM_NAMES, type EmuSystem, type Game, type MatchResult, type Platform } from '@shared/types'
 import { useActions, useApp } from '../lib/app'
 import { displayName, hue, playtime } from '../lib/format'
 import { Icon } from './Icon'
 import { useGameMenu } from './GameMenu'
-import { visual } from '../lib/visual'
+import { useVisual } from '../lib/visual'
 import { DeviceIcon } from './DeviceIcon'
 
 /** Jaquette avec visuel de secours (dégradé + titre) si l'image manque ou ne charge pas. */
@@ -75,15 +75,30 @@ export function SystemIcon({ system, className = '' }: { system: EmuSystem; clas
   return <DeviceIcon system={system} className={className} />
 }
 
+/** Temps d'arrêt de la souris sur une jaquette animée avant de l'animer. */
+const HOVER_ANIMATE_MS = 350
+
 /** Mémorisée : redessinée seulement quand son jeu change (voir `reconcile`). */
 export const GameTile = memo(function GameTile({ game, letter, meta, selected, large }: { game: Game; letter?: string; meta?: string; selected?: boolean; large?: boolean }) {
   const { go, run } = useActions()
-  // Jaquette animée : fixe au repos, animée seulement au survol.
+  // Jaquette animée : fixe au repos, animée seulement quand la souris s'arrête dessus. La traverser ne la lance pas :
+  // chaque passage relançait le chargement d'un fichier animé de plusieurs dizaines de Mo, puis l'annulait, et l'appli
+  // gelait par à-coups. Les jaquettes fixes ne changent pas au survol : la tuile n'est pas redessinée.
   const [hover, setHover] = useState(false)
+  const hoverTimer = useRef(0)
+  useEffect(() => () => clearTimeout(hoverTimer.current), [])
+  const enter = () => {
+    if (game.fiche?.animated?.cover) hoverTimer.current = window.setTimeout(() => setHover(true), HOVER_ANIMATE_MS)
+  }
+  const leave = () => {
+    clearTimeout(hoverTimer.current)
+    setHover(false)
+  }
+  const cover = useVisual(game, 'cover', hover)
   const { onContextMenu, menu } = useGameMenu(game)
   const name = displayName(game)
   return (
-    <div className={'tile' + (selected ? ' picked' : '')} data-id={game.id} aria-selected={selected} onContextMenu={onContextMenu} data-letter={letter} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+    <div className={'tile' + (selected ? ' picked' : '')} data-id={game.id} aria-selected={selected} onContextMenu={onContextMenu} data-letter={letter} onMouseEnter={enter} onMouseLeave={leave}>
       <button
         className={'fav' + (game.favorite ? ' on' : '')}
         aria-label={game.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
@@ -94,7 +109,7 @@ export const GameTile = memo(function GameTile({ game, letter, meta, selected, l
       </button>
       <button className="tile-open" onClick={() => go({ page: 'game', id: game.id })}>
         <span className="cover-wrap">
-          <Cover src={visual(game, 'cover', hover)} title={name} missing={game.missing} sizes={large ? LARGE_COVER_SIZES : COVER_SIZES} />
+          <Cover src={cover} title={name} missing={game.missing} sizes={large ? LARGE_COVER_SIZES : COVER_SIZES} />
           {!game.missing && <CoverBadges game={game} />}
         </span>
         <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>

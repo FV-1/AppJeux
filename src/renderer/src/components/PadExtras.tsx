@@ -7,7 +7,7 @@ import { displayName, playtime } from '../lib/format'
 import { glyph, type PadStyle } from '../lib/gamepad'
 import { onDualSenseStatus } from '../lib/dualsense'
 import { Cover } from './common'
-import { useSettled, visual } from '../lib/visual'
+import { useSettled, useVisual, visual } from '../lib/visual'
 
 /* ---------------- Icône d'un bouton de manette ---------------- */
 
@@ -306,6 +306,7 @@ export function StatsView({ games, index, onDetails }: { games: Game[]; index: n
   const max = Math.max(1, ...perDay)
   const top = topGames(games)
   const settled = useSettled(index, 700)
+  const focusCover = useVisual(top[index], 'cover', settled === index)
   const topMax = top[0]?.playtimeSec ?? 1
   const wd = new Intl.DateTimeFormat('fr-FR', { weekday: 'short' })
 
@@ -347,7 +348,7 @@ export function StatsView({ games, index, onDetails }: { games: Game[]; index: n
         <div className="bp-stat-top" ref={topRef}>
           {top.map((g, i) => (
             <button key={g.id} className={'bp-stat-game' + (i === index ? ' focus' : '')} aria-label={`Statistiques de ${displayName(g)}`} onClick={() => onDetails(g, i)}>
-              <Cover src={visual(g, 'cover', i === index && settled === index)} title={displayName(g)} missing={g.missing} sizes={LARGE_COVER_SIZES} />
+              <Cover src={i === index ? focusCover : visual(g, 'cover')} title={displayName(g)} missing={g.missing} sizes={LARGE_COVER_SIZES} />
               <b>{displayName(g)}</b>
               <span className="bar">
                 <i style={{ width: `${(g.playtimeSec / topMax) * 100}%` }} />

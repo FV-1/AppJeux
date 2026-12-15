@@ -294,3 +294,16 @@
 .bp.theme-ps5 .label-up { text-transform: none; letter-spacing: 0; font-weight: 400; color: rgba(242, 244, 248, .6); }
 /* Plateforme dans la Fiche : même badge blanc que sous la rangée de l'Accueil. */
 .bp.theme-ps5 .bp-fiche .bp-chip { padding: 3px 10px; border-radius: 6px; background: #fff; color: #05070d; font-size: 18px; font-weight: 500; }
+
+/* ---------- Paramètres : liste nue, la ligne choisie en blanc, liste de choix en panneau flou ---------- */
+.bp.theme-ps5 .bp-settings-title { font-weight: 300; font-size: 44px; }
+.bp.theme-ps5 .bp-settings.open .bp-settings-left { padding-right: 40px; margin-right: -40px; border-right: 1px solid rgba(255, 255, 255, .1); }
+.bp.theme-ps5 :is(.bp-set-cat, .bp-set-section, .bp-set-row, .bp-set-choice) { background: none; border-color: transparent; font-weight: 400; }
+.bp.theme-ps5 .bp-set-section.on { background: rgba(255, 255, 255, .14); }
+.bp.theme-ps5 :is(.bp-set-cat, .bp-set-section, .bp-set-row, .bp-set-choice).focus { background: #fff; color: #05070d; font-weight: 500; }
+.bp.theme-ps5 :is(.bp-set-cat, .bp-set-row).focus :is(svg, small, .bp-set-value) { color: #2a2f3d; }
+.bp.theme-ps5 .bp-set-row.focus .bp-switch:not(.on) { background: rgba(5, 7, 13, .22); }
+.bp.theme-ps5 .bp-set-label small, .bp.theme-ps5 .bp-set-value { color: rgba(242, 244, 248, .6); }
+.bp.theme-ps5 .bp-set-choices { background: var(--ps5-panel); backdrop-filter: blur(24px); border-radius: 20px; }
+.bp.theme-ps5 .bp-radio.on { color: #1f6fe5; }
+.bp.theme-ps5 .bp-set-choice.focus .bp-radio.on { color: #1f6fe5; }

@@ -12,7 +12,7 @@ export interface LegendState {
   tab: 'home' | 'library' | 'discover' | 'cards' | 'downloads' | 'stats' | 'options'
   /** Onglet Cartes : légende fournie par PadCards selon ce qui est ouvert. */
   cards?: LegendItem[]
-  /** La ligne choisie du menu, du panneau ou des Options se règle avec ← →. */
+  /** La ligne choisie du menu ou du panneau se règle avec ← →. */
   adjustable: boolean
   /** La ligne choisie du panneau d'actions se renomme avec X. */
   renamable: boolean
@@ -25,7 +25,9 @@ export interface LegendState {
   running: boolean
   favorite: boolean
   statsDetail?: boolean
-  optionSection?: boolean
+  /** Paramètres : ce que fait A sur la sélection, et si l'on est dans une catégorie ou une liste de choix (B revient). */
+  settingsAction?: string
+  settingsInside?: boolean
   downloadPrimary?: string
   downloadStop?: boolean
   downloadHistory?: boolean
@@ -41,7 +43,7 @@ export interface LegendState {
 /**
  * Légende courte : sur un écran principal, seulement ce que fait A et les une ou deux commandes utiles (les onglets se
  * changent avec les touches affichées autour d'eux, le reste se découvre dans le menu d'actions). « Retour » n'apparaît
- * que dans ce qui s'ouvre par-dessus (Fiche, détail, section des Options, menus).
+ * que dans ce qui s'ouvre par-dessus (Fiche, détail, catégorie des Paramètres, menus).
  */
 export function padLegend(l: LegendState): LegendItem[] {
   const adjust: LegendItem[] = l.adjustable ? [['lr', '← →', 'Régler']] : []
@@ -74,7 +76,7 @@ export function padLegend(l: LegendState): LegendItem[] {
       ...(l.downloadHistory ? [['y', 'Y', 'Effacer l’historique'] as LegendItem] : [])
     ]
   if (l.tab === 'stats') return [['x', 'X', 'Détails du jeu']]
-  if (l.tab === 'options') return [['a', 'A', l.optionSection ? 'Changer' : 'Ouvrir'], ...adjust, ...(l.optionSection ? [back] : [])]
+  if (l.tab === 'options') return [...(l.settingsAction ? [['a', 'A', l.settingsAction] as LegendItem] : []), ...(l.settingsInside ? [back] : [])]
   if (l.tab === 'home' && l.ps5Home === 'library') return [['a', 'A', 'Ouvrir la Bibliothèque'], menu]
   if (l.tab === 'home' && (l.ps5Home === 'buttons' || l.ps5Home === 'cards')) return [['a', 'A', 'Valider'], actions, back]
   if (l.tab === 'library' && l.libBar != null)

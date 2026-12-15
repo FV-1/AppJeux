@@ -5,7 +5,7 @@ import type { Game } from '@shared/types'
 import { ago, displayName, hue, playtime, size, sourceTag } from '../lib/format'
 import { normalizeGenres } from '@shared/genres'
 import type { Ps5Focus } from '../lib/ps5Home'
-import { useSettled, visual } from '../lib/visual'
+import { useSettled, useVisual, visual } from '../lib/visual'
 import { Cover } from './common'
 import { Icon, type IconName } from './Icon'
 import { BatteryBadge, type Battery, type MenuItem } from './PadExtras'
@@ -66,6 +66,7 @@ export function ps5Cards(g: Game, open: { stats: () => void; fiche: (tab: number
 /** Tuile carrée : l'image du jeu et son logo (comme une icône de console), sinon le haut de sa jaquette. */
 export const Ps5Tile = memo(function Ps5Tile({ game: g, focus, name = false }: { game: Game; focus: boolean; name?: boolean }) {
   const animate = useSettled(focus, 700) === true && focus
+  const cover = useVisual(g, 'cover', animate)
   const [logoFailed, setLogoFailed] = useState(false)
   useEffect(() => setLogoFailed(false), [g.fiche?.logo])
   const hero = visual(g, 'hero')
@@ -78,7 +79,7 @@ export const Ps5Tile = memo(function Ps5Tile({ game: g, focus, name = false }: {
           <img decoding="async" loading="lazy" className="ps5-tile-logo" src={logo} alt={displayName(g)} onError={() => setLogoFailed(true)} />
         </div>
       ) : (
-        <Cover src={visual(g, 'cover', animate)} title={displayName(g)} missing={g.missing} sizes={LARGE_COVER_SIZES} />
+        <Cover src={cover} title={displayName(g)} missing={g.missing} sizes={LARGE_COVER_SIZES} />
       )}
       {g.favorite && <span className="bp-fav">♥</span>}
       {name && focus && <span className="bp-card-name">{displayName(g)}</span>}
