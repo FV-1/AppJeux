@@ -4,6 +4,10 @@
 
 ## Non publié
 
+## 0.9.19 — 15/12/2026
+
+Interface plus sobre et plus fluide : album des Cartes sans à-coups, jaquettes allégées, onglets, arrondis et textes harmonisés, nombreuses corrections d'affichage au bureau et en mode manette.
+
 - Plus fluide : l'album des Cartes défile sans à-coups. Les jaquettes animées (VALORANT, Celeste…) y tournaient en boucle et se redécodaient en continu ; l'album montre maintenant leur aperçu fixe, comme la Bibliothèque. Les jaquettes s'affichent en vignettes à leur taille réelle (fabriquées une fois et gardées sur le disque) au lieu d'images 600×900 à décoder, et Découvrir s'ouvre plus vite (licences et compatibilité avec ton PC ne sont plus recalculées à chaque visite).
 - Interface plus sobre : plus de halo violet sous les boutons ni autour des jaquettes choisies, plus de libellés en capitales espacées, plus de cadres en pointillés ni de cartes qui se soulèvent au survol, plus de trait violet au-dessus des titres.
 - Accueil : les boutons de la suggestion du jour tiennent sur une ligne, les rangées de jaquettes ont des flèches pour défiler et ne débordent plus sur une 2e ligne, et la section « En chiffres » (avec un raccourci vers les Statistiques) remplace les tuiles de chiffres.
