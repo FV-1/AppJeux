@@ -55,7 +55,7 @@ Steam, Epic, Riot, un `.exe` posé dans `D:\Jeux`, un jeu Switch qui tourne sous
   </tr>
   <tr>
     <td><img src="docs/captures/statistiques.png" alt="Statistiques"><p align="center"><b>Statistiques</b> — calendrier, mois, « Ton année »</p></td>
-    <td><img src="docs/captures/mode-manette.png" alt="Mode manette"><p align="center"><b>Mode manette</b> — façon console, du canapé</p></td>
+    <td><img src="docs/captures/mode-manette.png" alt="Mode manette"><p align="center"><b>Mode manette</b> — thème façon PS5, du canapé</p></td>
   </tr>
 </table>
 
