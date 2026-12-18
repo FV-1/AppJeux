@@ -4,6 +4,8 @@
   /* Typographie (audit « finesse » du 18/12/2026) : quatre graisses, 400 pour le texte, 500 pour les libellés
      et les menus, 600 pour les boutons, les noms de jeux, les titres et la sélection, 700 pour les gros chiffres
      et le bouton Jouer. Six tailles : 12, 13, 14, 16, 20 et 28 px, 40 pour les bannières (18 pour le chapô des fiches). */
+  /* Rose d'accent réservé à l'action principale de l'écran (Jouer, Ajouter, Télécharger…) et à la sélection (puce,
+     statut, interrupteur, case cochée, page en cours) ; liens, barres de progression et décors restent neutres. */
   /* Trois hauteurs de contrôles : 32 px (petit), 40 px (normal), 48 px (Jouer et boutons posés sur un visuel). */
   /* Trois arrondis seulement : petits éléments (puces, champs internes), contrôles et jaquettes, panneaux. */
   --r-s: 8px;
@@ -88,7 +90,8 @@ kbd { font-family: var(--body); font-size: 12px; font-weight: 500; color: var(--
 .disk { margin-top: auto; background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r-m); padding: 14px; display: flex; flex-direction: column; gap: 9px; font-size: 13px; }
 .disk b { font-weight: 600; }
 .bar { height: 6px; border-radius: 99px; background: #262b38; overflow: hidden; }
-.bar > i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+/* Barres de progression neutres : le rose est gardé pour l'action et la sélection. */
+.bar > i { display: block; height: 100%; background: var(--soft); border-radius: 99px; }
 
 /* Place de la barre de défilement toujours réservée : le bord droit ne saute plus entre une page courte et une longue. */
 .main { flex: 1; min-width: 0; overflow-y: auto; position: relative; scrollbar-gutter: stable; }
@@ -123,6 +126,9 @@ h2.sec { margin: 0; font-family: var(--display); font-size: 20px; font-weight: 6
   background: var(--accent); color: var(--on-accent); border: 0;
 }
 .btn-play:hover:not(:disabled) { filter: brightness(1.12); background: var(--accent); }
+/* Jouer répété sur chaque jeu d'une vue (Bannières) : gris translucide, rose au survol seulement. */
+.btn-soft { border-color: transparent; background: rgba(255, 255, 255, .08); color: var(--text); }
+.btn-soft:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
 /* Boutons secondaires posés sur un visuel, à la hauteur du bouton Jouer. */
 .btn-hero { height: 48px; border-radius: var(--r-m); padding: 0 20px; }
 .btn-square { width: 32px; padding: 0; }
@@ -186,7 +192,9 @@ select.input { padding: 0 10px; font-weight: 400; }
 .device-icon svg { width: 17px; height: 17px; display: block; }
 .device-switch { background: #d90920; }
 .device-playstation { background: #174bba; }
-.badge-platform { position: absolute; right: 8px; bottom: 8px; z-index: 2; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
+/* Plateforme d'un jeu : au survol seulement (elle chargeait chaque jaquette d'une petite icône identique). */
+.badge-platform { position: absolute; right: 8px; bottom: 8px; z-index: 2; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); opacity: 0; transition: opacity .15s; }
+.tile:hover .badge-platform, .tile:focus-within .badge-platform, .banner:hover .badge-platform, .banner:focus-within .badge-platform { opacity: 1; }
 .cover-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; color: var(--muted); font-size: 13px; font-weight: 500; }
 .cover-legend > span { display: inline-flex; align-items: center; gap: 7px; }
 .cover-legend .verdict-icon { width: 18px; height: 18px; font-size: 12px; }
@@ -291,7 +299,7 @@ select.input { padding: 0 10px; font-weight: 400; }
 .select-prefix { color: var(--muted); font-weight: 400; white-space: nowrap; }
 .select-value { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .select-chevron { color: var(--muted); transition: transform .2s; flex: none; }
-.select.open .select-chevron { transform: rotate(180deg); color: var(--accent-text); }
+.select.open .select-chevron { transform: rotate(180deg); color: var(--text); }
 .select-list {
   position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; min-width: 100%; max-height: 320px; overflow-y: auto;
   margin: 0; padding: 6px; list-style: none; border-radius: var(--r-m); background: #171b25; border: 1px solid var(--line2);
@@ -408,3 +416,4 @@ select.input { padding: 0 10px; font-weight: 400; }
 .bp .cover .fb { font-size: 18px; }
 .bp .cards-series-info :where(b) { font-weight: 700; }
 .bp :where(.cover) .lost { font-weight: 800; }
+.bp .bar > i { background: var(--accent); }

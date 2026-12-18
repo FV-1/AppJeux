@@ -184,7 +184,7 @@ const BannerCard = memo(function BannerCard({ game: g, letter, running, busy, se
             <Icon name="folder" size={15} /> Localiser
           </button>
         ) : (
-          <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => run(window.api.launch(g.id))}>
+          <button className="btn btn-sm btn-soft" disabled={busy} onClick={() => run(window.api.launch(g.id))}>
             {running ? <span className="dot" /> : <Icon name="play" size={13} />} {running ? 'En cours' : 'Jouer'}
           </button>
         )}

@@ -282,7 +282,7 @@ export function Library({ query, collectionId }: { query?: string; collectionId?
             { label: 'Liste', icon: 'list', checked: view === 'list', action: () => run(window.api.updateSettings({ libraryView: 'list' })) },
             { label: 'Bannières', icon: 'banners', checked: view === 'banners', action: () => run(window.api.updateSettings({ libraryView: 'banners' })) }
           ]} />
-          <ActionMenu ariaLabel="Plus d’actions" label={<span className="library-more-glyph" aria-hidden="true">…</span>} items={actions} />
+          <ActionMenu ariaLabel="Plus d’actions" label={<Icon name="more" size={18} />} items={actions} />
         </div>
       </div>
 

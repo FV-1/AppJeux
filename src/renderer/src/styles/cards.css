@@ -180,8 +180,8 @@
 @keyframes booster-deal { from { opacity: 0; transform: translateY(60px) scale(.85); } }
 
 /* ---------- Choix du wiki ---------- */
-.link-btn { padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; text-decoration: underline; text-underline-offset: 2px; }
-.link-btn:hover { color: var(--text); }
+.link-btn { padding: 0; border: 0; background: none; color: var(--soft); font: inherit; text-underline-offset: 2px; }
+.link-btn:hover { color: var(--text); text-decoration: underline; }
 .wiki-preview { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: var(--r-m); background: var(--panel2); border: 1px solid var(--line); }
 .wiki-preview p { margin: 0; }
 
@@ -198,7 +198,7 @@
 .cards-packs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: -10px; }
 .cards-pack-chip { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 8px; border-radius: var(--r-m); border: 1px solid var(--line2); background: var(--panel2); color: var(--text); font-size: 14px; font-weight: 600; }
 .cards-pack-chip:hover { background: var(--panel3); }
-.cards-pack-chip b { color: var(--accent-text); }
+.cards-pack-chip b { color: var(--text); }
 .cards-pack-mini { width: 18px; height: 26px; border-radius: 4px; background: linear-gradient(150deg, var(--accent), #120d2c); }
 .cards-pack-mini.general { background: linear-gradient(150deg, var(--r-legendary), #3a2606); }
 
@@ -235,7 +235,7 @@
 /* ---------- Fiche d'un jeu ---------- */
 .game-cards { display: flex; flex-direction: column; gap: 12px; }
 .game-cards p { margin: 4px 0 0; font-size: 14px; }
-.game-cards-bar > i { display: block; height: 100%; background: var(--accent); }
+.game-cards-bar > i { display: block; height: 100%; background: var(--soft); }
 .game-cards-strip { display: flex; gap: 12px; overflow-x: auto; padding: 10px 2px 12px; }
 .game-cards-more { flex: none; width: 112px; aspect-ratio: 5 / 7; border-radius: var(--r-m); border: 1px solid var(--line); background: var(--panel2); color: var(--muted); font-family: var(--display); font-size: 20px; font-weight: 600; }
 .game-cards-more:hover { color: var(--text); }

@@ -157,7 +157,7 @@ function SteamBanner({ game: g }: { game: SteamOwnedGame }) {
             {g.lastPlayed ? ` · ${ago(g.lastPlayed).toLowerCase()}` : ''}
           </span>
         </span>
-        <button className="btn btn-sm btn-primary" onClick={() => run(window.api.openSteam(g.appId, 'install'))}>
+        <button className="btn btn-sm btn-soft" onClick={() => run(window.api.openSteam(g.appId, 'install'))}>
           <Icon name="download" size={14} /> Installer
         </button>
       </div>
