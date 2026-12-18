@@ -6,6 +6,7 @@ import type { Trailer } from '@shared/types'
 import { useApp } from '../lib/app'
 import { useAppVisible } from '../lib/visibility'
 import { Icon } from './Icon'
+import { CARD_H, CARD_W, isCardFrame, trailerWindow } from '../lib/trailerCards'
 
 /** hls.js est volumineux : chargé seulement à la première vidéo lue. */
 let hlsModule: Promise<typeof import('hls.js').default> | null = null
@@ -385,7 +386,50 @@ export function useReducedMotion(): boolean {
 let heroPaused = false
 
 /**
- * Bande-annonce muette en boucle derrière la bannière, qui apparaît en fondu quand elle est prête.
+ * Masque la vidéo pendant les cartons (logos d'éditeur ou de studio, classification d'âge, écrans noirs) : la
+ * bannière fixe reste visible à leur place. Une image analysée toutes les 250 ms, en 32×18 ; la vidéo revient
+ * après deux images de jeu de suite. `onCard` reçoit le moment de chaque carton. Vrai : la vidéo peut s'afficher.
+ */
+function useSkipCards(ref: React.RefObject<HTMLVideoElement | null>, enabled: boolean, src?: string, onCard?: (time: number) => void): boolean {
+  const [show, setShow] = useState(false)
+  const cardCb = useRef(onCard)
+  cardCb.current = onCard
+  useEffect(() => {
+    setShow(false)
+    const el = ref.current
+    if (!enabled || !el) return
+    const canvas = document.createElement('canvas')
+    canvas.width = CARD_W
+    canvas.height = CARD_H
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    let content = 0
+    let blind = !ctx
+    const id = window.setInterval(() => {
+      if (el.paused || el.seeking || el.readyState < 2) return
+      let card = false
+      if (!blind) {
+        try {
+          ctx!.drawImage(el, 0, 0, CARD_W, CARD_H)
+          card = isCardFrame(ctx!.getImageData(0, 0, CARD_W, CARD_H).data)
+        } catch {
+          // Image illisible (vidéo d'une autre origine) : plus d'analyse, la vidéo s'affiche normalement.
+          blind = true
+        }
+      }
+      if (card) {
+        content = 0
+        setShow(false)
+        cardCb.current?.(el.currentTime)
+      } else if (++content >= 2) setShow(true)
+    }, 250)
+    return () => window.clearInterval(id)
+  }, [ref, enabled, src])
+  return show
+}
+
+/**
+ * Bande-annonce muette en boucle derrière la bannière, qui apparaît en fondu quand elle est prête. Seul le milieu
+ * est joué, et les cartons de logos y sont masqués : la bannière montre le jeu, jamais l'éditeur.
  * `controls` : bouton pause / lecture sur la bannière (WCAG 2.2.2) ; le mode manette s'en passe (réglage dans Options).
  */
 export function HeroVideo({ trailer, controls = true }: { trailer?: Trailer; controls?: boolean }) {
@@ -397,6 +441,13 @@ export function HeroVideo({ trailer, controls = true }: { trailer?: Trailer; con
   const enabled = state.settings.heroVideo && !!trailer?.hls && !state.running && !reduceMotion
   useHls(ref, enabled ? trailer?.hls : undefined, { lowQuality: true })
   useEffect(() => setReady(false), [trailer?.hls])
+  const span = useRef(trailerWindow(NaN))
+  // Carton dans le premier tiers du passage (logo du studio après celui de l'éditeur…) : les boucles suivantes
+  // partent juste après lui, pour ne pas faire apparaître la vidéo une seconde avant de l'effacer.
+  const clean = useSkipCards(ref, enabled, trailer?.hls, (t) => {
+    const { start, end } = span.current
+    if (t >= start && t < start + (end - start) / 3) span.current = { start: Math.min(end - 5, t + 0.5), end }
+  })
   // Fenêtre masquée ou réduite : la vidéo est mise en pause au lieu d'être décodée pour rien.
   const visible = useAppVisible()
   useEffect(() => {
@@ -414,13 +465,19 @@ export function HeroVideo({ trailer, controls = true }: { trailer?: Trailer; con
     <>
     <video
       ref={ref}
-      className={'hero-video' + (ready ? ' ready' : '')}
+      className={'hero-video' + (ready && clean ? ' ready' : ready ? ' skip' : '')}
       muted
       autoPlay={!paused}
       loop
       playsInline
-      // Les bandes-annonces s'ouvrent souvent sur des logos et des plans noirs : on les saute.
-      onLoadedMetadata={(e) => e.currentTarget.duration > 45 && (e.currentTarget.currentTime = 12)}
+      // Les bandes-annonces s'ouvrent et se ferment sur des logos et des plans noirs : on n'en joue que le milieu.
+      onLoadedMetadata={(e) => {
+        span.current = trailerWindow(e.currentTarget.duration)
+        if (span.current.start) e.currentTarget.currentTime = span.current.start
+      }}
+      onTimeUpdate={(e) => {
+        if (e.currentTarget.currentTime >= span.current.end) e.currentTarget.currentTime = span.current.start
+      }}
       onPlaying={() => setReady(true)}
       aria-hidden="true"
     />

@@ -10,6 +10,7 @@ import { fetchBuffer, forgetAnalysis, loadAnalysis, samplesOf, saveAnalysis } fr
 import { cacheFicheImages, localPathOf, pruneGameImages, removeGameImages, savePoster, setLocalImage, setRemoteImage, shrinkCached } from './images'
 import { cleanName, rankExes } from './naming'
 import { buildFiche, findMatch, IGDB_PLATFORMS, gameCategories, igdbTimeToBeat, sgdbAssets, steamAboutHtml, steamController } from './sources'
+import { needsFrench, wikipediaFr, withFrench } from './frenchText'
 import { API_KEY_FIELDS, maskSecrets, unmaskPatch } from '@shared/secrets'
 import { fromRaw, loadData, saveData, saveNow, serialize, type PersistedData } from './store'
 import type { CardsData } from '@shared/cards'
@@ -297,6 +298,8 @@ export class Library {
     this.changed()
     // Thèmes (et modes absents de Steam) cherchés ensuite, sans retarder la Fiche.
     void this.fillCategories().catch(() => undefined)
+    // Présentation en anglais : remplacée par celle de Wikipédia en français, en arrière-plan.
+    void this.fillFrench().catch(() => undefined)
     // Nouvelle Fiche : l'analyse des jaquettes est à refaire, et la teinte en cours s'applique au jeu.
     await forgetAnalysis(id)
     if (this.settings.coverTheme) await this.themeGame(g, this.settings.coverTheme).catch(() => undefined)
@@ -755,7 +758,8 @@ export class Library {
     const g = this.game(id)
     const f = g.fiche
     if (!f) return {}
-    if (f.descriptionHtml || !f.steamAppId) return { html: f.descriptionHtml, text: f.description }
+    // Présentation remplacée (Wikipédia, texte écrit à la main) : celle de Steam est en anglais.
+    if (f.descriptionHtml || !f.steamAppId || f.descriptionSource) return { html: f.descriptionHtml, text: f.description }
     const html = await steamAboutHtml(f.steamAppId).catch(() => undefined)
     if (html && g.fiche) {
       g.fiche.descriptionHtml = html
@@ -871,6 +875,39 @@ export class Library {
       this.changed()
     } finally {
       this.categoriesBusy = false
+    }
+  }
+
+  /* ---------- Présentations en français ---------- */
+
+  private frenchBusy = false
+  /** Pause entre deux recherches : Wikipédia limite vite les clients sans compte. */
+  static FRENCH_PAUSE_MS = 4000
+
+  /**
+   * Présentations absentes ou en anglais remplacées une fois par l'introduction de l'article de Wikipédia en
+   * français, une Fiche à la fois. Wikipédia indisponible : arrêt, la suite au prochain démarrage.
+   */
+  async fillFrench(): Promise<void> {
+    if (this.frenchBusy) return
+    this.frenchBusy = true
+    try {
+      const tried = new Set<string>()
+      for (;;) {
+        const g = this.data.games.find((x) => x.fiche && !x.fiche.frenchCheckedAt && !tried.has(x.id) && needsFrench(x.fiche))
+        if (!g?.fiche) return
+        tried.add(g.id)
+        const fiche = g.fiche
+        const found = await wikipediaFr(fiche.title || g.customName || basename(g.folder))
+        // Fiche remplacée pendant la recherche (autre correspondance choisie) : la nouvelle sera vérifiée à son tour.
+        if (this.games.some((x) => x.id === g.id) && g.fiche === fiche) {
+          g.fiche = found ? withFrench(fiche, found) : { ...fiche, frenchCheckedAt: Date.now() }
+          this.changed()
+        } else tried.delete(g.id)
+        await new Promise((r) => setTimeout(r, Library.FRENCH_PAUSE_MS))
+      }
+    } finally {
+      this.frenchBusy = false
     }
   }
 

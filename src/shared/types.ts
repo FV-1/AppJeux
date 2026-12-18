@@ -106,6 +106,15 @@ export interface Fiche {
   description?: string
   /** Présentation longue mise en forme (HTML nettoyé), pour les jeux Steam. */
   descriptionHtml?: string
+  /**
+   * Présentation qui ne vient pas de la source de la Fiche, parce que celle-ci ne l'avait qu'en anglais :
+   * introduction de l'article de Wikipédia en français, ou texte écrit à la main. Elle n'est plus relue sur Steam.
+   */
+  descriptionSource?: 'wikipedia' | 'manual'
+  /** Article de Wikipédia d'où vient la présentation (crédit et lien). */
+  descriptionUrl?: string
+  /** Présentation en français déjà cherchée sur Wikipédia (trouvée ou non) : pas de nouvelle recherche. */
+  frenchCheckedAt?: number
   genres: string[]
   /** Modes de jeu (Solo, Coopération, Écran partagé…), d'après les catégories Steam ou IGDB. */
   modes?: string[]

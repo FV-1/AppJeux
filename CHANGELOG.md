@@ -4,6 +4,9 @@
 
 ## Non publié
 
+- Fiches en français : quand Steam ou IGDB n'ont la présentation d'un jeu qu'en anglais, ou n'en ont pas, AppJeux reprend l'introduction de son article sur Wikipédia en français, avec un lien vers l'article. La recherche se fait en arrière-plan, un jeu à la fois, au démarrage et pour chaque nouvelle fiche ; les présentations déjà en français ou écrites à la main ne sont pas touchées.
+- Plus de logos d'éditeur dans les bannières : la bande-annonce jouée en fond (fiche d'un jeu, Découvrir, mode manette) saute son début et son dernier quart, et s'efface pendant les cartons de logos ou de classification d'âge (Bandai Namco, studio, PEGI…), qui laissent voir l'image du jeu.
+
 ## 0.9.20 — 15/12/2026
 
 Paramètres du mode manette façon PS5, Bibliothèque et Découvrir qui glissent en douceur jusqu'en bas, et plus de gels en passant sur les jaquettes animées.

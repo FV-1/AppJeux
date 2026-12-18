@@ -368,6 +368,17 @@ function Presentation({ game: g, trailer, mediaCount, onMedia }: { game: Game; t
           summary={f?.summary}
           html={desc.html}
           text={desc.text}
+          footnote={
+            f?.descriptionSource === 'wikipedia' && f.descriptionUrl ? (
+              <>
+                Présentation tirée de{' '}
+                <a href="#" onClick={(e) => (e.preventDefault(), run(window.api.openExternal(f.descriptionUrl!)))}>
+                  Wikipédia
+                </a>{' '}
+                (licence CC BY-SA)
+              </>
+            ) : undefined
+          }
             empty={
             <>
               Aucune présentation pour ce jeu. Associe-lui une fiche ou écris la tienne dans Réglages.

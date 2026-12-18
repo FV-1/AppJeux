@@ -844,6 +844,8 @@ app.whenReady().then(() => {
   setTimeout(() => void library.fillTimeToBeat().catch(() => undefined), 20_000)
   // Modes de jeu et thèmes des Fiches qui ne les ont pas (filtres de la Bibliothèque).
   setTimeout(() => void library.fillCategories().catch(() => undefined), 40_000)
+  // Présentations en anglais : remplacées par celles de Wikipédia en français, une fois.
+  setTimeout(() => void library.fillFrench().catch(() => undefined), 70_000)
   // Images remplacées laissées par les anciennes versions, une fois le démarrage passé.
   setTimeout(() => void library.pruneAllImages().catch(() => undefined), 60_000)
   // Images de cartes d'avant le format commun : retraitées une fois, en arrière-plan.

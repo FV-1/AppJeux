@@ -85,6 +85,8 @@
 .gallery-strip img { width: 96px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-s); }
 .hero-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.2s ease; }
 .hero-video.ready { opacity: 1; }
+/* Carton de logos pendant la lecture : la vidéo s'efface vite, la bannière fixe reprend sa place. */
+.hero-video.skip { transition-duration: .2s; }
 
 /* Pause de la vidéo de fond, en haut à droite de la bannière (WCAG 2.2.2). */
 .hero-video-toggle { position: absolute; top: 24px; right: 24px; z-index: 3; width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; }

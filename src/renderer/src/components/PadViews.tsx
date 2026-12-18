@@ -301,7 +301,7 @@ export function FicheView({
       <div className={'bp-fiche-body' + (tab === 1 && shots.length ? ' media' : '')} ref={bodyRef}>
         {tab === 0 && (
           <div className="bp-fiche-pres">
-            <Description full summary={f?.summary} html={desc.html} text={desc.text} empty="Aucune présentation pour ce jeu." />
+            <Description full summary={f?.summary} html={desc.html} text={desc.text} empty="Aucune présentation pour ce jeu." footnote={f?.descriptionSource === 'wikipedia' ? 'Présentation tirée de Wikipédia (licence CC BY-SA)' : undefined} />
             <aside className="bp-fiche-aside">
               {!!f?.developers.length && (
                 <div>
