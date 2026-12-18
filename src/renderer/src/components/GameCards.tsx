@@ -5,6 +5,7 @@ import type { Game } from '@shared/types'
 import { useApp } from '../lib/app'
 import { minutes } from '../lib/cards'
 import { TradingCard } from './TradingCard'
+import { ScrollRow } from './ScrollRow'
 
 const STRIP_MAX = 24
 
@@ -45,16 +46,19 @@ export function GameCards({ game }: { game: Game }) {
       <div className="bar game-cards-bar" aria-hidden="true">
         <i style={{ width: `${(s.progressSec / PACK_SECONDS) * 100}%` }} />
       </div>
-      <div className="game-cards-strip">
-        {strip.map((c) => (
-          <TradingCard key={c.id} card={c} title={s.title} total={s.cards.length} owned={data.owned[c.id]} className="sm" onClick={() => go({ page: 'cards', gameId: game.id })} />
-        ))}
-        {s.cards.length > strip.length && (
-          <button className="game-cards-more" onClick={() => go({ page: 'cards', gameId: game.id })}>
-            +{s.cards.length - strip.length}
-          </button>
-        )}
-      </div>
+      {/* Image seule (le texte d'une carte serait illisible à cette taille), nom au survol. */}
+      <ScrollRow className="game-cards-strip" label="cartes">
+        {[
+          ...strip.map((c) => (
+            <TradingCard key={c.id} card={c} title={s.title} total={s.cards.length} owned={data.owned[c.id]} className="sm art" onClick={() => go({ page: 'cards', gameId: game.id })} />
+          )),
+          s.cards.length > strip.length && (
+            <button key="more" className="game-cards-more" onClick={() => go({ page: 'cards', gameId: game.id })}>
+              +{s.cards.length - strip.length}
+            </button>
+          )
+        ]}
+      </ScrollRow>
     </section>
   )
 }

@@ -58,17 +58,19 @@ export function DownloadProgress({ task, hidePath = false }: { task: DownloadTas
 
 const FOLDER_HELP = 'Pour les jeux PC, un sous-dossier est créé par jeu. Après extraction et scan réussis, les archives sont supprimées. Le jeu est ajouté automatiquement si un exécutable jouable est trouvé ; un installateur doit d’abord être installé. Les jeux Switch utilisent leur dossier configuré dans Paramètres › Émulation.'
 
-/** Dossier des téléchargements. `compact` : une seule ligne (page Téléchargements), l'explication en infobulle. */
+/** Dossier des téléchargements. `compact` : une ligne de la carte « Emplacements » (page Téléchargements), l'explication en infobulle. */
 export function DownloadFolder({ compact = false }: { compact?: boolean }) {
   const { state, run } = useApp()
   const [busy, setBusy] = useState(false)
   const folder = state.settings.downloadFolder
   const choose = async () => { setBusy(true); try { await run(window.api.chooseDownloadFolder()) } finally { setBusy(false) } }
-  if (compact) return <div className="row wrap download-folder-line" title={FOLDER_HELP}>
-    <Icon name="folder" size={16} />
-    <span className="mono selectable download-path">{folder || 'Aucun dossier choisi'}</span>
-    <button className="link" disabled={busy} onClick={choose}>{folder ? 'Changer' : 'Choisir un dossier'}</button>
-    {folder && <button className="link" onClick={() => run(window.api.openFolder(folder))}>Ouvrir</button>}
+  if (compact) return <div className="download-place" title={FOLDER_HELP}>
+    <span className="download-place-label"><Icon name="folder" size={16} /> Jeux PC</span>
+    <span className="selectable download-path">{folder || 'Aucun dossier choisi'}</span>
+    <span className="download-place-actions">
+      <button className="link" disabled={busy} onClick={choose}>{folder ? 'Changer' : 'Choisir un dossier'}</button>
+      {folder && <button className="link" onClick={() => run(window.api.openFolder(folder))}>Ouvrir</button>}
+    </span>
   </div>
   return <section className="download-card" aria-label="Dossier de téléchargement">
     <div className="row between wrap"><div className="download-filename"><strong>Dossier de téléchargement</strong><span className="mono selectable download-path">{folder || 'Choisis un dossier pour tes jeux'}</span></div>

@@ -62,10 +62,12 @@ export function ListView({
   const firsts = firstOfLetter(games)
   // Ordre naturel : croissant pour le nom et la plateforme, décroissant pour les autres colonnes.
   const ascending = (sort === 'az' || sort === 'platform') === (dir === 1)
+  // Colonne Note masquée tant qu'aucun jeu affiché n'est noté (sauf si on trie dessus).
+  const rated = sort === 'rating' || games.some((g) => !!g.rating)
   return (
-    <div className="lib-list" role="table" aria-label="Jeux">
+    <div className={'lib-list' + (rated ? '' : ' no-rating')} role="table" aria-label="Jeux">
       <div className="lib-row lib-head" role="row">
-        {COLUMNS.map((c) =>
+        {COLUMNS.filter((c) => rated || c.key !== 'rating').map((c) =>
           c.key ? (
             <button
               key={c.label}
@@ -85,13 +87,13 @@ export function ListView({
         )}
       </div>
       {games.map((g) => (
-        <ListRow key={g.id} game={g} letter={firsts.has(g.id) ? letterOf(g) : undefined} selected={picked?.has(g.id)} />
+        <ListRow key={g.id} game={g} letter={firsts.has(g.id) ? letterOf(g) : undefined} selected={picked?.has(g.id)} rated={rated} />
       ))}
     </div>
   )
 }
 
-const ListRow = memo(function ListRow({ game: g, letter, selected }: { game: Game; letter?: string; selected?: boolean }) {
+const ListRow = memo(function ListRow({ game: g, letter, selected, rated = true }: { game: Game; letter?: string; selected?: boolean; rated?: boolean }) {
   const { go } = useActions()
   const { onContextMenu, menu } = useGameMenu(g)
   return (
@@ -123,9 +125,11 @@ const ListRow = memo(function ListRow({ game: g, letter, selected }: { game: Gam
       <span role="cell" className="muted">
         {g.lastPlayedAt ? ago(g.lastPlayedAt) : '—'}
       </span>
-      <span role="cell">
-        <RatingText rating={g.rating} />
-      </span>
+      {rated && (
+        <span role="cell">
+          <RatingText rating={g.rating} />
+        </span>
+      )}
       <span role="cell" className="num muted">
         {size(g.sizeBytes)}
       </span>

@@ -2,10 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import type { AppState, Game } from '@shared/types'
 import { errorMessage } from './format'
 import { readableOn } from '@shared/color'
+import type { Sort } from '../components/LibraryViews'
 
 export type Route =
   | { page: 'home' }
-  | { page: 'library'; query?: string; collectionId?: string }
+  /** `sort` et `sel` : vue de départ choisie (liens « Tout voir » de l'Accueil), à la place de la dernière vue gardée. */
+  | { page: 'library'; query?: string; collectionId?: string; sort?: Sort; sel?: Record<string, string[]> }
   | { page: 'game'; id: string }
   | { page: 'validate' }
   | { page: 'storage' }

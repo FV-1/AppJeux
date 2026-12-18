@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { normalizeGenres } from '@shared/genres'
 import { Lottery } from '../components/Lottery'
 import { lotteryPools } from '../lib/lottery'
@@ -8,6 +8,7 @@ import { remainingText, toFinish } from '../lib/finish'
 import { ago, displayName, hue, playtime, size } from '../lib/format'
 import { GameTile, Logo, PlayButton } from '../components/common'
 import { Icon } from '../components/Icon'
+import { ScrollRow, SeeAll } from '../components/ScrollRow'
 import { heroOf, useHero } from '../lib/visual'
 
 export function Home() {
@@ -79,11 +80,9 @@ export function Home() {
 
       {played.length > 1 && (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <div className="row between">
+          <div className="sec-head">
             <h2 className="sec">Joués récemment</h2>
-            <button className="btn btn-sm" onClick={() => go({ page: 'library' })}>
-              Toute la bibliothèque
-            </button>
+            <SeeAll onClick={() => go({ page: 'library', sort: 'recent', sel: {} })} />
           </div>
           <div className="caps one-row">
             {played.slice(1, 9).map((g) => (
@@ -111,30 +110,31 @@ export function Home() {
         ))}
       </Strip>
 
-      <Strip title="Jamais lancés" hint={`${never.length} jeu${never.length > 1 ? 'x' : ''} qui t'attendent`}>
+      <Strip title="Jamais lancés" hint={`${never.length} jeu${never.length > 1 ? 'x' : ''} qui t'attendent`} onMore={() => go({ page: 'library', sort: 'added', sel: { last: ['Jamais'] } })}>
         {never.slice(0, 14).map((g) => (
           <GameTile key={g.id} game={g} meta={`Ajouté ${ago(g.addedAt).toLowerCase()}`} />
         ))}
       </Strip>
 
-      <Strip title="Ajoutés récemment">
+      <Strip title="Ajoutés récemment" onMore={() => go({ page: 'library', sort: 'added', sel: {} })}>
         {recentlyAdded.map((g) => (
           <GameTile key={g.id} game={g} meta={`Ajouté ${ago(g.addedAt).toLowerCase()}`} />
         ))}
       </Strip>
 
-      <Strip title="Favoris">
-        {favorites.map((g) => (
-          <GameTile key={g.id} game={g} />
-        ))}
-      </Strip>
+      {/* Sous 3 jeux, une rangée presque vide déséquilibre la page : les favoris restent dans la Bibliothèque. */}
+      {favorites.length >= 3 && (
+        <Strip title="Favoris" onMore={() => go({ page: 'library', sort: 'recent', sel: { state: ['Favoris'] } })}>
+          {favorites.map((g) => (
+            <GameTile key={g.id} game={g} />
+          ))}
+        </Strip>
+      )}
 
       <section className="strip-sec" aria-label="Ta bibliothèque en chiffres">
-        <div className="row between">
+        <div className="sec-head">
           <h2 className="sec">En chiffres</h2>
-          <button className="btn btn-sm" onClick={() => go({ page: 'stats' })}>
-            <Icon name="chart" size={16} /> Statistiques
-          </button>
+          <SeeAll label="Statistiques" onClick={() => go({ page: 'stats' })} />
         </div>
         <div className="tiles">
           <div className="kpi">
@@ -167,45 +167,18 @@ export function Home() {
   )
 }
 
-/** Une rangée de jaquettes qui défile horizontalement ; rien si elle est vide. Sans barre de défilement :
- * deux flèches dans l'en-tête, actives seulement s'il reste des jeux de ce côté (molette et glisser marchent aussi). */
-function Strip({ title, hint, children }: { title: string; hint?: string; children: ReactNode[] }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [edges, setEdges] = useState({ start: true, end: true })
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const update = () => setEdges({ start: el.scrollLeft < 4, end: el.scrollLeft + el.clientWidth > el.scrollWidth - 4 })
-    update()
-    el.addEventListener('scroll', update, { passive: true })
-    const ro = new ResizeObserver(update)
-    ro.observe(el)
-    return () => {
-      el.removeEventListener('scroll', update)
-      ro.disconnect()
-    }
-  }, [children.length])
+/** Une rangée de jaquettes qui défile horizontalement ; rien si elle est vide. Titre, indication et lien « Tout voir »
+ * dans l'en-tête ; flèches sur les bords de la rangée, au survol (molette et glisser marchent aussi). */
+function Strip({ title, hint, onMore, children }: { title: string; hint?: string; onMore?: () => void; children: ReactNode[] }) {
   if (!children.length) return null
-  const page = (dir: 1 | -1) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.85, behavior: 'smooth' })
   return (
     <section className="strip-sec">
-      <div className="row" style={{ gap: 14, alignItems: 'baseline' }}>
+      <div className="sec-head">
         <h2 className="sec">{title}</h2>
         {hint && <span className="muted" style={{ fontSize: 13 }}>{hint}</span>}
-        {!(edges.start && edges.end) && (
-          <span className="strip-nav">
-            <button className="btn btn-sm btn-square" aria-label="Jeux précédents" disabled={edges.start} onClick={() => page(-1)}>
-              <Icon name="back" size={16} />
-            </button>
-            <button className="btn btn-sm btn-square" aria-label="Jeux suivants" disabled={edges.end} onClick={() => page(1)}>
-              <Icon name="forward" size={16} />
-            </button>
-          </span>
-        )}
+        {onMore && <SeeAll onClick={onMore} />}
       </div>
-      <div ref={ref} className={'strip' + (edges.end ? '' : ' more-right') + (edges.start ? '' : ' more-left')}>
-        {children}
-      </div>
+      <ScrollRow label="jeux">{children}</ScrollRow>
     </section>
   )
 }

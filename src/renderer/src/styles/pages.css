@@ -12,7 +12,14 @@
 .discover-switch .cover { width: 100%; border-radius: var(--r-m); overflow: hidden; isolation: isolate; }
 .discover-switch .cover img { object-fit: cover; object-position: center; transform: scale(1.025); }
 .downloads-page { display: flex; flex-direction: column; }
-.download-folders { display: flex; flex-direction: column; gap: 10px; }
+.downloads-page > .empty { align-self: center; width: 100%; max-width: 560px; }
+/* Carte « Emplacements » : un dossier par ligne, libellé, chemin, puis les liens. */
+.download-places { gap: 12px; }
+.download-place { display: grid; grid-template-columns: 200px minmax(0, max-content) auto; justify-content: start; align-items: center; gap: 20px; font-size: 14px; }
+.download-place-label { display: inline-flex; align-items: center; gap: 10px; color: var(--muted); }
+.download-place .download-path { color: var(--text); }
+.download-place-actions { display: flex; gap: 14px; }
+@media (max-width: 760px) { .download-place { grid-template-columns: minmax(0, 1fr) auto; } .download-place-label { grid-column: 1 / -1; } }
 .download-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-l); padding: 22px; display: flex; flex-direction: column; gap: 16px; margin-bottom: 18px; }
 .download-sources { display: flex; flex-direction: column; gap: 20px; }
 .download-source { display: flex; flex-direction: column; gap: 12px; }
@@ -259,13 +266,28 @@ button.disk:hover { border-color: var(--line2); background: var(--panel2); }
 .settings-find:focus-within, .search-field:focus-within { border-color: var(--accent); }
 .settings-find input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; }
 .sub-sec { margin: 18px 0 2px; font-size: 14px; font-weight: 600; color: var(--text); }
-/* Rangées sans barre de défilement : flèches dans l'en-tête et fondu du côté où il reste des jeux. */
-.strip { scrollbar-width: none; }
-.strip::-webkit-scrollbar { display: none; }
-.strip.more-right { mask-image: linear-gradient(90deg, #000 calc(100% - 96px), transparent); }
-.strip.more-left { mask-image: linear-gradient(90deg, transparent, #000 96px); }
-.strip.more-left.more-right { mask-image: linear-gradient(90deg, transparent, #000 96px, #000 calc(100% - 96px), transparent); }
-.strip-nav { margin-left: auto; align-self: center; display: flex; gap: 6px; }
+/* Rangées sans barre de défilement (ScrollRow) : fondu du côté où il reste des éléments, flèches sur les bords
+   visibles au survol de la rangée ou au clavier. */
+.scroll-row { position: relative; min-width: 0; }
+.scroll-row > div { scrollbar-width: none; }
+.scroll-row > div::-webkit-scrollbar { display: none; }
+.scroll-row > .more-right { mask-image: linear-gradient(90deg, #000 calc(100% - 96px), transparent); }
+.scroll-row > .more-left { mask-image: linear-gradient(90deg, transparent, #000 96px); }
+.scroll-row > .more-left.more-right { mask-image: linear-gradient(90deg, transparent, #000 96px, #000 calc(100% - 96px), transparent); }
+.scroll-arrow {
+  position: absolute; top: 50%; z-index: 4; width: 40px; height: 40px; margin-top: -28px; display: grid; place-items: center; padding: 0;
+  border: 1px solid var(--line2); border-radius: 50%; background: rgba(21, 25, 34, .92); color: var(--text); box-shadow: 0 8px 22px rgba(0, 0, 0, .5);
+  opacity: 0; transition: opacity .15s, background .15s;
+}
+.scroll-arrow.prev { left: 6px; }
+.scroll-arrow.next { right: 6px; }
+.scroll-row:hover .scroll-arrow, .scroll-arrow:focus-visible { opacity: 1; }
+.scroll-arrow:hover { background: var(--panel3); }
+/* En-tête de section : titre, indication, puis lien discret « Tout voir › ». */
+.sec-head { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
+.see-all { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; padding: 0; border: 0; background: none; color: var(--muted); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.see-all:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.see-all svg { align-self: center; }
 
 .bp-shot-count { position: sticky; right: 0; margin-left: auto; flex: none; align-self: center; padding: 6px 12px; border-radius: 99px; background: rgba(0, 0, 0, .65); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (max-height: 850px) { .bp-shot-strip img { width: 90px; } }
@@ -320,8 +342,13 @@ button.disk:hover { border-color: var(--line2); background: var(--panel2); }
 
 /* ---------- Statistiques ---------- */
 .stats-cal { gap: 14px; }
-/* Les semaines (--weeks colonnes) se partagent la largeur de la carte ; les cases restent carrées, 22 px au plus. */
-.cal-wrap { --cal-gap: clamp(2px, .25vw, 4px); display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: calc(var(--weeks) * 22px); align-self: center; }
+/* Les semaines (--weeks colonnes) se partagent la largeur de la carte, à gauche sous le titre ; les cases restent
+   carrées, 28 px au plus. Les initiales des jours (lundi en haut) occupent la première colonne. */
+.cal-wrap { --cal-gap: clamp(2px, .25vw, 4px); display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 6px 10px; width: 100%; max-width: calc(var(--weeks) * 28px + 24px); }
+.cal-days { grid-column: 1; grid-row: 2; display: grid; grid-template-rows: repeat(7, minmax(0, 1fr)); row-gap: var(--cal-gap); align-items: center; font-size: 12px; line-height: 1; color: var(--dim); }
+.cal-months { grid-column: 2; grid-row: 1; }
+.cal-grid { grid-column: 2; grid-row: 2; }
+.cal-legend { grid-column: 2; }
 /* Mêmes colonnes que la grille : chaque mois commence sur la semaine de son 1er jour. */
 .cal-months, .cal-grid { display: grid; grid-template-columns: repeat(var(--weeks), minmax(0, 1fr)); column-gap: var(--cal-gap); }
 .cal-months { font-size: 12px; color: var(--dim); }
@@ -338,15 +365,21 @@ button.disk:hover { border-color: var(--line2); background: var(--panel2); }
 .cal-legend { display: flex; align-items: center; gap: 4px; justify-content: flex-end; font-size: 12px; color: var(--dim); }
 .stats-split { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; }
 @media (max-width: 1100px) { .stats-split { grid-template-columns: 1fr; } }
-.month-bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; align-items: end; height: 180px; }
-.month-bar { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; }
-.month-bar i { width: 100%; min-height: 2px; border-radius: var(--r-s) var(--r-s) 2px 2px; background: var(--muted); }
+/* Du premier mois joué à aujourd'hui (--n colonnes), la valeur au-dessus de chaque barre. */
+.month-bars { display: grid; grid-template-columns: repeat(var(--n, 12), minmax(0, 1fr)); gap: 8px; align-items: end; height: 200px; }
+.month-bar { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.month-plot { flex: 1; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; }
+.month-plot b { font-size: 12px; font-weight: 500; line-height: 14px; color: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.month-bar i { width: min(100%, 56px); min-height: 2px; border-radius: var(--r-s) var(--r-s) 2px 2px; background: var(--muted); }
 .month-bar span { font-size: 12px; color: var(--dim); }
 .recap { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: var(--soft); }
 .recap li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .recap b, .top-game b { font-weight: 600; }
 .recap svg { color: var(--muted); flex: none; }
-.top-games { display: flex; flex-direction: column; gap: 6px; }
+/* Classement sur deux colonnes (1 à 5, puis 6 à 10) ; barres de 600 px au plus. */
+.top-games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 5), auto); grid-auto-flow: column; gap: 6px 32px; }
+@media (max-width: 1100px) { .top-games { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-flow: row; } }
+.top-game .bar { max-width: 600px; }
 .top-game { display: flex; align-items: center; gap: 14px; padding: 8px 10px; border: 0; border-radius: var(--r-m); background: transparent; color: var(--text); text-align: left; }
 .top-game:hover { background: var(--panel2); }
 .top-game .cover { width: 40px; flex: none; border-radius: var(--r-s); }

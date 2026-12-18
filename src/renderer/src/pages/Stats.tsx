@@ -10,6 +10,16 @@ import { Icon } from '../components/Icon'
 
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 const WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
+/** Initiales des lignes du calendrier, lundi en haut. */
+const DAY_LETTERS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
+
+/** Mois montrés dans « Par mois » : du premier mois joué jusqu'à décembre (le mois en cours pour l'année en cours). */
+export function shownMonths(perMonth: number[], current?: number): number[] {
+  const first = perMonth.findIndex((sec) => sec > 0)
+  if (first < 0) return []
+  const last = Math.max(current ?? 11, perMonth.findLastIndex((sec) => sec > 0))
+  return Array.from({ length: last - first + 1 }, (_, i) => first + i)
+}
 
 const dayKey = (t: number) => {
   const d = new Date(t)
@@ -112,6 +122,7 @@ export function Stats() {
   const st = useMemo(() => yearStats(state.games, year), [state.games, year])
   const maxDay = Math.max(1, ...st.perDay.values())
   const maxMonth = Math.max(1, ...st.perMonth)
+  const months12 = shownMonths(st.perMonth, year === thisYear ? new Date().getMonth() : undefined)
   const top = st.perGame.slice(0, 10)
   const topMax = top[0]?.sec ?? 1
   const days = st.perDay.size
@@ -166,6 +177,11 @@ export function Stats() {
           </span>
         </div>
         <div className="cal-wrap" style={{ '--weeks': weeks } as CSSProperties}>
+          <div className="cal-days" aria-hidden="true">
+            {DAY_LETTERS.map((d, i) => (
+              <span key={i}>{d}</span>
+            ))}
+          </div>
           <div className="cal-months" aria-hidden="true">
             {MONTHS.map((m, i) => (
               <span key={m} style={{ gridColumnStart: months[i] + 1 }}>
@@ -191,14 +207,24 @@ export function Stats() {
           <h2 className="card-title">
             Par mois
           </h2>
-          <div className="month-bars">
-            {st.perMonth.map((sec, i) => (
-              <div key={i} className="month-bar" title={`${MONTHS[i]} : ${sec ? playtime(sec) : 'pas de partie'}`}>
-                <i style={{ height: `${(sec / maxMonth) * 100}%` }} />
-                <span>{MONTHS[i]}</span>
-              </div>
-            ))}
-          </div>
+          {months12.length ? (
+            <div className="month-bars" style={{ '--n': months12.length } as CSSProperties}>
+              {months12.map((i) => {
+                const sec = st.perMonth[i]
+                return (
+                  <div key={i} className="month-bar" title={`${MONTHS[i]} : ${sec ? playtime(sec) : 'pas de partie'}`}>
+                    <div className="month-plot">
+                      {sec > 0 && <b>{playtime(sec)}</b>}
+                      <i style={{ height: `calc((100% - 20px) * ${sec / maxMonth})` }} />
+                    </div>
+                    <span>{MONTHS[i]}</span>
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <p className="muted">Aucune partie enregistrée en {year}.</p>
+          )}
         </section>
 
         <section className="card" aria-label="Ton année">
@@ -247,7 +273,7 @@ export function Stats() {
           <h2 className="card-title">
             Les plus joués en {year}
           </h2>
-          <div className="top-games">
+          <div className="top-games" style={{ '--rows': Math.ceil(top.length / 2) } as CSSProperties}>
             {top.map(({ game: g, sec, sessions }, i) => (
               <button key={g.id} className="top-game" onClick={() => go({ page: 'game', id: g.id })}>
                 <span className="top-rank">{i + 1}</span>

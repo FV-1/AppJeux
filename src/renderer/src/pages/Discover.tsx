@@ -12,6 +12,7 @@ import { ActiveFilters, activeCount, FiltersButton, passes, type Facet, type Sel
 import { Lottery, type LotteryEntry } from '../components/Lottery'
 import { toggleWish } from '../lib/wishlist'
 import { DeviceIcon } from '../components/DeviceIcon'
+import { ScrollRow } from '../components/ScrollRow'
 
 const STEAM_CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
 const PAGE = 60
@@ -34,14 +35,11 @@ export function Discover() {
   }, [])
   return <div className={'page discover-page' + (platform === 'switch' ? ' discover-switch' : '')}>
     <div className="page-head"><div><h1>Découvrir</h1><div className="sub">Ton catalogue PC et Nintendo Switch</div></div></div>
-    <div className="seg seg-fit" role="radiogroup" aria-label="Plateforme">
-      {([['pc', 'PC'], ['switch', 'Nintendo Switch']] as const).map(([key, label]) => <button key={key} role="radio" aria-checked={platform === key} className={'seg-tab' + (platform === key ? ' on' : '')} onClick={() => { rememberedPlatform = key; setPlatform(key) }}>{label}</button>)}
-    </div>
-    {d ? <Catalogue key={platform} d={d} platform={platform} /> : <p className="muted">Chargement…</p>}
+    {d ? <Catalogue key={platform} d={d} platform={platform} onPlatform={key => { rememberedPlatform = key; setPlatform(key) }} /> : <p className="muted">Chargement…</p>}
   </div>
 }
 
-function Catalogue({ d, platform }: { d: DiscoverState; platform: Platform }) {
+function Catalogue({ d, platform, onPlatform }: { d: DiscoverState; platform: Platform; onPlatform: (p: Platform) => void }) {
   const { state: app, go } = useApp()
   const [view, setView] = useState<View>(() => ({ ...remembered[platform] }))
   const [lottery, setLottery] = useState(false)
@@ -92,10 +90,17 @@ function Catalogue({ d, platform }: { d: DiscoverState; platform: Platform }) {
     }
     const available = items.filter(i => i.appId && !owned.has(i.appId) && !i.comingSoon)
     const disk = hw && [...hw.disks].sort((a, b) => b.freeGb - a.freeGb)[0]
+    // Chaque rangée laisse de côté les jeux déjà montrés plus haut.
+    const shownAbove = new Set<DiscoverItem>()
+    const fresh = (list: DiscoverItem[]) => {
+      const kept = list.filter(i => !shownAbove.has(i)).slice(0, 30)
+      kept.forEach(i => shownAbove.add(i))
+      return kept
+    }
     return [
-      { key: 'wish', title: 'Ta liste de souhaits', items: items.filter(i => !!i.appId && wishlist.has(i.appId)) },
-      { key: 'genres', title: 'Pour toi', items: available.filter(i => score(i) > 0).sort((a, b) => score(b) - score(a)).slice(0, 30) },
-      { key: 'compat', title: 'Compatibles avec ton PC', items: hw ? available.filter(i => i.requirements && recommended(i, hw, disk)).sort((a, b) => score(b) - score(a)).slice(0, 30) : [] }
+      { key: 'wish', title: 'Ta liste de souhaits', items: fresh(items.filter(i => !!i.appId && wishlist.has(i.appId))) },
+      { key: 'genres', title: 'Pour toi', items: fresh(available.filter(i => score(i) > 0).sort((a, b) => score(b) - score(a))) },
+      { key: 'compat', title: 'Compatibles avec ton PC', items: hw ? fresh(available.filter(i => i.requirements && recommended(i, hw, disk)).sort((a, b) => score(b) - score(a))) : [] }
     ].filter(row => row.items.length)
   }, [platform, items, app.games, wishlist, owned, hw])
   const counts = useMemo(() => new Map(filters.map((value) => [value, items.filter((i) => matchesDiscoverFilter(i, value, wishlist)).length])), [filters, items, wishlist])
@@ -103,17 +108,21 @@ function Catalogue({ d, platform }: { d: DiscoverState; platform: Platform }) {
   const resolving = platform === 'pc' && d.busy && d.resolved < d.total
   return <>
     {resolving && <p className="muted">Identification des jeux PC sur Steam… {d.resolved} / {d.total}</p>}
-    <div className="row wrap">
-      <label className="row search-field" style={{ flex: '1 1 280px', maxWidth: 380, height: 40, padding: '0 14px', borderRadius: 'var(--r-m)', background: 'var(--panel2)', border: '1px solid var(--control-line)' }}><Icon name="search" size={17} /><input aria-label="Rechercher un jeu" placeholder={platform === 'switch' ? 'Rechercher un jeu Switch' : 'Rechercher un jeu PC'} value={q} onChange={e => patch({ q: e.target.value })} style={{ flex: 1, minWidth: 0, border: 0, outline: 'none', background: 'transparent', color: 'var(--text)' }} /></label>
+    {/* Une seule barre d'outils, comme dans la Bibliothèque : recherche, plateforme, filtres, tri, puis « Au hasard ». */}
+    <div className="lib-toolbar">
+      <label className="row search-field lib-search"><Icon name="search" size={17} /><input aria-label="Rechercher un jeu" placeholder={platform === 'switch' ? 'Rechercher un jeu Switch' : 'Rechercher un jeu PC'} value={q} onChange={e => patch({ q: e.target.value })} />{q && <button className="search-clear" aria-label="Effacer la recherche" onClick={() => patch({ q: '' })}><Icon name="x" size={14} /></button>}</label>
+      <div className="seg" role="radiogroup" aria-label="Plateforme">
+        {([['pc', 'PC'], ['switch', 'Nintendo Switch']] as const).map(([key, label]) => <button key={key} role="radio" aria-checked={platform === key} className={'seg-tab' + (platform === key ? ' on' : '')} onClick={() => onPlatform(key)}>{label}</button>)}
+      </div>
       <FiltersButton items={items} facets={facets} sel={sel} onChange={sel => patch({ sel })} />
       <Select prefix="Trier par" ariaLabel="Trier les jeux" width={290} value={sort} onChange={sort => patch({ sort })} options={[{ value: 'az', label: 'Nom (A → Z)' }, { value: 'za', label: 'Nom (Z → A)' }, { value: 'major', label: 'Grandes licences en premier' }]} />
-      <button className="btn lottery-btn" onClick={() => setLottery(true)}><Icon name="dice" size={17} /> Au hasard</button>
+      <div className="lib-toolbar-end"><button className="btn lottery-btn" aria-label="Au hasard" title="Au hasard" onClick={() => setLottery(true)}><Icon name="dice" size={17} /><span className="hide-narrow">Au hasard</span></button></div>
     </div>
     <div className="row wrap" role="group" aria-label={platform === 'switch' ? 'Filtres Switch' : 'Filtres PC'} style={{ gap: 8 }}>
-      {filters.map(value => <button key={value} className={'chip' + (filter === value ? ' on' : '')} aria-pressed={filter === value} title={value === 'Exclusivités Switch' ? 'Jeux identifiés uniquement sur Nintendo Switch par IGDB' : value === 'Grandes licences' ? platform === 'switch' ? 'Mario, Zelda, Pokémon, LEGO et autres grandes séries' : 'GTA, Assassin’s Creed, Call of Duty, LEGO et autres grandes séries' : value === 'AAA' ? 'Sélection de grandes productions PC : GTA, Cyberpunk 2077, Elden Ring…' : undefined} onClick={() => patch({ filter: value })}>{value}<span className="dim"> {counts.get(value)}</span></button>)}
+      {filters.map(value => <button key={value} className={'chip' + (filter === value ? ' on' : '')} aria-pressed={filter === value} title={value === 'Exclusivités Switch' ? 'Jeux identifiés uniquement sur Nintendo Switch par IGDB' : value === 'Grandes licences' ? platform === 'switch' ? 'Mario, Zelda, Pokémon, LEGO et autres grandes séries' : 'GTA, Assassin’s Creed, Call of Duty, LEGO et autres grandes séries' : value === 'AAA' ? 'Sélection de grandes productions PC : GTA, Cyberpunk 2077, Elden Ring…' : undefined} onClick={() => patch({ filter: value })}>{value}<span className="chip-count"> {counts.get(value)}</span></button>)}
     </div>
     <ActiveFilters facets={facets} sel={sel} onChange={sel => patch({ sel })} shown={`${list.length} jeu${list.length > 1 ? 'x' : ''}`} />
-    {home && rows.map(row => <section key={row.key} className="strip-sec"><h2 className="sec">{row.title}</h2><div className="strip">{row.items.map(draw)}</div></section>)}
+    {home && rows.map(row => <section key={row.key} className="strip-sec"><h2 className="sec">{row.title}</h2><ScrollRow label="jeux">{row.items.map(draw)}</ScrollRow></section>)}
     {home && <h2 className="sec">Tous les jeux {platform === 'switch' ? 'Switch' : 'PC'}</h2>}
     {list.length ? <><div className="grid">{list.slice(0, shown).map(draw)}</div>{shown < list.length && <div ref={sentinel}><button className="btn btn-sm" onClick={() => setView(v => ({ ...v, shown: v.shown + PAGE }))}>Afficher plus ({list.length - shown} restants)</button></div>}</> : <div className="empty"><strong>Aucun jeu ne correspond</strong><span>Change de filtre ou de recherche.</span></div>}
     {lottery && <Lottery pools={[{ key: 'shown', label: 'Selon tes filtres', entries: drawable(list) }, ...(home ? rows.map(row => ({ key: row.key, label: row.title, entries: drawable(row.items) })) : [])]} onClose={() => setLottery(false)} actions={w => <button className="btn btn-primary" onClick={() => { const i = items.find(i => i.title === w.id); if (i) { setLottery(false); go({ page: 'discoverGame', title: i.title, appId: i.appId }) } }}>Voir la fiche</button>} />}

@@ -34,12 +34,13 @@ const memory = new Map<string, { sort: Sort; dir: 1 | -1; sel: Selection; q: str
 const sameSel = (a: Selection, b: Selection) =>
   JSON.stringify(Object.entries(a).filter(([, v]) => v.length).sort()) === JSON.stringify(Object.entries(b).filter(([, v]) => v.length).sort())
 
-export function Library({ query, collectionId }: { query?: string; collectionId?: string }) {
+export function Library({ query, collectionId, preset }: { query?: string; collectionId?: string; preset?: { sort?: Sort; sel?: Selection } }) {
   const { state, go, run, toast } = useApp()
   const collection = collectionId ? state.collections.find((c) => c.id === collectionId) : undefined
   const smart = !!collection?.rules
   const key = collectionId ?? 'all'
-  const saved = memory.get(key)
+  // Vue de départ demandée (« Tout voir » de l'Accueil) : remplace la dernière vue gardée.
+  const saved = preset ? { sort: preset.sort ?? 'recent', dir: 1 as const, sel: preset.sel ?? {}, q: '' } : memory.get(key)
   const [q, setQ] = useState(query ?? saved?.q ?? (smart ? collection!.rules!.q ?? '' : ''))
   const [sel, setSel] = useState<Selection>(saved?.sel ?? (smart ? (collection!.rules!.sel as Selection) : {}))
   const [sort, setSort] = useState<Sort>(saved?.sort ?? 'recent')

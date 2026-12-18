@@ -17,9 +17,11 @@
 
 /* clip et non hidden : hidden ferait de la liste la zone de référence du sticky, et l'en-tête ne resterait pas en haut. */
 .lib-list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-l); overflow: clip; background: var(--panel); }
-.lib-row { display: grid; grid-template-columns: minmax(240px, 2.4fr) 1.1fr .9fr 1.1fr .8fr .8fr; gap: 12px; align-items: center; padding: 8px 16px; border-top: 1px solid #1c202b; cursor: pointer; font-size: 14px; }
+.lib-row { display: grid; grid-template-columns: minmax(240px, 2.4fr) 1.1fr .9fr 1.1fr .8fr .8fr; gap: 32px; align-items: center; padding: 8px 16px; border-top: 1px solid #1c202b; cursor: pointer; font-size: 14px; }
 .lib-row:hover, .lib-row:focus-visible { background: var(--panel2); }
 .lib-row.missing { opacity: .6; }
+/* Sans colonne Note (aucun jeu noté). */
+.lib-list.no-rating .lib-row { grid-template-columns: minmax(240px, 2.4fr) 1.1fr .9fr 1.1fr .8fr; }
 .lib-head { border-top: 0; cursor: default; background: var(--panel); position: sticky; top: 0; z-index: 3; padding-top: 12px; padding-bottom: 12px; }
 .lib-head:hover { background: var(--panel); }
 .lib-th { display: inline-flex; align-items: center; gap: 4px; border: 0; padding: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 500; text-align: left; }
@@ -104,8 +106,6 @@ button.lib-th:hover { color: var(--text); }
 .chip-count { color: var(--dim); font-weight: 400; font-size: 12px; }
 .chip.on .chip-count { color: var(--soft); }
 .active-filters { gap: 8px; margin-top: -4px; }
-.download-folder-line { gap: 10px; color: var(--muted); font-size: 14px; }
-.download-folder-line .download-path { color: var(--text); }
 .tile:hover .cover.not-installed img { filter: none; }
 .banner.not-installed .banner-img { filter: saturate(.55) brightness(.8); }
 .banner.not-installed:hover .banner-img { filter: none; }
@@ -135,7 +135,7 @@ button.lib-th:hover { color: var(--text); }
 @media (max-width: 1180px) {
   .lib-toolbar .select-prefix { display: none; }
   .lib-toolbar > .select { width: 200px; }
-  .library-page .lib-search { flex-basis: 100%; }
+  .library-page .lib-search, .discover-page .lib-search { flex-basis: 100%; }
   .lib-toolbar, .lib-toolbar-end { gap: 8px; }
 }
 @media (max-width: 900px) {
@@ -163,6 +163,9 @@ button.lib-th:hover { color: var(--text); }
 .status-chip.on.st-dropped { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 16%, var(--bg)); }
 .status-picker.compact .status-chip { height: 32px; padding: 0 10px; font-size: 12px; }
 .hero-progress .status-chip { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .12); }
+/* Panneau de la bannière : les 5 statuts en colonnes égales (3 puis 2), au lieu d'un « Abandonné » seul sur sa ligne. */
+.hero-progress .status-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.hero-progress .status-picker .status-chip { padding: 0 6px; }
 .stars { display: flex; gap: 2px; }
 .star { width: 32px; height: 32px; border: 0; border-radius: var(--r-s); display: grid; place-items: center; background: transparent; color: #3a4154; }
 .star.on { color: var(--warn); }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { calendar } from './Stats'
+import { calendar, shownMonths } from './Stats'
 
 describe('Statistiques : calendrier', () => {
   it('commence le lundi et place chaque mois sur la semaine de son 1er jour', () => {
@@ -33,5 +33,16 @@ describe('Statistiques : nombre de semaines', () => {
       expect(c.months).toHaveLength(12)
       expect(c.months.every((col, i) => col < c.weeks && (i === 0 || col > c.months[i - 1]))).toBe(true)
     }
+  })
+})
+
+describe('Statistiques : par mois', () => {
+  it('commence au premier mois joué et va jusqu’au mois en cours, ou décembre', () => {
+    const perMonth = [0, 0, 0, 0, 0, 0, 0, 0, 0, 3600, 7200, 0]
+    expect(shownMonths(perMonth)).toEqual([9, 10, 11])
+    expect(shownMonths(perMonth, 10)).toEqual([9, 10])
+    // Un mois joué après le mois « en cours » (horloge reculée) reste visible.
+    expect(shownMonths(perMonth, 9)).toEqual([9, 10])
+    expect(shownMonths(Array(12).fill(0))).toEqual([])
   })
 })

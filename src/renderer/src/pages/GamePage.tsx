@@ -224,11 +224,7 @@ function Hero({ game: g, trailer }: { game: Game; trailer?: Trailer }) {
               {g.emulation ? 'Fichier du jeu introuvable' : "Dossier d'installation introuvable"}
             </span>
           ) : (
-            g.lastPlayedAt && (
-              <span className="hero-last">
-                Dernière session <b>{ago(g.lastPlayedAt).toLowerCase()}</b> · {playtime(g.lastSessionSec ?? 0)}
-              </span>
-            )
+            <HeroLast game={g} />
           )}
         </div>
         <HeroProgress game={g} />
@@ -237,12 +233,11 @@ function Hero({ game: g, trailer }: { game: Game; trailer?: Trailer }) {
   )
 }
 
-/** Développeur, sortie, genres et Verdict de compatibilité, sous le logo. */
+/** Développeur, sortie et genres, sous le logo. */
 function HeroMeta({ game: g }: { game: Game }) {
   const f = g.fiche
-  const v = usePcVerdict(f?.requirements, { drive: g.folder, installed: true })
   const parts = [f?.developers[0], formatReleaseDate(f?.releaseDate), normalizeGenres(f?.genres).slice(0, 2).join(', ')].filter(Boolean)
-  if (!parts.length && (!v || v.level === 'unknown')) return null
+  if (!parts.length) return null
   return (
     <div className="hero-meta">
       {parts.map((p, i) => (
@@ -251,12 +246,28 @@ function HeroMeta({ game: g }: { game: Game }) {
           {p}
         </span>
       ))}
-      {v && v.level !== 'unknown' && (
-        <span className={'pill ' + LEVEL_TEXT[v.level].cls} title={LEVEL_TEXT[v.level].label}>
-          {LEVEL_TEXT[v.level].icon} Ton PC : {LEVEL_TEXT[v.level].short}
+    </div>
+  )
+}
+
+/** Sous les boutons : dernière session et Verdict de compatibilité, en simple texte (vert quand c'est bon). */
+function HeroLast({ game: g }: { game: Game }) {
+  const v = usePcVerdict(g.fiche?.requirements, { drive: g.folder, installed: true })
+  const verdict = v && v.level !== 'unknown' ? LEVEL_TEXT[v.level] : undefined
+  if (!g.lastPlayedAt && !verdict) return null
+  return (
+    <span className="hero-last">
+      {g.lastPlayedAt && (
+        <span>
+          Dernière session <b>{ago(g.lastPlayedAt).toLowerCase()}</b> · {playtime(g.lastSessionSec ?? 0)}
         </span>
       )}
-    </div>
+      {verdict && (
+        <span className={'hero-verdict ' + verdict.cls} title={verdict.label}>
+          {verdict.icon} Ton PC : {verdict.short.toLowerCase()}
+        </span>
+      )}
+    </span>
   )
 }
 
@@ -340,7 +351,7 @@ function MediaStrip({ game: g, trailer, total, onOpen }: { game: Game; trailer?:
         </button>
       </div>
       <div className="media-strip-row">
-        {shots.slice(0, 4).map((src, i) => (
+        {shots.slice(0, 6).map((src, i) => (
           <button key={src} onClick={onOpen} aria-label={i === 0 && trailer ? 'Voir la bande-annonce' : `Voir la capture ${i + 1}`}>
             <img decoding="async" src={src} alt="" loading="lazy" />
             {i === 0 && trailer && (

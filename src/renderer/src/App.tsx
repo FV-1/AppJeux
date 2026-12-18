@@ -87,7 +87,7 @@ export function App() {
               <UpdateBanner />
               <Suspense fallback={null}>
                 {route.page === 'home' && <Home />}
-                {route.page === 'library' && <Library key={route.collectionId ?? 'all'} query={route.query} collectionId={route.collectionId} />}
+                {route.page === 'library' && <Library key={route.collectionId ?? 'all'} query={route.query} collectionId={route.collectionId} preset={route.sort || route.sel ? { sort: route.sort, sel: route.sel } : undefined} />}
                 {route.page === 'game' && <GamePage id={route.id} />}
                 {route.page === 'validate' && <Validate />}
                 {route.page === 'storage' && <Storage />}
