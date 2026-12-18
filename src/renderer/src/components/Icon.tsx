@@ -67,7 +67,7 @@ export function Icon({ name, size = 18, className }: { name: IconName; size?: nu
       strokeWidth="2.1"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={className}
+      className={className ? 'ic ' + className : 'ic'}
     >
       <path d={PATHS[name]} />
     </svg>

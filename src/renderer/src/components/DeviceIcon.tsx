@@ -10,6 +10,6 @@ const PLAYSTATION = 'M8.984 2.596v17.547l3.915 1.261V6.688c0-.69.304-1.151.794-.
 export function DeviceIcon({ system, className = '', label }: { system: DeviceSystem; className?: string; label?: string }) {
   const name = label ?? NAMES[system]
   return <span className={`platform-icon device-icon device-${system} ${className}`} role="img" aria-label={name} title={name}>
-    {system === 'pc' ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="4" width="15" height="12" rx="1.5" /><path d="M9.5 16v4M6 20h7M20 4h2v16h-2M20 8h2" /></svg> : <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={system === 'switch' ? SWITCH : PLAYSTATION} /></svg>}
+    {system === 'pc' ? <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="4" width="15" height="12" rx="1.5" /><path d="M9.5 16v4M6 20h7M20 4h2v16h-2M20 8h2" /></svg> : <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={system === 'switch' ? SWITCH : PLAYSTATION} /></svg>}
   </span>
 }

@@ -176,7 +176,7 @@ function Hero({ game: g, trailer }: { game: Game; trailer?: Trailer }) {
                 aria-pressed={g.favorite}
                 onClick={() => run(window.api.updateGame(g.id, { favorite: !g.favorite }))}
               >
-                <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill={g.favorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+                <svg className="ic" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill={g.favorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
                   <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z" />
                 </svg>
               </button>

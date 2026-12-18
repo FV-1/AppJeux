@@ -32,7 +32,7 @@
   background:
     radial-gradient(circle at 50% 50%, transparent 0 22%, color-mix(in srgb, var(--accent) 70%, #000) 23% 25%, transparent 26%),
     repeating-linear-gradient(45deg, color-mix(in srgb, var(--accent) 22%, #0d0f15) 0 10px, #0d0f15 10px 20px);
-  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--accent) 60%, #fff);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--accent) 60%, var(--white));
 }
 .tcard-art { position: relative; flex: none; aspect-ratio: 1; border-radius: var(--r-s); overflow: hidden; background: #0a0c11; }
 .tcard-art img { display: block; }
@@ -52,8 +52,8 @@
 .tcard.missing .tcard-band b, .tcard.missing .tcard-foot { color: var(--dim); }
 .tcard.missing .tcard-gem { background: var(--line2); box-shadow: none; }
 .tcard-unknown { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--display); font-size: calc(var(--tw, 180px) * .32); font-weight: 800; color: var(--line2); }
-.tcard-new { position: absolute; top: -9px; right: -9px; z-index: 2; padding: 3px 8px; border-radius: 99px; background: var(--ok); color: #06231a; font-size: 11px; font-weight: 900; letter-spacing: .5px; box-shadow: 0 6px 16px -6px var(--ok); }
-.tcard-count { position: absolute; right: 8px; bottom: 34%; z-index: 2; padding: 2px 8px; border-radius: 99px; background: rgba(5, 6, 9, .8); font-size: 12px; font-weight: 800; }
+.tcard-new { position: absolute; top: -9px; right: -9px; z-index: 2; padding: 3px 8px; border-radius: var(--r-pill); background: var(--ok); color: #06231a; font-size: 11px; font-weight: 900; letter-spacing: .5px; box-shadow: 0 6px 16px -6px var(--ok); }
+.tcard-count { position: absolute; right: 8px; bottom: 34%; z-index: 2; padding: 2px 8px; border-radius: var(--r-pill); background: rgb(from var(--night) r g b / .8); font-size: 12px; font-weight: 800; }
 
 /* Holographique : reflet arc-en-ciel qui suit le pointeur (ou dérive seul). */
 .tcard-shine {
@@ -67,7 +67,7 @@
 @keyframes tcard-holo { from { background-position: 0% 30%; } to { background-position: 100% 70%; } }
 
 .tcard.sm { --tw: 112px; }
-.tcard-rarity { align-self: flex-start; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 800; color: #0b0d12; background: var(--r-common); }
+.tcard-rarity { align-self: flex-start; padding: 3px 10px; border-radius: var(--r-pill); font-size: 12px; font-weight: 800; color: var(--bg); background: var(--r-common); }
 .tcard-rarity.r-rare { background: var(--r-rare); }
 .tcard-rarity.r-epic { background: var(--r-epic); }
 .tcard-rarity.r-legendary { background: var(--r-legendary); }
@@ -89,16 +89,16 @@
 @keyframes card-zoom-text { from { opacity: 0; } to { opacity: 1; } }
 
 /* ---------- Ouverture d'un Booster ---------- */
-.overlay.booster { z-index: 60; background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--accent) 22%, rgba(5, 6, 9, .9)), rgba(5, 6, 9, .94) 70%); }
+.overlay.booster { z-index: 60; background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--accent) 22%, rgb(from var(--night) r g b / .9)), rgb(from var(--night) r g b / .94) 70%); }
 .booster-stage { display: flex; flex-direction: column; align-items: center; gap: 22px; max-width: 100%; }
 .booster-pack {
-  position: relative; width: 260px; height: 390px; padding: 0; border: 0; border-radius: var(--r-l); overflow: visible; color: #fff;
+  position: relative; width: 260px; height: 390px; padding: 0; border: 0; border-radius: var(--r-l); overflow: visible; color: var(--white);
   background: transparent; animation: booster-float 3.2s ease-in-out infinite;
 }
 .booster-pack:disabled { cursor: progress; opacity: 1; }
 .booster-pack-top, .booster-pack-body {
   position: absolute; left: 0; right: 0;
-  background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 90%, #fff), color-mix(in srgb, var(--accent) 45%, #120d2c) 55%, #0c0a1c);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 90%, var(--white)), color-mix(in srgb, var(--accent) 45%, #120d2c) 55%, #0c0a1c);
   box-shadow: inset 0 0 0 2px #ffffff30;
 }
 .booster-pack-top { top: 0; height: 46px; border-radius: var(--r-l) var(--r-l) 0 0; transition: transform .55s cubic-bezier(.3, .7, .3, 1), opacity .55s; }
@@ -118,7 +118,7 @@
 
 .booster-pack.burst { animation: booster-pack-burst 1.1s ease-in forwards; }
 .booster-pack.burst .booster-pack-top { transform: translate(40px, -110px) rotate(14deg); opacity: 0; transition-delay: .55s; }
-.booster-flash { position: absolute; inset: -60%; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #fff 0, color-mix(in srgb, var(--accent) 60%, #fff) 25%, transparent 62%); animation: booster-flash 1.1s ease-out both; }
+.booster-flash { position: absolute; inset: -60%; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, var(--white) 0, color-mix(in srgb, var(--accent) 60%, var(--white)) 25%, transparent 62%); animation: booster-flash 1.1s ease-out both; }
 @keyframes booster-pack-burst {
   0% { transform: none; }
   8%, 24%, 40% { transform: translateX(-7px) rotate(-3deg); }
@@ -157,8 +157,8 @@
 .booster-sparks i { position: absolute; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: var(--spark); box-shadow: 0 0 10px var(--spark); animation: booster-spark .95s var(--d) ease-out both; --spark: var(--r-rare); }
 .booster-sparks.r-epic i { --spark: var(--r-epic); }
 .booster-sparks.r-legendary i { --spark: var(--r-legendary); width: 9px; height: 9px; }
-.overlay.booster.lit.r-epic { background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--r-epic) 28%, rgba(5, 6, 9, .9)), rgba(5, 6, 9, .95) 70%); }
-.overlay.booster.lit.r-legendary { background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--r-legendary) 32%, rgba(5, 6, 9, .88)), rgba(5, 6, 9, .95) 72%); }
+.overlay.booster.lit.r-epic { background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--r-epic) 28%, rgb(from var(--night) r g b / .9)), rgb(from var(--night) r g b / .95) 70%); }
+.overlay.booster.lit.r-legendary { background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--r-legendary) 32%, rgb(from var(--night) r g b / .88)), rgb(from var(--night) r g b / .95) 72%); }
 .overlay.booster.quake .booster-stage { animation: booster-quake .5s ease-out; }
 .booster-caption { margin: 0; min-height: 28px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px; font-weight: 700; color: var(--soft); text-align: center; }
 .booster-actions { gap: 14px; align-items: center; }
@@ -188,7 +188,7 @@
 /* ---------- Mode test ---------- */
 .cards-test { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: -8px; padding: 12px 14px; border-radius: var(--r-m); border: 1px dashed var(--warn); background: color-mix(in srgb, var(--warn) 7%, var(--panel)); }
 .cards-test .input { width: auto; min-width: 180px; height: 32px; }
-.cards-test-tag { padding: 4px 9px; border-radius: 99px; background: var(--warn); color: #2a1d02; font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+.cards-test-tag { padding: 4px 9px; border-radius: var(--r-pill); background: var(--warn); color: #2a1d02; font-size: 12px; font-weight: 700; letter-spacing: 1px; }
 .cards-test-keep { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 500; color: var(--soft); }
 
 /* ---------- Album ---------- */
@@ -199,7 +199,7 @@
 .cards-pack-chip { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 8px; border-radius: var(--r-m); border: 1px solid var(--line2); background: var(--panel2); color: var(--text); font-size: 14px; font-weight: 600; }
 .cards-pack-chip:hover { background: var(--panel3); }
 .cards-pack-chip b { color: var(--text); }
-.cards-pack-mini { width: 18px; height: 26px; border-radius: 4px; background: linear-gradient(150deg, var(--accent), #120d2c); }
+.cards-pack-mini { width: 18px; height: 26px; border-radius: var(--r-xs); background: linear-gradient(150deg, var(--accent), #120d2c); }
 .cards-pack-mini.general { background: linear-gradient(150deg, var(--r-legendary), #3a2606); }
 
 .cards-album { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 18px; }
@@ -215,7 +215,7 @@
 .cards-series-info { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 12px; min-width: 0; }
 .cards-series-info b { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cards-series-meta { font-size: 13px; color: var(--muted); }
-.cards-series-info .bar, .game-cards-bar { height: 5px; border-radius: 99px; background: var(--panel3); overflow: hidden; }
+.cards-series-info .bar, .game-cards-bar { height: 5px; border-radius: var(--r-pill); background: var(--panel3); overflow: hidden; }
 .cards-series.complete .bar > i { background: var(--r-legendary); }
 .cards-empty { padding: 40px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r-l); text-align: center; }
 
@@ -243,7 +243,7 @@
 .tcard.art { aspect-ratio: 1; }
 .tcard.art .tcard-art { flex: 1; aspect-ratio: auto; }
 .tcard.art .tcard-foot, .tcard.art .tcard-band small { display: none; }
-.tcard.art .tcard-band { position: absolute; left: 7px; right: 7px; bottom: 7px; z-index: 1; padding: 16px 6px 5px; border-radius: 0 0 var(--r-s) var(--r-s); background: linear-gradient(transparent, rgba(5, 6, 9, .88)); opacity: 0; transition: opacity .15s; }
+.tcard.art .tcard-band { position: absolute; left: 7px; right: 7px; bottom: 7px; z-index: 1; padding: 16px 6px 5px; border-radius: 0 0 var(--r-s) var(--r-s); background: linear-gradient(transparent, rgb(from var(--night) r g b / .88)); opacity: 0; transition: opacity .15s; }
 .tcard.art .tcard-band b { font-size: 12px; font-weight: 600; }
 .tcard.art:hover .tcard-band, .tcard.art:focus-visible .tcard-band { opacity: 1; }
 .game-cards-strip .game-cards-more { aspect-ratio: 1; }
