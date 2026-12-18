@@ -225,7 +225,7 @@ export function OverlayItems() {
           <span>{label}</span>
           <span className="row" style={{ gap: 12 }}>
             {graphable && (
-              <div className="view-switch" role="radiogroup" aria-label={`Forme : ${label}`} style={{ height: 36, opacity: items[key].show ? 1 : 0.45 }}>
+              <div className="view-switch" role="radiogroup" aria-label={`Forme : ${label}`} style={{ height: 32, opacity: items[key].show ? 1 : 0.45 }}>
                 {(
                   [
                     ['text', 'Nombre'],

@@ -209,7 +209,7 @@ export function Library({ query, collectionId }: { query?: string; collectionId?
                 setRenaming(false)
               }}
             >
-              <input name="name" className="input" autoFocus defaultValue={collection.name} onBlur={(e) => e.currentTarget.form?.requestSubmit()} style={{ fontSize: 28, height: 52, fontWeight: 600 }} />
+              <input name="name" className="input" autoFocus defaultValue={collection.name} onBlur={(e) => e.currentTarget.form?.requestSubmit()} style={{ fontSize: 28, height: 48, fontWeight: 600 }} />
             </form>
           ) : (
             <h1>
@@ -248,7 +248,7 @@ export function Library({ query, collectionId }: { query?: string; collectionId?
             {['Tous', ...SYSTEM_LABELS].map((label, i) => {
               const on = i === 0 ? !sel.system?.length : sel.system?.length === 1 && sel.system[0] === label
               return (
-                <button key={label} role="radio" aria-checked={on} className={'seg-tab' + (on ? ' on' : '')} style={{ height: 34, padding: '0 14px' }} onClick={() => setSel({ ...sel, system: i === 0 ? [] : [label] })}>
+                <button key={label} role="radio" aria-checked={on} className={'seg-tab' + (on ? ' on' : '')} onClick={() => setSel({ ...sel, system: i === 0 ? [] : [label] })}>
                   {label}
                 </button>
               )

@@ -59,7 +59,7 @@
 .debug-panel, .debug-data-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .debug-database { display: grid; grid-template-columns: 205px minmax(0, 1fr); gap: 20px; align-items: start; }
 .debug-schema { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r-m); padding: 10px; display: flex; flex-direction: column; gap: 4px; }
-.debug-schema > .input { height: 36px; font-size: 13px; margin-bottom: 6px; }
+.debug-schema > .input { height: 32px; font-size: 13px; margin-bottom: 6px; }
 .debug-schema > button { display: flex; align-items: center; gap: 7px; padding: 10px; text-align: left; background: none; border: 1px solid transparent; color: var(--muted); border-radius: var(--r-s); cursor: pointer; }
 .debug-schema > button span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .debug-schema > button strong { font: 500 12px var(--mono); overflow-wrap: anywhere; }
@@ -101,7 +101,7 @@
 .debug-detail { display: flex; flex-direction: column; gap: 14px; background: var(--panel); border: 1px solid var(--line2); border-radius: var(--r-m); padding: 16px; min-width: 0; max-height: 760px; overflow: auto; font-size: 13px; }
 .debug-detail > .row > strong { overflow-wrap: anywhere; }
 .debug-json { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; width: 100%; }
-.debug-json > .btn { align-self: flex-end; height: 28px; font-size: 13px; }
+.debug-json > .btn { align-self: flex-end; height: 32px; font-size: 13px; }
 .debug-json pre { margin: 0; width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 540px; overflow: auto; font: 12px/1.7 var(--mono); color: #c5cee2; }
 .debug-empty { padding: 40px 20px; text-align: center; color: var(--muted); font-size: 13px; }
 .debug-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 12px; min-width: 0; }
@@ -191,7 +191,7 @@ button.kpi:hover { background: var(--panel2); border-color: var(--line2); }
 /* ---------- Paramètres ---------- */
 .settings { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
 .settings-nav { flex: 1 1 200px; max-width: 220px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; }
-.settings-nav button { display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-radius: var(--r-m); border: 0; background: transparent; color: var(--muted); font-size: 14px; font-weight: 500; text-align: left; }
+.settings-nav button { display: flex; align-items: center; gap: 11px; min-height: 40px; padding: 8px 12px; border-radius: var(--r-m); border: 0; background: transparent; color: var(--muted); font-size: 14px; font-weight: 500; text-align: left; }
 .settings-nav button:hover { color: var(--text); }
 .settings-nav button.on { background: var(--panel3); color: var(--text); font-weight: 600; }
 .settings-nav button.on svg { color: var(--accent-text); }
@@ -254,7 +254,7 @@ button.disk:hover { border-color: var(--line2); background: var(--panel2); }
 .storage-size { display: flex; flex-direction: column; gap: 6px; }
 
 /* ---------- Paramètres : recherche et sous-sections ---------- */
-.settings-find { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 8px 0 14px; border-radius: var(--r-m); background: var(--panel2); border: 1px solid var(--control-line); color: var(--muted); box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .8); }
+.settings-find { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px 0 14px; border-radius: var(--r-m); background: var(--panel2); border: 1px solid var(--control-line); color: var(--muted); box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .8); }
 .settings-find:focus-within, .search-field:focus-within { border-color: var(--accent); }
 .settings-find input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; }
 .sub-sec { margin: 18px 0 2px; font-size: 14px; font-weight: 600; color: var(--text); }
@@ -315,7 +315,7 @@ button.disk:hover { border-color: var(--line2); background: var(--panel2); }
 .lottery-result { min-height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
 .lottery-name { font-family: var(--display); font-size: 28px; font-weight: 700; letter-spacing: -.6px; line-height: 1.15; animation: lottery-pop .55s cubic-bezier(.2, 1.4, .4, 1); }
 @keyframes lottery-pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
-.lottery-go { height: 52px; padding: 0 30px; border-radius: var(--r-m); font-size: 16px; }
+.lottery-go { height: 48px; padding: 0 30px; border-radius: var(--r-m); font-size: 16px; }
 
 /* ---------- Statistiques ---------- */
 .stats-cal { gap: 14px; }

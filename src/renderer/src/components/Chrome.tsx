@@ -215,7 +215,7 @@ function Collections({ active }: { active?: string }) {
             className="input"
             autoFocus
             placeholder="Nom de la collection"
-            style={{ height: 36, fontSize: 13 }}
+            style={{ height: 32, fontSize: 13 }}
             onBlur={(e) => (e.currentTarget.value.trim() ? e.currentTarget.form?.requestSubmit() : setAdding(false))}
             onKeyDown={(e) => e.key === 'Escape' && setAdding(false)}
           />

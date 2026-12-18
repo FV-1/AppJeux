@@ -187,16 +187,16 @@
 
 /* ---------- Mode test ---------- */
 .cards-test { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: -8px; padding: 12px 14px; border-radius: var(--r-m); border: 1px dashed var(--warn); background: color-mix(in srgb, var(--warn) 7%, var(--panel)); }
-.cards-test .input { width: auto; min-width: 180px; height: 36px; }
+.cards-test .input { width: auto; min-width: 180px; height: 32px; }
 .cards-test-tag { padding: 4px 9px; border-radius: 99px; background: var(--warn); color: #2a1d02; font-size: 12px; font-weight: 700; letter-spacing: 1px; }
 .cards-test-keep { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 500; color: var(--soft); }
 
 /* ---------- Album ---------- */
-.cards-dust { display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 14px; border-radius: var(--r-m); background: var(--panel2); border: 1px solid var(--line2); font-weight: 600; color: var(--soft); }
+.cards-dust { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: var(--r-m); background: var(--panel2); border: 1px solid var(--line2); font-weight: 600; color: var(--soft); }
 .cards-dust i { font-style: normal; color: var(--r-legendary); }
 .badge.on-accent { background: #fff3; color: inherit; }
 .cards-packs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: -10px; }
-.cards-pack-chip { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px 0 8px; border-radius: var(--r-m); border: 1px solid var(--line2); background: var(--panel2); color: var(--text); font-size: 14px; font-weight: 600; }
+.cards-pack-chip { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 8px; border-radius: var(--r-m); border: 1px solid var(--line2); background: var(--panel2); color: var(--text); font-size: 14px; font-weight: 600; }
 .cards-pack-chip:hover { background: var(--panel3); }
 .cards-pack-chip b { color: var(--accent-text); }
 .cards-pack-mini { width: 18px; height: 26px; border-radius: 4px; background: linear-gradient(150deg, var(--accent), #120d2c); }

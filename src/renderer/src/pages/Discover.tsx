@@ -35,7 +35,7 @@ export function Discover() {
   return <div className={'page discover-page' + (platform === 'switch' ? ' discover-switch' : '')}>
     <div className="page-head"><div><h1>Découvrir</h1><div className="sub">Ton catalogue PC et Nintendo Switch</div></div></div>
     <div className="seg seg-fit" role="radiogroup" aria-label="Plateforme">
-      {([['pc', 'PC'], ['switch', 'Nintendo Switch']] as const).map(([key, label]) => <button key={key} role="radio" aria-checked={platform === key} className={'seg-tab' + (platform === key ? ' on' : '')} style={{ height: 34, padding: '0 14px' }} onClick={() => { rememberedPlatform = key; setPlatform(key) }}>{label}</button>)}
+      {([['pc', 'PC'], ['switch', 'Nintendo Switch']] as const).map(([key, label]) => <button key={key} role="radio" aria-checked={platform === key} className={'seg-tab' + (platform === key ? ' on' : '')} onClick={() => { rememberedPlatform = key; setPlatform(key) }}>{label}</button>)}
     </div>
     {d ? <Catalogue key={platform} d={d} platform={platform} /> : <p className="muted">Chargement…</p>}
   </div>
@@ -104,7 +104,7 @@ function Catalogue({ d, platform }: { d: DiscoverState; platform: Platform }) {
   return <>
     {resolving && <p className="muted">Identification des jeux PC sur Steam… {d.resolved} / {d.total}</p>}
     <div className="row wrap">
-      <label className="row search-field" style={{ flex: '1 1 280px', maxWidth: 380, height: 44, padding: '0 14px', borderRadius: 'var(--r-m)', background: 'var(--panel2)', border: '1px solid var(--control-line)' }}><Icon name="search" size={17} /><input aria-label="Rechercher un jeu" placeholder={platform === 'switch' ? 'Rechercher un jeu Switch' : 'Rechercher un jeu PC'} value={q} onChange={e => patch({ q: e.target.value })} style={{ flex: 1, minWidth: 0, border: 0, outline: 'none', background: 'transparent', color: 'var(--text)' }} /></label>
+      <label className="row search-field" style={{ flex: '1 1 280px', maxWidth: 380, height: 40, padding: '0 14px', borderRadius: 'var(--r-m)', background: 'var(--panel2)', border: '1px solid var(--control-line)' }}><Icon name="search" size={17} /><input aria-label="Rechercher un jeu" placeholder={platform === 'switch' ? 'Rechercher un jeu Switch' : 'Rechercher un jeu PC'} value={q} onChange={e => patch({ q: e.target.value })} style={{ flex: 1, minWidth: 0, border: 0, outline: 'none', background: 'transparent', color: 'var(--text)' }} /></label>
       <FiltersButton items={items} facets={facets} sel={sel} onChange={sel => patch({ sel })} />
       <Select prefix="Trier par" ariaLabel="Trier les jeux" width={290} value={sort} onChange={sort => patch({ sort })} options={[{ value: 'az', label: 'Nom (A → Z)' }, { value: 'za', label: 'Nom (Z → A)' }, { value: 'major', label: 'Grandes licences en premier' }]} />
       <button className="btn lottery-btn" onClick={() => setLottery(true)}><Icon name="dice" size={17} /> Au hasard</button>

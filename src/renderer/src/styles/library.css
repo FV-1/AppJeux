@@ -1,7 +1,7 @@
 /* Bibliothèque : vues, barre A–Z, filtres, barre d’outils, sélection multiple, statut et note. */
 
 /* ---------- Vues de la Bibliothèque ---------- */
-.view-switch { display: flex; gap: 2px; padding: 3px; border-radius: var(--r-m); background: var(--panel2); border: 1px solid var(--line2); height: 44px; }
+.view-switch { display: flex; gap: 2px; padding: 3px; border-radius: var(--r-m); background: var(--panel2); border: 1px solid var(--line2); height: 40px; }
 .view-switch button { width: 40px; border: 0; border-radius: var(--r-s); background: transparent; color: var(--muted); display: grid; place-items: center; }
 .view-switch button:hover { color: var(--text); }
 .view-switch button.on { background: var(--panel3); color: var(--accent-text); }
@@ -64,7 +64,7 @@ button.lib-th:hover { color: var(--text); }
 .ctx-check input { width: 16px; height: 16px; accent-color: var(--accent); }
 .tile-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile-meta { font-size: 13px; color: var(--muted); }
-.fav { position: absolute; top: 10px; right: 10px; z-index: 2; width: 36px; height: 36px; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(11, 13, 18, .62); color: #fff; opacity: 0; transition: opacity .15s; }
+.fav { position: absolute; top: 10px; right: 10px; z-index: 2; width: 32px; height: 32px; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(11, 13, 18, .62); color: #fff; opacity: 0; transition: opacity .15s; }
 
 /* Flou seulement sur le bouton affiché : un filtre par jaquette de la grille coûte cher au défilement. */
 .tile:hover .fav, .fav.on, .fav:focus-visible { opacity: 1; backdrop-filter: blur(8px); }
@@ -114,7 +114,7 @@ button.lib-th:hover { color: var(--text); }
 .lib-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .lib-toolbar > .select { width: 200px; flex: none; }
 .lib-toolbar-end { display: flex; align-items: center; gap: 10px; margin-left: auto; }
-.lib-search { flex: 1 1 230px; min-width: 180px; height: 44px; padding: 0 10px 0 14px; border-radius: var(--r-m); background: var(--panel2); border: 1px solid var(--control-line); color: var(--muted); }
+.lib-search { flex: 1 1 230px; min-width: 180px; height: 40px; padding: 0 10px 0 14px; border-radius: var(--r-m); background: var(--panel2); border: 1px solid var(--control-line); color: var(--muted); }
 .lib-search:focus-within { border-color: var(--accent); }
 .lib-search input { flex: 1; width: 0; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text); }
 .search-clear { width: 26px; height: 26px; border: 0; border-radius: var(--r-s); display: grid; place-items: center; background: transparent; color: var(--muted); }
@@ -127,7 +127,7 @@ button.lib-th:hover { color: var(--text); }
 .library-menu-item > button:hover:not(:disabled), .library-menu-item > button:focus-visible { background: var(--panel3); color: var(--text); }
 .library-menu-item > button.danger { color: var(--bad); }
 .library-menu-item > button:disabled { opacity: .45; cursor: default; }
-.lib-toolbar-end > .btn { min-width: 44px; padding: 0 12px; }
+.lib-toolbar-end > .btn { min-width: 40px; padding: 0 12px; }
 
 /* Fenêtre étroite : les boutons secondaires passent en icône seule et le tri perd son préfixe, pour tenir sur une ligne. */
 @media (max-width: 1499px) {
@@ -156,16 +156,16 @@ button.lib-th:hover { color: var(--text); }
 
 /* ---------- Statut et note ---------- */
 .status-picker { display: flex; flex-wrap: wrap; gap: 6px; }
-.status-chip { height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line2); background: var(--panel2); color: var(--muted); font-size: 13px; font-weight: 500; }
+.status-chip { height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line2); background: var(--panel2); color: var(--muted); font-size: 13px; font-weight: 500; }
 .status-chip:hover { color: var(--text); }
 .status-chip.on { font-weight: 600; color: #fff; border-color: var(--accent); background: var(--accent-soft); }
 .status-chip.on.auto { border-style: dashed; }
 .status-chip.on.st-finished, .status-chip.on.st-completed { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 18%, var(--bg)); }
 .status-chip.on.st-dropped { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 16%, var(--bg)); }
-.status-picker.compact .status-chip { height: 28px; padding: 0 10px; font-size: 12px; }
+.status-picker.compact .status-chip { height: 32px; padding: 0 10px; font-size: 12px; }
 .hero-progress .status-chip { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .12); }
 .stars { display: flex; gap: 2px; }
-.star { width: 30px; height: 30px; border: 0; border-radius: var(--r-s); display: grid; place-items: center; background: transparent; color: #3a4154; }
+.star { width: 32px; height: 32px; border: 0; border-radius: var(--r-s); display: grid; place-items: center; background: transparent; color: #3a4154; }
 .star.on { color: var(--warn); }
 
 /* Survol : les étoiles jusqu'à celle visée s'allument. */

@@ -49,10 +49,10 @@ export function Welcome() {
         </div>
 
         <div className="row wrap">
-          <button className="btn btn-primary" style={{ height: 50, padding: '0 28px' }} onClick={finish}>
+          <button className="btn btn-primary" style={{ height: 48, padding: '0 28px' }} onClick={finish}>
             {state.settings.libraryFolders.length ? 'Voir mes jeux' : 'Continuer'}
           </button>
-          <button className="btn" style={{ height: 50 }} onClick={finish}>
+          <button className="btn" style={{ height: 48 }} onClick={finish}>
             Plus tard
           </button>
         </div>

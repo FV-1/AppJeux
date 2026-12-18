@@ -69,7 +69,7 @@ export function CollectionMenu({ game, compact = false }: { game: Game; compact?
               setName('')
             }}
           >
-            <input className="input" style={{ height: 36 }} placeholder="Nouvelle collection" value={name} onChange={(e) => setName(e.target.value)} />
+            <input className="input" style={{ height: 32 }} placeholder="Nouvelle collection" value={name} onChange={(e) => setName(e.target.value)} />
             <button className="btn btn-sm btn-primary" aria-label="Créer la collection">
               <Icon name="plus" size={15} />
             </button>

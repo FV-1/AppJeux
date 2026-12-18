@@ -5,6 +5,7 @@
 ## Non publié
 
 - Interface plus fine, typographie : quatre graisses seulement (texte normal, libellés et menus en moyen, boutons, noms de jeux et titres en demi-gras, gras réservé aux gros chiffres et au bouton Jouer) et une échelle de six tailles de texte (12, 13, 14, 16, 20 et 28 px, 40 pour les bannières) au lieu d'une vingtaine. La présentation des fiches tient dans une colonne de 720 px (environ 90 caractères par ligne au lieu de 179), avec un chapô en 18 px, normal et gris clair ; les phrases que Steam met en gras ne ressortent plus en blanc. Le mode manette ne change pas.
+- Interface plus fine, mesures : trois hauteurs de contrôles seulement, 32 px (petits boutons, puces), 40 px (boutons, champs, listes, sélecteurs) et 48 px (Jouer et boutons posés sur une bannière), au lieu de 42, 44 et 46 px dans la même barre d'outils. Les jaquettes ont la même largeur dans les grilles et les rangées (celle choisie dans Paramètres › Affichage), en colonnes qui tombent les unes sous les autres. Le bord droit ne saute plus entre une page courte et une page qui défile, et les fiches ont la même marge à gauche que les autres pages.
 
 ## 0.9.21 — 18/12/2026
 
