@@ -15,7 +15,7 @@ export function Controller() {
   const [testing, setTesting] = useState(false)
   return (
     <>
-      <h2 className="sec" style={{ fontSize: 18, marginBottom: 6 }}>
+      <h2 className="card-title" style={{ marginBottom: 6 }}>
         Manette
       </h2>
       <p className="muted" style={{ margin: 0 }}>

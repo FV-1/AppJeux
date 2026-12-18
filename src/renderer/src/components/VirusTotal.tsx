@@ -50,7 +50,7 @@ export function VirusTotalSettings() {
     finally { setBusy(false) }
   }
   return <>
-    <h2 className="sec" style={{ fontSize: 18 }}>VirusTotal</h2>
+    <h2 className="card-title">VirusTotal</h2>
     <p className="muted" style={{ margin: 0 }}>Vérifie les archives avant leur extraction.</p>
     <p role="status" style={{ margin: 0 }}>{configured ? 'Clé configurée · stockée avec le chiffrement Windows' : 'Aucune clé configurée · vérification VirusTotal inactive'}</p>
     <label className="field">Clé API personnelle<input className="input" type="password" autoComplete="off" spellCheck={false} value={key} placeholder={configured ? 'Nouvelle clé pour remplacer la clé existante' : 'Colle ta clé VirusTotal ici'} onChange={e => setKey(e.target.value)} /></label>

@@ -209,7 +209,7 @@ export function Library({ query, collectionId }: { query?: string; collectionId?
                 setRenaming(false)
               }}
             >
-              <input name="name" className="input" autoFocus defaultValue={collection.name} onBlur={(e) => e.currentTarget.form?.requestSubmit()} style={{ fontSize: 24, height: 52, fontWeight: 700 }} />
+              <input name="name" className="input" autoFocus defaultValue={collection.name} onBlur={(e) => e.currentTarget.form?.requestSubmit()} style={{ fontSize: 28, height: 52, fontWeight: 600 }} />
             </form>
           ) : (
             <h1>

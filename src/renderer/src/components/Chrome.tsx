@@ -188,7 +188,7 @@ function Collections({ active }: { active?: string }) {
               <Icon name="sliders" size={12} />
             </span>
           )}
-          <span className="dim" style={{ fontWeight: 600 }}>
+          <span className="dim" style={{ fontWeight: 400 }}>
             {count(c.id)}
           </span>
         </button>

@@ -148,7 +148,7 @@ export function Settings({ section }: { section?: string }) {
 
           {/* ---------- Bibliothèque ---------- */}
           <section className="card" data-tab="bibliotheque" ref={(e) => void (refs.current.dossiers = e)}>
-            <h2 className="sec" style={{ fontSize: 18 }}>
+            <h2 className="card-title">
               Dossiers de bibliothèque
             </h2>
             <p className="muted" style={{ margin: 0 }}>
@@ -198,7 +198,7 @@ export function Settings({ section }: { section?: string }) {
           </section>
 
           <section className="card" data-tab="bibliotheque" ref={(e) => void (refs.current.ignores = e)} style={{ gap: 0 }}>
-            <h2 className="sec" style={{ fontSize: 18, marginBottom: 10 }}>
+            <h2 className="card-title" style={{ marginBottom: 10 }}>
               Dossiers ignorés
             </h2>
             {!s.ignored.length && <p className="muted" style={{ margin: 0 }}>Aucun dossier ignoré.</p>}
@@ -244,7 +244,7 @@ export function Settings({ section }: { section?: string }) {
 
           {/* ---------- Apparence ---------- */}
           <section className="card" data-tab="apparence" ref={(e) => void (refs.current.apparence = e)} style={{ gap: 0 }}>
-            <h2 className="sec" style={{ fontSize: 18, marginBottom: 6 }}>
+            <h2 className="card-title" style={{ marginBottom: 6 }}>
               Apparence
             </h2>
             <h3 className="sub-sec">Couleurs et jaquettes</h3>
@@ -341,7 +341,7 @@ export function Settings({ section }: { section?: string }) {
 
           {/* ---------- Général ---------- */}
           <section className="card" data-tab="general" ref={(e) => void (refs.current.comportement = e)} style={{ gap: 0 }}>
-            <h2 className="sec" style={{ fontSize: 18, marginBottom: 6 }}>
+            <h2 className="card-title" style={{ marginBottom: 6 }}>
               Comportement
             </h2>
             {(
@@ -365,7 +365,7 @@ export function Settings({ section }: { section?: string }) {
           </section>
 
           <section className="card" data-tab="general" ref={(e) => void (refs.current.cartes = e)} style={{ gap: 0 }}>
-            <h2 className="sec" style={{ fontSize: 18, marginBottom: 6 }}>
+            <h2 className="card-title" style={{ marginBottom: 6 }}>
               Cartes à collectionner
             </h2>
             <label className="check-row">
@@ -393,7 +393,7 @@ export function Settings({ section }: { section?: string }) {
           </section>
 
           <section className="card" data-tab="general" ref={(e) => void (refs.current.developpeur = e)} style={{ gap: 0 }}>
-            <h2 className="sec" style={{ fontSize: 18, marginBottom: 6 }}>
+            <h2 className="card-title" style={{ marginBottom: 6 }}>
               Développeur
             </h2>
             <div className="check-row" style={{ cursor: 'default' }}>

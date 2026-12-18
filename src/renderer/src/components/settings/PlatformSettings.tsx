@@ -11,7 +11,7 @@ export function Platforms() {
   const count = (p: Platform) => state.games.filter((g) => g.platform === p).length
   return (
     <>
-      <h2 className="sec" style={{ fontSize: 18, marginBottom: 6 }}>
+      <h2 className="card-title" style={{ marginBottom: 6 }}>
         Plateformes
       </h2>
       <p className="muted" style={{ margin: '0 0 4px' }}>

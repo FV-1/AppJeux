@@ -52,7 +52,7 @@ export function CollectionMenu({ game, compact = false }: { game: Game; compact?
         <div className="menu" style={{ width: 280 }}>
           {/* Les collections automatiques se remplissent seules : pas de case à cocher. */}
           {state.collections.filter((c) => !c.rules).map((c) => (
-            <label key={c.id} className="row" style={{ gap: 10, padding: '9px 12px', borderRadius: 'var(--r-s)', cursor: 'pointer', fontWeight: 600 }}>
+            <label key={c.id} className="row" style={{ gap: 10, padding: '9px 12px', borderRadius: 'var(--r-s)', cursor: 'pointer', fontWeight: 500 }}>
               <input type="checkbox" checked={ids.includes(c.id)} onChange={() => toggle(c.id)} style={{ width: 17, height: 17, accentColor: 'var(--accent)' }} />
               {c.name}
             </label>

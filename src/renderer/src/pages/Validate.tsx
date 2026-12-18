@@ -87,7 +87,7 @@ function CandidateCard({ c }: { c: Candidate }) {
             <span className="muted">Recherche de la fiche pour « {c.cleanedName} »…</span>
           ) : match ? (
             <>
-              <b style={{ fontSize: 18 }}>{match.title}</b>
+              <b style={{ fontSize: 16, fontWeight: 600 }}>{match.title}</b>
               {match.year && <span className="dim">{match.year}</span>}
               <span className={'pill ' + (conf >= SURE ? 'ok' : 'warn')}>
                 {chosen ? 'Choisi' : conf >= SURE ? 'Sûr' : 'À confirmer'}
@@ -96,7 +96,7 @@ function CandidateCard({ c }: { c: Candidate }) {
             </>
           ) : (
             <>
-              <b style={{ fontSize: 18 }}>{c.cleanedName}</b>
+              <b style={{ fontSize: 16, fontWeight: 600 }}>{c.cleanedName}</b>
               <span className="pill bad">Aucune correspondance</span>
               {c.confidence === 0 && <span className="muted">Probablement pas un jeu</span>}
             </>
@@ -113,7 +113,7 @@ function CandidateCard({ c }: { c: Candidate }) {
             ))}
           </span>
         )}
-        <div className="row wrap" style={{ gap: 10, fontSize: 13, fontWeight: 700, color: 'var(--muted)' }}>
+        <div className="row wrap" style={{ gap: 10, fontSize: 13, fontWeight: 500, color: 'var(--muted)' }}>
           Exécutable principal
           <div style={{ flex: '1 1 260px', maxWidth: 460 }}>
             <Select

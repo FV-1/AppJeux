@@ -28,7 +28,7 @@ export function Keys({ compact = false }: { compact?: boolean }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {!compact && (
-        <h2 className="sec" style={{ fontSize: 18 }}>
+        <h2 className="card-title">
           Clés API
         </h2>
       )}

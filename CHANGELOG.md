@@ -4,6 +4,8 @@
 
 ## Non publié
 
+- Interface plus fine, typographie : quatre graisses seulement (texte normal, libellés et menus en moyen, boutons, noms de jeux et titres en demi-gras, gras réservé aux gros chiffres et au bouton Jouer) et une échelle de six tailles de texte (12, 13, 14, 16, 20 et 28 px, 40 pour les bannières) au lieu d'une vingtaine. La présentation des fiches tient dans une colonne de 720 px (environ 90 caractères par ligne au lieu de 179), avec un chapô en 18 px, normal et gris clair ; les phrases que Steam met en gras ne ressortent plus en blanc. Le mode manette ne change pas.
+
 ## 0.9.21 — 18/12/2026
 
 Fiches en français grâce à Wikipédia et bandes-annonces de fond sans logos d'éditeur.

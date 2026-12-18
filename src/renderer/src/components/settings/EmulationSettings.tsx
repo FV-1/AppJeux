@@ -12,7 +12,7 @@ export function Emulators() {
   const [busy, setBusy] = useState(false)
   return (
     <>
-      <h2 className="sec" style={{ fontSize: 18, marginBottom: 6 }}>
+      <h2 className="card-title" style={{ marginBottom: 6 }}>
         Émulateurs installés
       </h2>
       <p className="muted" style={{ margin: '0 0 4px' }}>
@@ -75,7 +75,7 @@ export function EmulationFolders() {
   const last = emu?.lastScan
   return (
     <>
-      <h2 className="sec" style={{ fontSize: 18, marginBottom: 6 }}>
+      <h2 className="card-title" style={{ marginBottom: 6 }}>
         Dossiers de jeux émulés
       </h2>
       <p className="muted" style={{ margin: '0 0 4px' }}>
@@ -156,7 +156,7 @@ export function EmulationOptions() {
   ]
   return (
     <>
-      <h2 className="sec" style={{ fontSize: 18, marginBottom: 6 }}>
+      <h2 className="card-title" style={{ marginBottom: 6 }}>
         Options de lancement
       </h2>
       {rows.map(([key, label, hint]) => (

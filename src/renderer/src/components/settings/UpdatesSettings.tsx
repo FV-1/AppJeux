@@ -16,7 +16,7 @@ export function Updates() {
   return (
     <>
       <div className="row between wrap">
-        <h2 className="sec" style={{ fontSize: 18 }}>
+        <h2 className="card-title">
           Mises à jour
         </h2>
         {u.available ? <span className="pill ok">Version {u.available.version} disponible</span> : <span className="pill" style={{ background: 'var(--panel3)', color: 'var(--muted)' }}>À jour</span>}

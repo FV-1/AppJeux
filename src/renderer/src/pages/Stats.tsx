@@ -158,7 +158,7 @@ export function Stats() {
 
       <section className="card stats-cal" aria-label={`Calendrier ${year}`}>
         <div className="row between">
-          <h2 className="sec" style={{ fontSize: 18 }}>
+          <h2 className="card-title">
             {year}, jour par jour
           </h2>
           <span className="muted" style={{ fontSize: 13 }}>
@@ -188,7 +188,7 @@ export function Stats() {
 
       <div className="stats-split">
         <section className="card" aria-label="Temps par mois">
-          <h2 className="sec" style={{ fontSize: 18 }}>
+          <h2 className="card-title">
             Par mois
           </h2>
           <div className="month-bars">
@@ -202,7 +202,7 @@ export function Stats() {
         </section>
 
         <section className="card" aria-label="Ton année">
-          <h2 className="sec" style={{ fontSize: 18 }}>
+          <h2 className="card-title">
             Ton année {year}
           </h2>
           {st.total ? (
@@ -244,7 +244,7 @@ export function Stats() {
 
       {top.length > 0 && (
         <section className="card" aria-label="Jeux les plus joués">
-          <h2 className="sec" style={{ fontSize: 18 }}>
+          <h2 className="card-title">
             Les plus joués en {year}
           </h2>
           <div className="top-games">

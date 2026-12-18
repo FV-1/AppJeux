@@ -8,7 +8,7 @@ export function PlaytimeSettings() {
   const s = state.settings
   return (
     <>
-      <h2 className="sec" style={{ fontSize: 18, marginBottom: 6 }}>
+      <h2 className="card-title" style={{ marginBottom: 6 }}>
         Temps de jeu
       </h2>
       <div className="check-row" style={{ cursor: 'default' }}>
@@ -67,7 +67,7 @@ export function BackupSettings() {
   const { run, toast } = useApp()
   return (
     <>
-      <h2 className="sec" style={{ fontSize: 18, marginBottom: 6 }}>
+      <h2 className="card-title" style={{ marginBottom: 6 }}>
         Sauvegardes
       </h2>
       <p className="muted" style={{ margin: '0 0 6px', fontSize: 14 }}>

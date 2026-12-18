@@ -57,7 +57,7 @@ export function OverlayDisplay() {
   const set = (patch: Partial<S>) => run(window.api.updateSettings(patch))
   return (
     <>
-      <h2 className="sec" style={{ fontSize: 18, marginBottom: 6 }}>
+      <h2 className="card-title" style={{ marginBottom: 6 }}>
         Affichage
       </h2>
       <p className="muted" style={{ margin: 0 }}>
@@ -165,7 +165,7 @@ export function OverlayFps() {
   return (
     <>
       <div className="row between">
-        <h2 className="sec" style={{ fontSize: 18 }}>
+        <h2 className="card-title">
           Mesure des FPS
         </h2>
         {status && (ready ? <span className="pill ok">Active</span> : <span className="pill" style={{ background: 'var(--panel3)', color: 'var(--muted)' }}>{status.pendingLogon ? 'Reconnexion à Windows nécessaire' : 'À activer'}</span>)}
@@ -214,7 +214,7 @@ export function OverlayItems() {
     run(window.api.updateSettings({ overlayItems: { ...items, [key]: { ...items[key], ...patch } } }))
   return (
     <>
-      <h2 className="sec" style={{ fontSize: 18, marginBottom: 6 }}>
+      <h2 className="card-title" style={{ marginBottom: 6 }}>
         Éléments affichés
       </h2>
       <p className="muted" style={{ margin: 0 }}>
@@ -237,7 +237,7 @@ export function OverlayItems() {
                     role="radio"
                     aria-checked={items[key].mode === mode}
                     className={items[key].mode === mode ? 'on' : ''}
-                    style={{ width: 'auto', padding: '0 12px', fontSize: 13, fontWeight: 700 }}
+                    style={{ width: 'auto', padding: '0 12px', fontSize: 13, fontWeight: 500 }}
                     disabled={!items[key].show}
                     onClick={() => set(key, { mode })}
                   >
