@@ -6,6 +6,7 @@ import { filterCards, minutes, NO_FILTER, packGroups, useBoosterFlow, useCardsAl
 import { BoosterOpening } from '../components/BoosterOpening'
 import { BoosterTestPanel } from '../components/BoosterTestPanel'
 import { CardZoom, SeriesTile, TradingCard } from '../components/TradingCard'
+import { visual } from '../lib/visual'
 import { WikiPicker, wikiAddress } from '../components/WikiPicker'
 
 export function CardsPage({ gameId }: { gameId?: string }) {
@@ -86,9 +87,12 @@ export function CardsPage({ gameId }: { gameId?: string }) {
         <SeriesView gameId={gameId} onBack={() => go({ page: 'cards' })} />
       ) : album.series.length ? (
         <div className="cards-album">
-          {album.series.map((s) => (
-            <SeriesTile key={s.gameId} series={s} onOpen={() => go({ page: 'cards', gameId: s.gameId })} eager />
-          ))}
+          {album.series.map((s) => {
+            // Jaquette entière du jeu (fixe) plutôt que la carte « jaquette », déjà recadrée en carré : rognée sur les
+            // côtés dans la tuile, elle coupait les logos (Alien: Isolation…). Le mode manette garde l'image de la Série.
+            const g = state.games.find((x) => x.id === s.gameId)
+            return <SeriesTile key={s.gameId} series={s} cover={(g && visual(g, 'cover')) || s.cover} onOpen={() => go({ page: 'cards', gameId: s.gameId })} eager />
+          })}
         </div>
       ) : (
         <div className="cards-empty">

@@ -24,6 +24,40 @@ export function samplesOf(buffer: Buffer): number[] | null {
   return out
 }
 
+/** Clarté d'une image : moyenne (OKLab L, de 0 à 1) et part des pixels sombres, sur les pixels visibles seulement. */
+export interface ImageLight {
+  light: number
+  dark: number
+}
+
+/** Pixel sombre : moins clair qu'un gris #444, difficile à voir sur une bannière sombre. */
+const DARK_L = 0.35
+
+/** Clarté d'une image BGRA (pixels transparents ignorés) ; null si aucun pixel visible. */
+export function lightOfBitmap(bgra: Uint8Array): ImageLight | null {
+  let n = 0
+  let sum = 0
+  let dark = 0
+  for (let i = 0; i + 3 < bgra.length; i += 4) {
+    if (bgra[i + 3] < 128) continue
+    const L = oklab(bgra[i + 2], bgra[i + 1], bgra[i])[0]
+    n++
+    sum += L
+    if (L < DARK_L) dark++
+  }
+  return n ? { light: sum / n, dark: dark / n } : null
+}
+
+/** Clarté d'une image encodée (PNG, JPEG), mesurée sur une copie de 48 px de côté au plus. */
+export function imageLightOf(buffer: Buffer): ImageLight | null {
+  const img = nativeImage.createFromBuffer(buffer)
+  if (img.isEmpty()) return null
+  const { width, height } = img.getSize()
+  const scale = Math.min(1, 48 / Math.max(width, height))
+  const small = img.resize({ width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)), quality: 'good' })
+  return lightOfBitmap(small.toBitmap())
+}
+
 /* ---------------- Cache des analyses ---------------- */
 
 export interface AnalyzedCover {

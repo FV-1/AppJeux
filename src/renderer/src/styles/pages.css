@@ -168,6 +168,8 @@ a:hover { color: var(--text); text-decoration: underline; }
 .hero-content { position: absolute; left: 48px; right: 48px; bottom: 44px; max-width: 600px; display: flex; flex-direction: column; gap: 18px; }
 .kicker { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; color: var(--soft); }
 .logo { width: 400px; max-width: 100%; max-height: 160px; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 6px 24px rgba(0, 0, 0, .6)); }
+/* Logo surtout sombre (mesuré, voir isDarkLogo) : halo clair, fixe, pour qu'il se détache de la bannière sombre. */
+.logo.logo-dark { filter: drop-shadow(0 0 1px rgba(255, 255, 255, .55)) drop-shadow(0 0 14px rgba(255, 255, 255, .35)); }
 .logo-text { margin: 0; font-family: var(--display); font-size: 40px; font-weight: 700; letter-spacing: -1.2px; line-height: 1.05; text-shadow: 0 4px 30px rgba(0, 0, 0, .6); }
 .hero p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--soft); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .caps { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 20px; }

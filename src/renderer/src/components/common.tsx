@@ -6,7 +6,7 @@ import { useActions, useApp } from '../lib/app'
 import { displayName, hue, playtime } from '../lib/format'
 import { Icon } from './Icon'
 import { useGameMenu } from './GameMenu'
-import { useVisual } from '../lib/visual'
+import { isDarkLogo, useLights, useVisual } from '../lib/visual'
 import { DeviceIcon } from './DeviceIcon'
 
 /** Jaquette avec visuel de secours (dégradé + titre) si l'image manque ou ne charge pas. */
@@ -59,7 +59,13 @@ export function Logo({ game }: { game: Game }) {
   const [failed, setFailed] = useState(false)
   const name = displayName(game)
   if (!game.fiche?.logo || failed) return <h1 className="logo-text">{name}</h1>
-  return <img decoding="async" className="logo" src={game.fiche.logo} alt={name} onError={() => setFailed(true)} />
+  return <LogoImage src={game.fiche.logo} alt={name} onError={() => setFailed(true)} />
+}
+
+/** Logo d'une bannière ; un logo surtout sombre reçoit un halo clair pour rester lisible sur l'image. */
+export function LogoImage({ src, alt, onError }: { src: string; alt: string; onError: () => void }) {
+  const [light] = useLights([src])
+  return <img decoding="async" className={'logo' + (isDarkLogo(light) ? ' logo-dark' : '')} src={src} alt={alt} onError={onError} />
 }
 
 /** Une seule icône de système par jaquette, sans liseré de temps de jeu. */

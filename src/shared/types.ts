@@ -813,6 +813,8 @@ export interface Api {
   volume(cmd: 'get' | 'set' | 'mute', value?: number): Promise<{ level: number; muted: boolean } | null>
   /** Couleur vive dominante de la jaquette d'un jeu (RVB). */
   coverColor(id: string): Promise<[number, number, number] | null>
+  /** Clarté de quelques images (OKLab L moyen de 0 à 1, part des pixels sombres) ; null si illisible. */
+  imageLight(urls: string[]): Promise<({ light: number; dark: number } | null)[]>
   power(kind: 'sleep' | 'restart' | 'shutdown'): Promise<void>
   /** Cherche (ou relit) la durée pour finir d'un jeu sur IGDB. */
   gameTimeToBeat(id: string): Promise<TimeToBeat | null>

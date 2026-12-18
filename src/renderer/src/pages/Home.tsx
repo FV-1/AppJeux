@@ -9,7 +9,8 @@ import { ago, displayName, hue, playtime, size } from '../lib/format'
 import { GameTile, Logo, PlayButton } from '../components/common'
 import { Icon } from '../components/Icon'
 import { ScrollRow, SeeAll } from '../components/ScrollRow'
-import { heroOf, useHero } from '../lib/visual'
+import { heroOf, useBrightHero, useHero } from '../lib/visual'
+import { bannerLine } from '../lib/description'
 
 export function Home() {
   const { state, go, run } = useApp()
@@ -58,7 +59,7 @@ export function Home() {
             {featured.lastPlayedAt ? `Reprendre · ${ago(featured.lastPlayedAt).toLowerCase()}` : 'Ajouté récemment'}
           </span>
           <Logo game={featured} />
-          {featured.fiche?.summary && <p>{featured.fiche.summary}</p>}
+          {featured.fiche?.summary && <p>{bannerLine(featured.fiche.summary)}</p>}
           <div className="row wrap">
             <PlayButton game={featured} />
             <button className="btn btn-ghost btn-hero" onClick={() => go({ page: 'game', id: featured.id })}>
@@ -86,17 +87,7 @@ export function Home() {
           </div>
           <div className="caps one-row">
             {played.slice(1, 9).map((g) => (
-              <button key={g.id} className="cap" onClick={() => go({ page: 'game', id: g.id })}>
-                <div className="cap-img" style={{ ['--h' as string]: hue(displayName(g)) }}>
-                  {heroOf(g) && <img decoding="async" src={heroOf(g)} alt="" loading="lazy" />}
-                </div>
-                <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                  <span className="tile-name">{displayName(g)}</span>
-                  <span className="tile-meta">
-                    {ago(g.lastPlayedAt)} · {playtime(g.playtimeSec)}
-                  </span>
-                </span>
-              </button>
+              <RecentCap key={g.id} game={g} />
             ))}
           </div>
         </section>
@@ -180,6 +171,25 @@ function Strip({ title, hint, onMore, children }: { title: string; hint?: string
       </div>
       <ScrollRow label="jeux">{children}</ScrollRow>
     </section>
+  )
+}
+
+/** Carte de « Joués récemment » : bannière du jeu, ou sa capture la plus claire si la bannière est presque noire. */
+function RecentCap({ game: g }: { game: Game }) {
+  const { go } = useApp()
+  const img = useBrightHero(g)
+  return (
+    <button className="cap" onClick={() => go({ page: 'game', id: g.id })}>
+      <div className="cap-img" style={{ ['--h' as string]: hue(displayName(g)) }}>
+        {img && <img decoding="async" src={img} alt="" loading="lazy" />}
+      </div>
+      <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <span className="tile-name">{displayName(g)}</span>
+        <span className="tile-meta">
+          {ago(g.lastPlayedAt)} · {playtime(g.playtimeSec)}
+        </span>
+      </span>
+    </button>
   )
 }
 

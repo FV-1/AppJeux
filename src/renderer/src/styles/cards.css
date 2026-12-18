@@ -210,6 +210,8 @@
 .cards-series.archived { opacity: .6; }
 .cards-series-art { aspect-ratio: 3 / 4; background: var(--panel2); overflow: hidden; }
 .cards-series-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Page Cartes du bureau : jaquettes 2:3 dans un cadre 3:4, recadrées par le bas pour garder le logo, presque toujours en haut. */
+.cards-page .cards-series-art img { object-position: top; }
 .cards-series-info { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 12px; min-width: 0; }
 .cards-series-info b { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cards-series-meta { font-size: 13px; color: var(--muted); }

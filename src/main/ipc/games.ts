@@ -31,6 +31,7 @@ export const gamesHandlers = (ctx: MainContext) =>
     },
     setCoverTheme: (color: string | null) => ctx.library.setCoverTheme(color),
     coverColor: (id: string) => ctx.coverColor(id),
+    imageLight: (urls: string[]) => ctx.imageLight(Array.isArray(urls) ? urls.filter((u) => typeof u === 'string') : []),
     gameTimeToBeat: (id: string) => ctx.library.timeToBeat(id),
     gameController: (id: string) => ctx.library.controller(id),
     controllerPlan: (gameId: string, force?: boolean) => {

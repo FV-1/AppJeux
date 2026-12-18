@@ -11,7 +11,7 @@ import { basename, join, normalize, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { AppState, AskOptions, DownloadTask, Game, PopupEvent, Settings } from '@shared/types'
 import { ControllerCompat, systemDeps, type CompatLease } from './controllerCompat'
-import { fetchBuffer, vividColor } from './coverTheme'
+import { fetchBuffer, imageLightOf, vividColor, type ImageLight } from './coverTheme'
 import { captureChromiumNetwork } from './debugElectron'
 import { captureConsole, captureNodeNetwork, debugLog } from './debugLog'
 import { DebugService } from './debugService'
@@ -225,6 +225,23 @@ async function coverColor(id: string): Promise<[number, number, number] | null> 
   const c = buf ? vividColor(buf) : null
   colorCache.set(url, c)
   return c
+}
+
+/** Clarté des images (logos sombres, visuels presque noirs), gardée pendant la session. Images locales ou https seulement ;
+ * au-delà de 8 Mo (visuel animé), pas de mesure : le décodage bloquerait le processus principal. */
+const lightCache = new Map<string, Promise<ImageLight | null>>()
+function imageLight(urls: string[]): Promise<(ImageLight | null)[]> {
+  return Promise.all(
+    urls.slice(0, 16).map((url) => {
+      let p = lightCache.get(url)
+      if (!p) {
+        const local = localPathOf(url)
+        p = (local ? readFile(local).catch(() => null) : url.startsWith('https://') ? fetchBuffer(url) : Promise.resolve(null)).then((buf) => (buf && buf.length <= 8_000_000 ? imageLightOf(buf) : null), () => null)
+        lightCache.set(url, p)
+      }
+      return p
+    })
+  )
 }
 
 function createWindow(): void {
@@ -698,6 +715,7 @@ const ctx: MainContext = {
   gamePids,
   unmuteGame,
   coverColor,
+  imageLight,
   applyLoginItem,
   applyOverlayHotkey,
   quit: () => {

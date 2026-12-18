@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import type { DiscoverDetails } from '@shared/types'
 import { useApp } from '../lib/app'
 import { ago, count, errorMessage, hue, playtime } from '../lib/format'
-import { PlayButton } from '../components/common'
+import { LogoImage, PlayButton } from '../components/common'
 import { RequirementsTable } from '../components/FicheParts'
 import { HeroVideo, MediaSection } from '../components/Media'
 import { Description } from '../components/Description'
@@ -137,7 +137,7 @@ function Hero({ d, title }: { d: DiscoverDetails; title: string }) {
         {logoFailed || !d.logo ? (
           <h1 className="logo-text">{d.name}</h1>
         ) : (
-          <img decoding="async" className="logo" src={d.logo} alt={d.name} onError={() => setLogoFailed(true)} />
+          <LogoImage src={d.logo} alt={d.name} onError={() => setLogoFailed(true)} />
         )}
         <div className="row wrap" style={{ gap: 10 }}>
           {owned ? (
@@ -291,7 +291,7 @@ function SteamHero({ d }: { d: DiscoverDetails }) {
         {logoFailed || !d.logo ? (
           <h1 className="logo-text">{d.name}</h1>
         ) : (
-          <img decoding="async" className="logo" src={d.logo} alt={d.name} onError={() => setLogoFailed(true)} />
+          <LogoImage src={d.logo} alt={d.name} onError={() => setLogoFailed(true)} />
         )}
         <div className="row wrap" style={{ gap: 10 }}>
           <button className="btn btn-play" onClick={() => run(window.api.openSteam(appId, 'install'), 'Steam s’ouvre pour installer le jeu')}>

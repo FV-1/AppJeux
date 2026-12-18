@@ -92,6 +92,7 @@ const api: Api = {
   padBattery: call('padBattery'),
   volume: call('volume'),
   coverColor: call('coverColor'),
+  imageLight: call('imageLight'),
   power: call('power'),
   gameTimeToBeat: call('gameTimeToBeat'),
   gameController: call('gameController'),

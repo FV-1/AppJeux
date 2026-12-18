@@ -157,10 +157,11 @@ export function CardZoom({ card, title, total, owned, summary, dust, flipped, on
 /** Série dans l'album : visuel, nom du jeu et complétion. */
 /** `eager` : visuel chargé tout de suite (mode manette, où l'album défile d'un coup de rangée en rangée : chargé à la
  * demande, chaque rangée arrivait avec ses images à décoder et faisait accrocher le défilement). */
-export function SeriesTile({ series: s, focus, onOpen, eager }: { series: SeriesSummary; focus?: boolean; onOpen?: () => void; eager?: boolean }) {
+/** `cover` : visuel à montrer à la place de celui de la Série (la page Cartes du bureau y met la jaquette entière du jeu). */
+export function SeriesTile({ series: s, focus, onOpen, eager, cover = s.cover }: { series: SeriesSummary; focus?: boolean; onOpen?: () => void; eager?: boolean; cover?: string }) {
   return (
     <button className={'cards-series' + (s.complete ? ' complete' : '') + (s.archived ? ' archived' : '') + (focus ? ' focus' : '')} onClick={onOpen}>
-      <span className="cards-series-art">{s.cover && <img loading={eager ? 'eager' : 'lazy'} decoding="async" sizes={COVER_SIZES} srcSet={coverSrcSet(s.cover)} src={s.cover} alt="" />}</span>
+      <span className="cards-series-art">{cover && <img loading={eager ? 'eager' : 'lazy'} decoding="async" sizes={COVER_SIZES} srcSet={coverSrcSet(cover)} src={cover} alt="" />}</span>
       <span className="cards-series-info">
         <b>{s.title}</b>
         <span className="cards-series-meta">

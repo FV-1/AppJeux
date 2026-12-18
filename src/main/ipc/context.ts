@@ -46,6 +46,7 @@ export interface MainContext {
   gamePids(): Promise<number[]>
   unmuteGame(): Promise<boolean>
   coverColor(id: string): Promise<[number, number, number] | null>
+  imageLight(urls: string[]): Promise<({ light: number; dark: number } | null)[]>
   applyLoginItem(s: Settings): void
   applyOverlayHotkey(): void
   /** Quitte AppJeux pour de bon (pas de repli dans la zone de notification). */

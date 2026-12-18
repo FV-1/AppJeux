@@ -44,6 +44,81 @@ export function visual(g: Game, kind: VisualKind, animate = false): string | und
 /** Bannière (ou à défaut jaquette), fixe ou animée. */
 export const heroOf = (g: Game, animate = false) => visual(g, 'hero', animate) ?? visual(g, 'cover', animate)
 
+/* ---------------- Clarté des images ---------------- */
+
+export type Light = { light: number; dark: number } | null
+const lights = new Map<string, Light>()
+const lightsPending = new Map<string, Promise<void>>()
+
+function measure(urls: string[]): Promise<void> {
+  const todo = urls.filter((u) => !lights.has(u) && !lightsPending.has(u))
+  if (todo.length) {
+    // Erreur, même immédiate (appel absent) : les images sont traitées comme illisibles, sans casser l'affichage.
+    const p = Promise.resolve()
+      .then(() => window.api.imageLight(todo))
+      .then(
+        (r) => todo.forEach((u, i) => lights.set(u, r?.[i] ?? null)),
+        () => todo.forEach((u) => lights.set(u, null))
+      )
+      .finally(() => todo.forEach((u) => lightsPending.delete(u)))
+    todo.forEach((u) => lightsPending.set(u, p))
+  }
+  return Promise.all(urls.map((u) => lightsPending.get(u))).then(() => undefined)
+}
+
+/**
+ * Clarté de quelques images, mesurée une fois par le processus principal et gardée pendant la session :
+ * `undefined` tant que la mesure n'est pas revenue, `null` si l'image n'a pas pu être lue.
+ */
+export function useLights(urls: (string | undefined)[]): (Light | undefined)[] {
+  const list = urls.filter((u): u is string => !!u)
+  const key = list.join('\n')
+  const [, redraw] = useState(0)
+  useEffect(() => {
+    if (!key) return
+    let alive = true
+    const wanted = key.split('\n')
+    if (wanted.every((u) => lights.has(u))) return
+    void measure(wanted).then(() => alive && redraw((n) => n + 1))
+    return () => {
+      alive = false
+    }
+  }, [key])
+  return urls.map((u) => (u ? lights.get(u) : null))
+}
+
+/** Logo à éclairer d'un halo : plus d'un tiers de ses pixels visibles sont sombres (invisibles sur une bannière sombre). */
+export const isDarkLogo = (l: Light | undefined) => !!l && l.dark > 0.33
+
+/** Visuel presque noir : on lui préfère une capture nettement plus claire quand il y en a une. */
+const DARK_VISUAL = 0.25
+
+/**
+ * Bannière d'un jeu pour une petite carte (« Joués récemment ») : si elle est presque noire, la plus claire de ses
+ * premières captures. `undefined` tant que le choix n'est pas fait (pour ne pas changer d'image sous les yeux).
+ */
+export function useBrightHero(g: Game): string | undefined {
+  const hero = heroOf(g)
+  const shots = (g.fiche?.screenshots ?? []).filter((s) => s !== hero).slice(0, 3)
+  const [h] = useLights([hero])
+  const dark = !!h && h.light < DARK_VISUAL && shots.length > 0
+  const shotLights = useLights(dark ? shots : [])
+  if (!hero) return undefined
+  if (h === undefined) return undefined
+  if (!dark) return hero
+  if (shotLights.some((l) => l === undefined)) return undefined
+  let best = hero
+  let bestLight = h!.light
+  shots.forEach((s, i) => {
+    const l = shotLights[i]
+    if (l && l.light > bestLight + 0.08) {
+      best = s
+      bestLight = l.light
+    }
+  })
+  return best
+}
+
 /* Un visuel animé pèse souvent plusieurs dizaines de Mo. Affiché pendant qu'il arrive, il est relu en entier à chaque
    morceau reçu : l'interface gèle par à-coups, et tout est perdu si la souris ou la sélection repart avant la fin.
    On le charge donc à part, sans l'afficher, et on ne le montre qu'une fois complet. Le chargement va jusqu'au bout
