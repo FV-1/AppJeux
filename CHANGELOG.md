@@ -4,6 +4,10 @@
 
 ## Non publié
 
+## 0.9.21 — 18/12/2026
+
+Fiches en français grâce à Wikipédia et bandes-annonces de fond sans logos d'éditeur.
+
 - Fiches en français : quand Steam ou IGDB n'ont la présentation d'un jeu qu'en anglais, ou n'en ont pas, AppJeux reprend l'introduction de son article sur Wikipédia en français, avec un lien vers l'article. La recherche se fait en arrière-plan, un jeu à la fois, au démarrage et pour chaque nouvelle fiche ; les présentations déjà en français ou écrites à la main ne sont pas touchées.
 - Plus de logos d'éditeur dans les bannières : la bande-annonce jouée en fond (fiche d'un jeu, Découvrir, mode manette) saute son début et son dernier quart, et s'efface pendant les cartons de logos ou de classification d'âge (Bandai Namco, studio, PEGI…), qui laissent voir l'image du jeu.
 
