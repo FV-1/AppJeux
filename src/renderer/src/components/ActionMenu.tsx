@@ -12,8 +12,8 @@ export interface MenuAction {
   separator?: boolean
 }
 
-/** Menu d'actions compact, utilisable au clavier et positionné dans la fenêtre. */
-export function ActionMenu({ label, ariaLabel, items, primary = false }: { label: ReactNode; ariaLabel: string; items: MenuAction[]; primary?: boolean }) {
+/** Menu d'actions compact, utilisable au clavier et positionné dans la fenêtre. `small` : bouton-icône de 32 px, pour une ligne de liste. */
+export function ActionMenu({ label, ariaLabel, items, primary = false, small = false }: { label: ReactNode; ariaLabel: string; items: MenuAction[]; primary?: boolean; small?: boolean }) {
   const [open, setOpen] = useState(false)
   const [at, setAt] = useState({ left: 0, top: 0 })
   const button = useRef<HTMLButtonElement>(null)
@@ -36,7 +36,7 @@ export function ActionMenu({ label, ariaLabel, items, primary = false }: { label
     return () => { document.removeEventListener('mousedown', outside); window.removeEventListener('resize', hide); document.querySelector('.main')?.removeEventListener('scroll', hide) }
   }, [open])
   return <>
-    <button ref={button} className={'btn' + (primary ? ' btn-primary' : '')} aria-label={ariaLabel} title={ariaLabel} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} onKeyDown={e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setOpen(true) } }}>{label}</button>
+    <button ref={button} className={'btn' + (small ? ' btn-sm btn-icon' : '') + (primary ? ' btn-primary' : '')} aria-label={ariaLabel} title={ariaLabel} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} onKeyDown={e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setOpen(true) } }}>{label}</button>
     {open && createPortal(<div ref={menu} className="ctx-menu library-action-menu fade-in" role="menu" aria-label={ariaLabel} style={at} onKeyDown={event => {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); return }
       if (event.key === 'Tab') { close(true); return }

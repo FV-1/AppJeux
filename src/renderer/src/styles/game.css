@@ -117,18 +117,22 @@
 
 /* ---------- Présentation mise en forme ---------- */
 .stats > .device-icon { align-self: center; }
-.fiche-download { display: flex; flex-direction: column; gap: 16px; max-width: 920px; }
-.fiche-download-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 18px; padding: 14px 0; border-bottom: 1px solid var(--line); }
-.fiche-download-summary { display: flex; gap: 12px; justify-content: space-between; align-items: center; font-size: 13px; }
-.fiche-download-summary > span { font-variant-numeric: tabular-nums; color: var(--soft); }
-.fiche-download-item > progress { grid-column: 1; appearance: none; border: 0; width: 100%; height: 6px; border-radius: var(--r-pill); overflow: hidden; background: var(--panel3); accent-color: var(--soft); }
-.fiche-download-item > progress::-webkit-progress-bar { background: var(--panel3); border-radius: var(--r-pill); }
-.fiche-download-item > progress::-webkit-progress-value { background: var(--soft); border-radius: var(--r-pill); transition: width .4s; }
-.fiche-download-stats { grid-column: 1; display: flex; gap: 16px; flex-wrap: wrap; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.fiche-download-actions { grid-column: 2; grid-row: 1 / 4; display: flex; gap: 6px; align-items: center; }
+.fiche-download { display: flex; flex-direction: column; gap: 12px; max-width: 720px; }
+/* Suivi sur la fiche (proposition B) : le pourcentage en grand, la barre à l'accent, puis débit et temps restant. */
+.fiche-download-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 20px; align-items: center; padding: 16px 20px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--panel); }
+.fiche-download-pct { min-width: 64px; font-family: var(--display); font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); display: inline-flex; }
+.fiche-download-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.fiche-download-main > progress { appearance: none; border: 0; width: 100%; height: 6px; border-radius: var(--r-pill); overflow: hidden; background: var(--track); }
+.fiche-download-main > progress::-webkit-progress-bar { background: var(--track); border-radius: var(--r-pill); }
+.fiche-download-main > progress::-webkit-progress-value { background: var(--accent); border-radius: var(--r-pill); transition: width .4s; }
+.fiche-download-item.paused progress::-webkit-progress-value { background: var(--dim); }
+.fiche-download-stats { display: flex; flex-wrap: wrap; gap: 2px 0; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fiche-download-stats strong { font-weight: 600; color: var(--soft); }
+.fiche-download-stats > * + *::before { content: '·'; margin: 0 8px; color: var(--dim); }
+.fiche-download-actions { display: flex; gap: 6px; align-items: center; }
 .fiche-download-actions .btn { width: 32px; min-height: 32px; padding: 0; }
 .fiche-download-message { grid-column: 1 / -1; margin: 0; font-size: 13px; overflow-wrap: anywhere; }
-@media (max-width: 600px) { .fiche-download-item { column-gap: 10px; } .fiche-download-stats { gap: 8px; } }
+@media (max-width: 600px) { .fiche-download-item { column-gap: 12px; } .fiche-download-pct { min-width: 0; font-size: 20px; } }
 .switch-about { flex: 999 1 420px; min-width: 0; max-width: 920px; padding: clamp(22px, 3vw, 38px); border-radius: var(--r-l); border: 1px solid var(--line); background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 5%, var(--panel)), var(--panel)); display: flex; flex-direction: column; gap: 26px; }
 .switch-about-heading { display: flex; flex-direction: column; gap: 9px; }
 .switch-about-heading .label-up { color: var(--muted); }

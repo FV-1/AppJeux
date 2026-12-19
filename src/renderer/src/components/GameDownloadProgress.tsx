@@ -2,12 +2,13 @@ import { useState } from 'react'
 import type { DownloadAction, DownloadTask } from '@shared/types'
 import { useApp } from '../lib/app'
 import { downloadBytes, downloadTitle, useDownloads } from '../lib/downloads'
+import { duration } from '../lib/downloadView'
 import { Icon } from './Icon'
 
 const IMPORT_LABELS = { waiting: 'En attente des fichiers', checking: 'Vérification', blocked: 'Vérification nécessaire', extracting: 'Extraction', scanning: 'Ajout à la bibliothèque', error: 'Importation interrompue' }
 const isProcessing = (task: DownloadTask) => !!task.importStatus && task.importStatus in IMPORT_LABELS
 
-/** Le transfert sur la fiche : uniquement l'avancement et les commandes utiles à son état. */
+/** Le transfert sur la fiche : le pourcentage en grand, la barre, puis débit et temps restant sur une ligne (proposition B), et les commandes utiles à son état. */
 export function GameDownloadProgress({ title, aliases = [], gameId }: { title: string; aliases?: string[]; gameId?: string }) {
   const { tasks, sourcesByTitle, refresh } = useDownloads()
   const { run, go } = useApp()
@@ -25,15 +26,18 @@ export function GameDownloadProgress({ title, aliases = [], gameId }: { title: s
     {shown.map((task, index) => {
       const processing = task.status === 'completed' && isProcessing(task)
       const active = task.status === 'downloading' || task.status === 'paused' || !!task.resumable
-      const percent = !processing && task.total > 0 ? Math.min(100, task.received / task.total * 100) : undefined
+      const percent = !processing && task.total > 0 ? Math.min(100, Math.floor(task.received / task.total * 100)) : undefined
       const label = processing ? IMPORT_LABELS[task.importStatus as keyof typeof IMPORT_LABELS] : task.status === 'paused' ? 'En pause' : task.status === 'error' ? 'Téléchargement interrompu' : task.notice ? 'Préparation' : 'Téléchargement'
       const seconds = task.speed > 0 && task.total > task.received ? Math.ceil((task.total - task.received) / task.speed) : 0
-      const remaining = seconds > 0 ? seconds < 60 ? `${seconds} s` : `${Math.ceil(seconds / 60)} min` : ''
+      const remaining = seconds > 0 ? `${duration(seconds)} restantes` : ''
+      const stats = processing ? [] : [`${downloadBytes(task.received)}${task.total > 0 ? ` / ${downloadBytes(task.total)}` : ''}`, ...(task.status === 'downloading' && task.speed > 0 ? [`${downloadBytes(task.speed)}/s`, remaining].filter(Boolean) : [])]
       const detail = task.error || task.notice || (task.importStatus === 'blocked' || task.importStatus === 'error' ? task.importMessage : undefined)
-      return <div key={task.id} className="fiche-download-item">
-        <div className="fiche-download-summary"><strong>{label}{shown.length > 1 ? ` · Fichier ${index + 1}` : ''}</strong><span>{percent !== undefined ? `${percent.toFixed(0)} %` : ''}</span></div>
-        <progress aria-label={`Téléchargement de ${task.title}`} value={percent} max={100} />
-        {!processing && <div className="fiche-download-stats"><span>{downloadBytes(task.received)}{task.total > 0 ? ` / ${downloadBytes(task.total)}` : ''}</span>{task.status === 'downloading' && task.speed > 0 && <><span>{downloadBytes(task.speed)}/s</span>{remaining && <span>{remaining}</span>}</>}</div>}
+      return <div key={task.id} className={'fiche-download-item' + (task.status === 'paused' ? ' paused' : '')}>
+        <span className="fiche-download-pct" aria-hidden="true">{percent !== undefined ? `${percent} %` : <Icon name={processing ? 'clock' : 'download'} size={22} />}</span>
+        <div className="fiche-download-main">
+          <progress aria-label={`Téléchargement de ${task.title}`} value={percent} max={100} />
+          <span className="fiche-download-stats"><strong>{label}{shown.length > 1 ? ` · Fichier ${index + 1}` : ''}</strong>{stats.map(text => <span key={text}>{text}</span>)}</span>
+        </div>
         <div className="fiche-download-actions">
           {active && <><button className="btn btn-sm" disabled={busy === task.id} aria-label={task.status === 'downloading' ? 'Mettre en pause' : 'Reprendre le téléchargement'} title={task.status === 'downloading' ? 'Pause' : 'Reprendre'} onClick={() => void action(task, task.status === 'downloading' ? 'pause' : 'resume')}><Icon name={task.status === 'downloading' ? 'pause' : 'play'} size={15} /></button><button className="btn btn-sm" disabled={busy === task.id} aria-label="Arrêter le téléchargement" title="Arrêter" onClick={() => void action(task, 'cancel')}><Icon name="x" size={15} /></button></>}
           <button className="btn btn-sm" aria-label="Détails du téléchargement" title="Détails" onClick={() => go({ page: 'downloads' })}><Icon name="forward" size={15} /></button>

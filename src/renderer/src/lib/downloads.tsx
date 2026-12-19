@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { DownloadSource, DownloadTask } from '@shared/types'
 import { count, errorMessage } from './format'
 import { appVisible, onAppVisibility } from './visibility'
+import { recordSpeeds } from './downloadView'
 
 /** Un transfert, une vérification ou une extraction avance : la liste est relue souvent. */
 const isLive = (t: DownloadTask) =>
@@ -44,6 +45,7 @@ export function DownloadsProvider({ children }: { children: ReactNode }) {
       try {
         const list = await window.api.downloadList()
         live = list.some(isLive)
+        recordSpeeds(list)
         if (alive) { setTasks(previous => JSON.stringify(previous) === JSON.stringify(list) ? previous : list); setError(undefined) }
       } catch (e) { if (alive) setError(errorMessage(e)) }
       return live

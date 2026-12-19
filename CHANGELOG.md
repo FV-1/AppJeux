@@ -4,6 +4,7 @@
 
 ## Non publié
 
+- Téléchargements refaits : le transfert en cours occupe le haut de la page, avec la jaquette du jeu, le pourcentage, le débit et le temps restant en gros chiffres, l’heure de fin estimée et la courbe du débit des 5 dernières minutes. Les autres transferts sont rangés en cartes dans « À suivre » (en pause, en vérification, en extraction) et « Terminés » (ajoutés, à extraire, interrompus), chacune avec sa jaquette, une ligne d’état et la commande utile ; le reste (afficher le fichier, arrêter, supprimer…) passe dans le menu « … », et la vérification VirusTotal sous « Vérification et fichier ». Les emplacements des jeux tiennent sur une ligne. Sur la fiche d’un jeu, le suivi affiche le pourcentage en grand. Barres et courbe prennent la couleur d’accentuation. Le mode manette ne change pas.
 - Statistiques en couleur : le calendrier, les barres « Par mois » et celles des « Plus joués » reprennent la couleur d'accentuation choisie dans les Paramètres (en dégradé pour le calendrier) au lieu du gris de la 0.9.22. Les puces sélectionnées (année des Statistiques, filtres, statut d'un jeu) gardent un texte blanc : avec un accent clair (vert, jaune…), il devenait sombre et illisible depuis la 0.9.22.
 
 ## 0.9.22 — 19/12/2026

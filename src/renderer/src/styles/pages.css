@@ -2,9 +2,6 @@
 
 /* Téléchargements */
 .discover-download-tile { display: flex; flex-direction: column; }
-.download-remove { margin-left: auto; }
-
-.download-remove:hover:not(:disabled) { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
 .discover-open { display: flex; flex-direction: column; gap: 12px; text-align: left; background: none; border: 0; padding: 0; width: 100%; }
 .discover-switch { --cover-min: 156px; }
 .discover-switch .discover-open { color: inherit; min-width: 0; }
@@ -13,25 +10,67 @@
 .discover-switch .cover img { object-fit: cover; object-position: center; transform: scale(1.025); }
 .downloads-page { display: flex; flex-direction: column; }
 .downloads-page > .empty { align-self: center; width: 100%; max-width: 560px; }
-/* Carte « Emplacements » : un dossier par ligne, libellé, chemin, puis les liens. */
-.download-places { gap: 12px; }
-.download-place { display: grid; grid-template-columns: 200px minmax(0, max-content) auto; justify-content: start; align-items: center; gap: 20px; font-size: 14px; }
-.download-place-label { display: inline-flex; align-items: center; gap: 10px; color: var(--muted); }
-.download-place .download-path { color: var(--text); }
-.download-place-actions { display: flex; gap: 14px; }
-@media (max-width: 760px) { .download-place { grid-template-columns: minmax(0, 1fr) auto; } .download-place-label { grid-column: 1 / -1; } }
 .download-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-l); padding: 22px; display: flex; flex-direction: column; gap: 16px; margin-bottom: 18px; }
 .download-sources { display: flex; flex-direction: column; gap: 20px; }
 .download-source { display: flex; flex-direction: column; gap: 12px; }
 .download-source + .download-source { border-top: 1px solid var(--line); padding-top: 18px; }
 .download-filename { display: flex; flex-direction: column; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
-.download-progress { display: flex; flex-direction: column; gap: 12px; }
-.download-progress progress { appearance: none; border: 0; width: 100%; height: 8px; border-radius: var(--r-s); overflow: hidden; background: var(--panel3); accent-color: var(--soft); }
-.download-progress progress::-webkit-progress-bar { background: var(--panel3); border-radius: var(--r-s); }
-.download-progress progress::-webkit-progress-value { background: var(--soft); border-radius: var(--r-s); transition: width .4s ease; }
-.download-stats { gap: 20px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .download-error { color: var(--bad); margin: 0; }
 .download-added { color: var(--ok); }
+/* Page Téléchargements (proposition B du 19/12/2026) : le transfert en cours en grand, puis « À suivre » et
+   « Terminés » côte à côte, et les emplacements sur une ligne. Barres et courbe à la couleur d'accentuation. */
+.download-bar, .virus-total progress { appearance: none; border: 0; display: block; width: 100%; height: 4px; border-radius: var(--r-pill); overflow: hidden; background: var(--track); }
+.download-bar::-webkit-progress-bar, .virus-total progress::-webkit-progress-bar { background: var(--track); border-radius: var(--r-pill); }
+.download-bar::-webkit-progress-value, .virus-total progress::-webkit-progress-value { background: var(--accent); border-radius: var(--r-pill); transition: width .4s ease; }
+.download-bar.paused::-webkit-progress-value { background: var(--dim); }
+.download-bar.bad::-webkit-progress-value { background: var(--bad); }
+.download-file { font: 12px var(--mono); color: var(--dim); overflow-wrap: anywhere; }
+.download-delete:hover:not(:disabled) { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+.download-featured { display: grid; grid-template-columns: 200px minmax(0, 1fr); border: 1px solid var(--line); border-radius: var(--r-l); background: var(--panel); overflow: hidden; }
+.download-featured-cover, .download-item-cover { position: relative; overflow: hidden; background: var(--panel3); color: var(--dim); display: grid; place-items: center; }
+.download-featured-cover img, .download-item-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.download-featured-body { padding: 28px 32px; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.download-featured-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; }
+.download-featured-head h2 { margin: 0; }
+.download-featured-head .download-title { font-size: 28px; }
+.download-featured .download-bar { height: 8px; }
+.download-featured-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.6fr); gap: 24px; align-items: end; }
+.download-stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-variant-numeric: tabular-nums; }
+.download-stat b { font-family: var(--display); font-size: 28px; font-weight: 700; white-space: nowrap; }
+.download-stat b small { font-size: 16px; font-weight: 600; color: var(--muted); }
+.download-stat > span, .download-spark figcaption { font-size: 12px; color: var(--dim); }
+.download-spark { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.download-spark svg { display: block; width: 100%; height: 56px; }
+.download-spark .area { fill: var(--accent); fill-opacity: .14; }
+.download-spark .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+@media (max-width: 1100px) { .download-featured-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } .download-spark { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .download-featured { grid-template-columns: minmax(0, 1fr); } .download-featured-cover { display: none; } }
+.download-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 24px; align-items: start; }
+.download-group { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.download-group h2 { margin: 0; font-family: var(--display); font-size: 16px; font-weight: 600; }
+.download-group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.download-group-head .link { font-size: 13px; color: var(--muted); }
+.download-count { margin-left: 6px; color: var(--dim); font-weight: 500; }
+.download-item { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px 16px; align-items: center; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--panel); }
+.download-item-cover { width: 48px; height: 72px; border-radius: 6px; }
+.download-item-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.download-item-main .download-title { overflow-wrap: anywhere; }
+.download-item-status { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.download-item-status.ok { color: var(--ok); }
+.download-item-status.bad { color: var(--bad); }
+.download-item-status.warn { color: var(--warn); }
+.download-item-actions { display: flex; align-items: center; gap: 6px; }
+.download-item-wide { grid-column: 1 / -1; }
+.download-details { font-size: 13px; }
+.download-details > summary { cursor: pointer; color: var(--muted); width: max-content; }
+.download-details > summary:hover { color: var(--text); }
+.download-details[open] { display: flex; flex-direction: column; gap: 10px; }
+.download-details[open] > summary { margin-bottom: 2px; }
+.download-places { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 36px; padding: 16px 20px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--panel); font-size: 13px; }
+.download-places-title { color: var(--muted); font-weight: 500; }
+.download-place { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.download-place-label { color: var(--muted); }
+.download-place .download-path { font: 12px var(--mono); color: var(--text); }
 
 /* Espace de diagnostic : tables, console SQL et inspecteurs. */
 .debug-page { display: flex; flex-direction: column; gap: 22px; }
@@ -135,7 +174,7 @@
 .virus-total p { margin: 0; }
 .virus-total-flagged { border-color: var(--bad); }
 .virus-total-details { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; font-size: 13px; color: var(--muted); }
-.download-title { border: 0; background: none; padding: 0; text-align: left; font-family: var(--display); font-weight: 600; font-size: 16px; }
+.download-title { border: 0; background: none; padding: 0; text-align: left; color: var(--text); font-family: var(--display); font-weight: 600; font-size: 14px; }
 .download-title:hover { text-decoration: underline; text-underline-offset: 2px; }
 .download-path { overflow-wrap: anywhere; }
 

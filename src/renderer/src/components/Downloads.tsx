@@ -1,77 +1,162 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { DownloadAction, DownloadTask } from '@shared/types'
-import { downloadPrimary } from '@shared/downloadControls'
+import { canStopDownload, downloadPrimary } from '@shared/downloadControls'
+import { canThumb, thumbUrl } from '@shared/thumbs'
 import { useApp } from '../lib/app'
 import { downloadBytes, downloadTitle, useDownloads } from '../lib/downloads'
+import { downloadEta, downloadPercent, duration, isProcessing, sparkline, speedHistory } from '../lib/downloadView'
 import { size } from '../lib/format'
+import { ActionMenu, type MenuAction } from './ActionMenu'
 import { Icon } from './Icon'
 import { VirusTotalStatus } from './VirusTotal'
 
-const labels = { downloading: 'Téléchargement en cours', paused: 'En pause', completed: 'Terminé', cancelled: 'Arrêté', error: 'Interrompu' }
-// Arrondi une seule fois, puis découpage : jamais « 60 s » ni « 1 h 60 min ».
-const duration = (seconds: number) => {
-  const s = Math.ceil(seconds), m = Math.ceil(s / 60)
-  return s < 60 ? `${s} s` : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`
-}
-
-export function DownloadProgress({ task, hidePath = false }: { task: DownloadTask; hidePath?: boolean }) {
-  const { run, go } = useApp()
+/** Lance une commande sur un transfert, puis relit la liste. */
+function useDownloadAction(task: DownloadTask) {
+  const { run } = useApp()
   const { refresh } = useDownloads()
   const [busy, setBusy] = useState(false)
-  const percent = task.total > 0 ? Math.min(100, task.received / task.total * 100) : undefined
-  const active = task.status === 'downloading' || task.status === 'paused'
-  const primary = downloadPrimary(task)
-  const importing = task.importStatus === 'waiting' || task.importStatus === 'checking' || task.importStatus === 'extracting' || task.importStatus === 'scanning'
-  async function action(action: DownloadAction) {
+  async function action(command: DownloadAction) {
     setBusy(true)
-    try { await run(window.api.downloadAction(task.id, action)); await refresh() } finally { setBusy(false) }
+    try { await run(window.api.downloadAction(task.id, command)); await refresh() } finally { setBusy(false) }
   }
-  return <div className="download-progress">
-    <div className="row between wrap"><strong>{task.notice && task.status === 'downloading' ? 'Préparation du téléchargement' : labels[task.status]}</strong><span className="mono">{percent === undefined ? 'Taille inconnue' : `${percent.toFixed(1)} %`}</span></div>
-    <progress aria-label={`Téléchargement de ${task.title}`} max={100} value={percent} />
-    <div className="row wrap muted download-stats">
-      <span>{downloadBytes(task.received)} / {task.total ? downloadBytes(task.total) : 'Taille inconnue'}</span>
-      <span>{task.status === 'downloading' ? `${downloadBytes(task.speed)}/s` : '—'}</span>
-      <span>{task.status === 'completed' ? 'Téléchargement terminé' : task.status === 'downloading' && task.speed > 0 && task.total > task.received ? `${duration((task.total - task.received) / task.speed)} restantes` : task.status === 'downloading' ? 'Calcul du temps restant…' : labels[task.status]}</span>
-    </div>
-    {task.error && <p className="download-error" role="alert">{task.error}</p>}
-    {task.notice && <p className="muted" role="status" style={{ margin: 0 }}>{task.notice}</p>}
-    {task.importMessage && <p role="status" className={task.importStatus === 'error' ? 'download-error' : task.importStatus === 'added' ? 'download-added' : 'muted'} style={{ margin: 0 }}>{task.importMessage}</p>}
-    {task.status === 'completed' && <VirusTotalStatus task={task} busy={busy} action={action} />}
-    {task.archiveIntegrity && <small className={task.archiveIntegrity === 'error' ? 'download-error' : 'muted'}>Intégrité de décompression : {task.archiveIntegrity === 'passed' ? 'extraction terminée sans erreur signalée' : task.archiveIntegrity === 'checking' ? 'contrôle en cours pendant l’extraction' : 'extraction échouée, contenu non ajouté'}</small>}
-    {task.archiveDeleted && <small className="muted">Archive supprimée après extraction réussie.</small>}
-    {task.archiveCleanupError && <p className="download-error">{task.archiveCleanupError}</p>}
-    <div className="row wrap">
-      {primary && <button className="btn btn-sm" disabled={busy} onClick={() => action(primary.action)}>{primary.label}</button>}
-      {(active || (task.status === 'error' && task.resumable)) && <button className="btn btn-sm" disabled={busy} onClick={() => action('cancel')}>Arrêter</button>}
-      {task.status === 'completed' && <button className="btn btn-sm" disabled={busy} onClick={() => action('show')}><Icon name="folder" size={15} /> {task.archiveDeleted ? 'Ouvrir le dossier du jeu' : 'Afficher le fichier'}</button>}
-      {task.status === 'completed' && !task.gameId && <button className="btn btn-sm" disabled={busy || importing} onClick={() => action('import')}>{importing ? 'Traitement en cours…' : 'Extraire et scanner'}</button>}
-      {task.status === 'completed' && !task.gameId && task.importStatus === 'blocked' && <button className="btn btn-sm" disabled={busy || importing} onClick={() => action('import-unverified')}>Extraire malgré l’avertissement…</button>}
-      {task.gameId && <button className="btn btn-sm btn-primary" onClick={() => go({ page: 'game', id: task.gameId! })}>Voir dans ma bibliothèque</button>}
-      {task.status === 'error' && <button className="btn btn-sm" disabled={busy} onClick={() => action('host')}><Icon name="external" size={15} /> Ouvrir l’hébergeur</button>}
-      <button className="btn btn-sm download-remove" disabled={busy || importing} title={importing ? 'Attends la fin du traitement' : undefined} onClick={() => action('remove')}><Icon name="trash" size={15} /> Supprimer</button>
-    </div>
-    {!hidePath && <small className="dim selectable download-path">{task.archiveDeleted ? `Dossier du jeu : ${task.gameFolder}` : `Fichier : ${task.path}`}</small>}
+  return { busy, action }
+}
+
+/** Jaquette du jeu téléchargé (vignette réduite quand c'est possible), sinon un aplat avec une manette. */
+function DownloadCover({ src, className }: { src?: string; className: string }) {
+  const [failed, setFailed] = useState<string>()
+  const shown = src && failed !== src ? src : undefined
+  return <div className={className} aria-hidden="true">
+    {shown ? <img src={canThumb(shown) ? thumbUrl(shown, 240) : shown} alt="" decoding="async" onError={() => setFailed(shown)} /> : <Icon name="gamepad" size={20} />}
   </div>
+}
+
+/** « 24,6 Mo/s » : le nombre en grand, l'unité plus petite ; un pourcentage reste entier. */
+function Big({ value }: { value: string }) {
+  const at = value.lastIndexOf(' ')
+  if (at < 0 || value.endsWith('%') || /\d/.test(value.slice(at + 1))) return <b>{value}</b>
+  return <b>{value.slice(0, at)} <small>{value.slice(at + 1)}</small></b>
+}
+
+const hour = (date: Date) => date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+
+/** Le transfert mis en avant en haut de la page : avancement, débit, temps restant et courbe du débit récent. */
+export function DownloadFeatured({ task, cover }: { task: DownloadTask; cover?: string }) {
+  const { go } = useApp()
+  const { busy, action } = useDownloadAction(task)
+  const percent = downloadPercent(task)
+  const primary = downloadPrimary(task)
+  const eta = downloadEta(task)
+  const curve = sparkline(speedHistory(task.id))
+  const paused = task.status === 'paused'
+  return <section className="download-featured" aria-label="Transfert en cours">
+    <DownloadCover src={cover} className="download-featured-cover" />
+    <div className="download-featured-body">
+      <div className="download-featured-head">
+        <div className="download-filename">
+          <span className="muted">{paused ? 'En pause' : task.notice ? 'Préparation du téléchargement' : 'Téléchargement en cours'}</span>
+          <h2><button className="download-title" onClick={() => go({ page: 'discoverGame', title: task.title })}>{task.title}</button></h2>
+          <span className="download-file selectable">{task.name}{task.gameFolder ? ` · ${task.gameFolder}` : ''}</span>
+        </div>
+        <div className="row">
+          {primary && <button className="btn" disabled={busy} onClick={() => action(primary.action)}><Icon name={primary.action === 'pause' ? 'pause' : 'play'} size={16} />{primary.label}</button>}
+          {canStopDownload(task) && <button className="btn" disabled={busy} onClick={() => action('cancel')}>Arrêter</button>}
+          <button className="btn btn-icon download-delete" aria-label="Supprimer" title="Supprimer" disabled={busy} onClick={() => action('remove')}><Icon name="trash" size={16} /></button>
+        </div>
+      </div>
+      <progress className={'download-bar' + (paused ? ' paused' : '')} aria-label={`Téléchargement de ${task.title}`} max={100} value={percent} />
+      <div className="download-featured-stats">
+        <div className="download-stat"><Big value={percent === undefined ? '—' : `${percent} %`} /><span>{downloadBytes(task.received)} / {task.total ? downloadBytes(task.total) : 'taille inconnue'}</span></div>
+        <div className="download-stat"><Big value={task.status === 'downloading' ? `${downloadBytes(task.speed)}/s` : '—'} /><span>{paused ? 'En pause' : 'Débit actuel'}</span></div>
+        <div className="download-stat"><Big value={eta ? duration(eta.seconds) : '—'} /><span>{eta ? `Fin vers ${hour(eta.end)}` : 'Temps restant'}</span></div>
+        {curve && <figure className="download-spark">
+          <svg viewBox="0 0 300 56" preserveAspectRatio="none" role="img" aria-label={`Débit entre ${downloadBytes(curve.min)}/s et ${downloadBytes(curve.max)}/s`}><path className="area" d={curve.area} /><path className="line" d={curve.line} /></svg>
+          <figcaption>{curve.minutes >= 5 ? 'Débit, 5 dernières minutes' : curve.minutes === 1 ? 'Débit, dernière minute' : `Débit, ${curve.minutes} dernières minutes`}</figcaption>
+        </figure>}
+      </div>
+      {task.notice && <p className="muted" role="status">{task.notice}</p>}
+      {task.error && <p className="download-error" role="alert">{task.error}</p>}
+    </div>
+  </section>
+}
+
+const STEPS: Record<string, string> = { waiting: 'En attente des fichiers', checking: 'Vérification VirusTotal', extracting: 'Extraction', scanning: 'Ajout à la bibliothèque' }
+
+/** Une carte de « À suivre » ou de « Terminés » : jaquette, état en une ligne, commande utile, le reste dans « … ». */
+export function DownloadItem({ task, cover }: { task: DownloadTask; cover?: string }) {
+  const { go } = useApp()
+  const { busy, action } = useDownloadAction(task)
+  const percent = downloadPercent(task)
+  const primary = downloadPrimary(task)
+  const processing = isProcessing(task)
+  const completed = task.status === 'completed'
+  const amount = `${downloadBytes(task.received)} / ${task.total ? downloadBytes(task.total) : '?'}`
+  const weight = downloadBytes(task.total || task.received)
+  const step = processing ? STEPS[task.importStatus ?? ''] ?? (task.archiveIntegrity === 'checking' ? 'Extraction' : 'Vérification VirusTotal') : undefined
+  let status: ReactNode
+  let tone = ''
+  if (task.status === 'downloading') status = task.notice ?? <>Téléchargement{percent !== undefined && ` · ${percent} %`} · {amount}{task.speed > 0 && ` · ${downloadBytes(task.speed)}/s`}</>
+  else if (task.status === 'paused') status = <><span>En pause</span>{percent !== undefined && ` · ${percent} %`} · {amount}</>
+  else if (task.status === 'error') { tone = 'bad'; status = `Interrompu${percent ? ` à ${percent} %` : ''} : ${task.error ?? 'erreur inconnue'}` }
+  else if (task.status === 'cancelled') status = `Arrêté${percent ? ` à ${percent} %` : ''}`
+  else if (step) status = task.importMessage || `${step} en cours…`
+  else if (task.gameId) { tone = 'ok'; status = <><Icon name="check" size={14} />Ajouté à ta bibliothèque · {weight}</> }
+  else if (task.importStatus === 'blocked') { tone = 'warn'; status = 'Vérification nécessaire avant l’extraction' }
+  else if (task.importStatus === 'error') { tone = 'bad'; status = 'Importation interrompue' }
+  else status = `Téléchargé · ${weight}`
+  const note = !processing && task.importMessage && ['blocked', 'error', 'manual'].includes(task.importStatus ?? '') ? task.importMessage : undefined
+  const bar = percent !== undefined && ['downloading', 'paused', 'error', 'cancelled'].includes(task.status)
+  const stoppable = canStopDownload(task)
+  const menu: MenuAction[] = [
+    ...(completed ? [{ label: task.archiveDeleted ? 'Ouvrir le dossier du jeu' : 'Afficher le fichier', icon: 'folder' as const, action: () => action('show') }] : []),
+    ...(completed && !task.gameId && task.importStatus === 'blocked' ? [{ label: 'Extraire malgré l’avertissement…', icon: 'warn' as const, disabled: busy, action: () => action('import-unverified') }] : []),
+    ...(stoppable ? [{ label: 'Arrêter', icon: 'stop' as const, disabled: busy, action: () => action('cancel') }] : []),
+    { label: 'Supprimer', icon: 'trash', danger: true, separator: completed || stoppable, disabled: busy || processing, action: () => action('remove') }
+  ]
+  return <article className="download-item">
+    <DownloadCover src={cover} className="download-item-cover" />
+    <div className="download-item-main">
+      <button className="download-title" onClick={() => go({ page: 'discoverGame', title: task.title })}>{task.title}</button>
+      {bar && <progress className={'download-bar' + (task.status === 'error' ? ' bad' : task.status === 'downloading' ? '' : ' paused')} aria-label={`Téléchargement de ${task.title}`} max={100} value={percent} />}
+      <span className={'download-item-status' + (tone ? ' ' + tone : '')} role={tone === 'bad' ? 'alert' : undefined}>{status}</span>
+      {note && <span className={'download-item-status' + (task.importStatus === 'error' ? ' bad' : '')}>{note}</span>}
+    </div>
+    <div className="download-item-actions">
+      {primary && (task.status === 'downloading' || task.status === 'paused'
+        ? <button className="btn btn-sm btn-icon" aria-label={primary.action === 'pause' ? 'Mettre en pause' : 'Reprendre'} title={primary.label} disabled={busy} onClick={() => action(primary.action)}><Icon name={primary.action === 'pause' ? 'pause' : 'play'} size={15} /></button>
+        : <button className="btn btn-sm" disabled={busy} onClick={() => action(primary.action)}>{primary.label}</button>)}
+      {task.gameId && <button className="btn btn-sm btn-primary" onClick={() => go({ page: 'game', id: task.gameId! })}>Voir le jeu</button>}
+      {completed && !task.gameId && !processing && <button className="btn btn-sm" disabled={busy} onClick={() => action('import')}>Extraire et scanner</button>}
+      {task.status === 'error' && <button className="btn btn-sm btn-icon" aria-label="Ouvrir l’hébergeur" title="Ouvrir l’hébergeur" disabled={busy} onClick={() => action('host')}><Icon name="external" size={15} /></button>}
+      <ActionMenu small label={<Icon name="more" size={16} />} ariaLabel={`Autres actions : ${task.title}`} items={menu} />
+    </div>
+    {task.archiveIntegrity === 'error' && <p className="download-error download-item-wide">Intégrité de décompression : extraction échouée, contenu non ajouté.</p>}
+    {task.archiveCleanupError && <p className="download-error download-item-wide">{task.archiveCleanupError}</p>}
+    {completed && <details className="download-details download-item-wide" open={task.virusTotal?.status === 'flagged' || task.importStatus === 'blocked' || undefined}>
+      <summary>Vérification et fichier</summary>
+      <VirusTotalStatus task={task} busy={busy} action={action} />
+      {task.archiveIntegrity && task.archiveIntegrity !== 'error' && <small className="muted">Intégrité de décompression : {task.archiveIntegrity === 'passed' ? 'extraction terminée sans erreur signalée' : 'contrôle en cours pendant l’extraction'}</small>}
+      {task.archiveDeleted && <small className="muted">Archive supprimée après extraction réussie.</small>}
+      <small className="dim selectable download-path">{task.archiveDeleted ? `Dossier du jeu : ${task.gameFolder}` : `Fichier : ${task.path}`}</small>
+    </details>}
+  </article>
 }
 
 const FOLDER_HELP = 'Pour les jeux PC, un sous-dossier est créé par jeu. Après extraction et scan réussis, les archives sont supprimées. Le jeu est ajouté automatiquement si un exécutable jouable est trouvé ; un installateur doit d’abord être installé. Les jeux Switch utilisent leur dossier configuré dans Paramètres › Émulation.'
 
-/** Dossier des téléchargements. `compact` : une ligne de la carte « Emplacements » (page Téléchargements), l'explication en infobulle. */
+/** Dossier des téléchargements. `compact` : un dossier de la bande « Emplacements » (page Téléchargements), l'explication en infobulle. */
 export function DownloadFolder({ compact = false }: { compact?: boolean }) {
   const { state, run } = useApp()
   const [busy, setBusy] = useState(false)
   const folder = state.settings.downloadFolder
   const choose = async () => { setBusy(true); try { await run(window.api.chooseDownloadFolder()) } finally { setBusy(false) } }
-  if (compact) return <div className="download-place" title={FOLDER_HELP}>
-    <span className="download-place-label"><Icon name="folder" size={16} /> Jeux PC</span>
+  if (compact) return <span className="download-place" title={FOLDER_HELP}>
+    <span className="download-place-label">Jeux PC</span>
     <span className="selectable download-path">{folder || 'Aucun dossier choisi'}</span>
-    <span className="download-place-actions">
-      <button className="link" disabled={busy} onClick={choose}>{folder ? 'Changer' : 'Choisir un dossier'}</button>
-      {folder && <button className="link" onClick={() => run(window.api.openFolder(folder))}>Ouvrir</button>}
-    </span>
-  </div>
+    <button className="link" disabled={busy} onClick={choose}>{folder ? 'Changer' : 'Choisir un dossier'}</button>
+    {folder && <button className="link" onClick={() => run(window.api.openFolder(folder))}>Ouvrir</button>}
+  </span>
   return <section className="download-card" aria-label="Dossier de téléchargement">
     <div className="row between wrap"><div className="download-filename"><strong>Dossier de téléchargement</strong><span className="mono selectable download-path">{folder || 'Choisis un dossier pour tes jeux'}</span></div>
       <div className="row wrap"><button className="btn" disabled={busy} onClick={choose}><Icon name="folder" size={16} />{folder ? 'Changer de dossier' : 'Choisir un dossier'}</button>{folder && <button className="btn" onClick={() => run(window.api.openFolder(folder))}>Ouvrir</button>}</div>
