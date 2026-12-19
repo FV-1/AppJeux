@@ -95,11 +95,20 @@ export async function steamController(appId: number): Promise<{ support: Control
 }
 
 export interface SteamArt {
+  /** Vraie jaquette verticale (600×900) ; absente quand Steam n'a que son image fabriquée (« portrait.png »). */
   cover?: string
+  /** Affiche verticale de la boutique (« hero capsule », ~750×900) : vraie image, à défaut de jaquette. */
+  portrait?: string
   hero?: string
   header?: string
   capsule?: string
 }
+
+/**
+ * « portrait.png » : jaquette que Steam fabrique lui-même quand le studio n'en a jamais fourni.
+ * C'est l'image horizontale du jeu collée en haut, avec le reste de la hauteur étiré ou flou : pas une jaquette.
+ */
+export const isGeneratedSteamCover = (url?: string): boolean => !!url && /\/portrait\.png(\?|$)/i.test(url)
 
 /**
  * Adresses réelles des visuels Steam. Les jeux récents n'ont plus d'image à l'ancienne adresse
@@ -122,8 +131,10 @@ export async function steamArt(appIds: number[]): Promise<Map<number, SteamArt>>
       if (!id || !a?.asset_url_format) continue
       const url = (file?: string) =>
         file ? `https://shared.akamai.steamstatic.com/store_item_assets/${a.asset_url_format.replace('${FILENAME}', file)}` : undefined
+      const cover = url(a['library_capsule_2x'] ?? a['library_capsule'])
       out.set(id, {
-        cover: url(a['library_capsule_2x'] ?? a['library_capsule']),
+        cover: isGeneratedSteamCover(cover) ? undefined : cover,
+        portrait: url(a['hero_capsule_2x'] ?? a['hero_capsule']),
         hero: url(a['library_hero_2x'] ?? a['library_hero']),
         header: url(a['header'] ?? a['header_2x']),
         capsule: url(a['main_capsule'] ?? a['main_capsule_2x'])
@@ -698,6 +709,7 @@ export async function buildFiche(s: Settings, match: MatchResult): Promise<{ fic
     if (art?.cover) images.cover.push(art.cover)
     if (art?.hero) images.hero.push(art.hero)
     images.cover.push(`${STEAM_CDN}/${steamAppId}/library_600x900_2x.jpg`, `${STEAM_CDN}/${steamAppId}/library_600x900.jpg`)
+    if (art?.portrait) images.cover.push(art.portrait)
     images.hero.push(`${STEAM_CDN}/${steamAppId}/library_hero.jpg`)
     images.logo.push(`${STEAM_CDN}/${steamAppId}/logo.png`)
     if (d?.header_image) images.hero.push(d.header_image)

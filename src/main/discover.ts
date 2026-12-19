@@ -10,7 +10,7 @@ import { sameGame, similarity, steamRequirements, titleVariants } from './naming
 import { sanitizeHtml } from './sanitize'
 import { playModes } from '@shared/genres'
 import { debugFetch } from './debugLog'
-import { htmlToText, igdbLookup, sgdbArt, steamArt, steamTrailersFrom, type SteamArt, type SteamMovie } from './sources'
+import { htmlToText, igdbLookup, isGeneratedSteamCover, sgdbArt, steamArt, steamTrailersFrom, type SteamArt, type SteamMovie } from './sources'
 
 const UA = { 'User-Agent': 'AppJeux/0.1 (launcher personnel)' }
 const STORE = 'https://store.steampowered.com/api'
@@ -56,6 +56,11 @@ export class Discover {
           if ((c.matching ?? 1) < MATCHING && it.notFound) {
             it.notFound = undefined
             it.otherChecked = undefined
+          }
+          // Jaquette fabriquée par Steam (image horizontale sur un fond étiré) : visuels cherchés à nouveau.
+          if (isGeneratedSteamCover(it.cover)) {
+            it.cover = undefined
+            it.artChecked = undefined
           }
           cached.set(it.title, it)
         }
@@ -130,12 +135,13 @@ export class Discover {
   }
 
   /**
-   * Visuels Steam à leur adresse réelle (les jeux récents n'ont plus rien à l'ancienne adresse),
-   * puis SteamGridDB pour les jeux qui n'ont toujours pas de jaquette.
+   * Visuels Steam à leur adresse réelle (les jeux récents n'ont plus rien à l'ancienne adresse).
+   * Sans vraie jaquette Steam : SteamGridDB, puis l'affiche verticale de la boutique Steam.
    */
   private async fillArt(): Promise<void> {
     const todo = this.items.filter((i) => i.appId && !i.artChecked)
     if (!todo.length) return
+    const portraits = new Map<DiscoverItem, string>()
     for (let i = 0; i < todo.length; i += 50) {
       const chunk = todo.slice(i, i + 50)
       const art = await steamArt(chunk.map((x) => x.appId!))
@@ -143,13 +149,15 @@ export class Discover {
         const a = art.get(item.appId!)
         item.cover = a?.cover
         item.header = a?.header ?? a?.capsule
+        if (a?.portrait) portraits.set(item, a.portrait)
       }
       this.emit()
       await sleep(SPACING_MS)
     }
     const s = this.settings()
     for (const item of todo) {
-      if (!item.cover && s.steamGridDbKey) item.cover = (await sgdbArt(s, item.name ?? item.title, item.appId)).cover
+      if (!item.cover && s.steamGridDbKey) item.cover = (await sgdbArt(s, item.name ?? item.title, item.appId).catch(() => ({ cover: undefined }))).cover
+      if (!item.cover) item.cover = portraits.get(item)
       item.artChecked = true
     }
     this.emit()
@@ -288,7 +296,7 @@ export class Discover {
       publishers: d.publishers ?? [],
       releaseDate: d.release_date?.date,
       header: d.header_image,
-      cover: art?.cover ?? `${cdn}/library_600x900.jpg`,
+      cover: art?.cover ?? art?.portrait ?? `${cdn}/library_600x900.jpg`,
       hero: art?.hero ?? `${cdn}/library_hero.jpg`,
       logo: `${cdn}/logo.png`,
       screenshots: (d.screenshots ?? []).slice(0, 12).map((s) => s.path_full),
