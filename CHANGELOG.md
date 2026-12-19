@@ -4,6 +4,10 @@
 
 ## Non publié
 
+## 0.9.27 — 19/12/2026
+
+Découvrir : plus de fausses jaquettes fabriquées par Steam (image horizontale sur fond flou), par exemple Call of Duty Modern Warfare Remastered : vraie jaquette SteamGridDB ou affiche officielle Steam à la place.
+
 - Découvrir : plus de fausses jaquettes. Pour les jeux dont le studio n’a jamais fourni de jaquette, Steam en fabrique une (l’image horizontale du jeu collée en haut, le reste étiré et flou), par exemple Call of Duty Modern Warfare Remastered, Five Nights at Freddy’s ou Fear & Hunger. Ces 37 jeux reçoivent maintenant une vraie jaquette SteamGridDB, sinon l’affiche verticale de la boutique Steam, sinon leur image horizontale recadrée avec le nom du jeu. La même règle vaut pour la fiche d’un jeu ajouté à la bibliothèque depuis Steam.
 
 ## 0.9.26 — 19/12/2026
