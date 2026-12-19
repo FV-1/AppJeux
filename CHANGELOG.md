@@ -4,6 +4,15 @@
 
 ## Non publié
 
+- Mode manette, thème PS5 : « Voir la fiche complète » du menu « … » ouvre le nouvel écran « À propos du jeu », à l’Accueil comme dans la Bibliothèque, au lieu de l’ancienne fiche à onglets.
+- Mode manette, thème PS5 : l’écran Captures montre d’abord les vidéos du jeu (bande-annonce, gameplay), lues en plein écran avec le son : A met en pause, LT / RT reculent ou avancent de 10 s, ← → passent aux images. La carte Captures indique le nombre de vidéos et d’images. Aller sur les dernières captures ne fait plus glisser tout l’écran (ce qui faisait apparaître un morceau d’écran sur la droite).
+- Mode manette, Découvrir : ↑ depuis la première rangée ouvre une barre de filtres (tout, liste de souhaits, Solo, Multijoueur, Coop, puis les genres : Action, Aventure, Course automobile…). Les façons de jouer sont relues une fois sur Steam pour les jeux déjà connus. Les avertissements de contenu de Steam (Violence, Gore…) ne comptent plus comme des genres, ici comme dans le reste de l’appli.
+- Mode manette, thème PS5 : dans Découvrir, A (✕) ouvre la fiche du jeu, comme une page de la boutique de la console, au lieu de le télécharger : image et logo, Télécharger (ou Installer / Voir sur Steam) et la liste de souhaits, puis en descendant les vidéos et captures, la présentation, les infos (développeur, sortie, genres, modes, taille, Metacritic…) et la config requise avec le verdict de ton PC. Un jeu en plusieurs fichiers propose le choix du fichier.
+- Mode manette, Paramètres › Son › Sortie audio : choix du périphérique de sortie de Windows et réglage du volume (← →, A coupe le son), comme dans le centre de contrôle.
+- Mode manette, Cartes : la descente dans l’album et dans une Série glisse au lieu de sauter d’une rangée, et la carte choisie (agrandie) n’est plus coupée sous le titre du jeu.
+- Mode manette : passer de Cartes à Téléchargements ou de Statistiques à Paramètres ne fait plus apparaître l’écran décalé d’une demi-largeur avant qu’il saute à sa place.
+- Mode manette, Téléchargements : plus de pastilles Jouer / Effacer l’historique en double au-dessus de la liste, les commandes restent dans la légende en bas à droite.
+
 ## 0.9.24 — 19/12/2026
 
 Mode manette (thème PS5) : chaque carte du jeu ouvre son propre écran plein, dont on ne sort que par Retour. Ta progression, À propos, Captures, Config requise et Collections sont refaits pour se lire de loin.

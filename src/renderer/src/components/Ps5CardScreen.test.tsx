@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, render } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeApi } from '../test/api'
 import type { Game } from '@shared/types'
 import type { Verdict } from '@shared/compat'
 import type { LegendItem } from '../lib/padLegend'
@@ -19,6 +20,16 @@ function screenOf(kind: Ps5CardKind, g: Game, collections: CollectionChoice[] = 
 }
 
 afterEach(() => vi.useRealTimers())
+/** Laisse arriver la liste des vidéos (promesses en chaîne). */
+const flush = async () => {
+  for (let k = 0; k < 5; k++) await act(async () => undefined)
+}
+
+/** Vidéos renvoyées pour les jeux (aucune par défaut). */
+const trailers = vi.fn<(id: string) => Promise<unknown[]>>(async () => [])
+beforeEach(() => void fakeApi({ gameTrailers: (id: string) => trailers(id) }))
+HTMLMediaElement.prototype.play = vi.fn(async () => undefined)
+HTMLMediaElement.prototype.pause = vi.fn()
 
 describe('Écran de la carte Collections', () => {
   it('↓ puis A coche ou décoche la collection choisie, X la renomme ; la légende suit la ligne', () => {
@@ -44,10 +55,13 @@ describe('Écran de la carte Collections', () => {
 })
 
 describe('Écran de la carte Captures', () => {
-  it('← → changent de capture en boucle ; la bande de vignettes se cache après un moment', () => {
+  it('← → changent de capture en boucle ; la bande de vignettes se cache après un moment', async () => {
     vi.useFakeTimers()
     const g = game({ fiche: { screenshots: ['1.jpg', '2.jpg', '3.jpg'], genres: [], developers: [], publishers: [] } as unknown as Game['fiche'] })
     const { container, press, legend } = screenOf('captures', g)
+    // Rien ne s'affiche avant de savoir s'il y a des vidéos (elles passent devant les images).
+    expect(container.querySelector('.ps5-cv-count')).toBeNull()
+    await flush()
     expect(container.querySelector('.ps5-cv-count')?.textContent).toBe('1 / 3')
     expect(legend()).toEqual(['Image', 'Retour'])
     press('left')
@@ -59,6 +73,23 @@ describe('Écran de la carte Captures', () => {
     press('right')
     expect(container.querySelector('.ps5-cv-count')?.textContent).toBe('1 / 3')
     expect(container.querySelector('.ps5-cv-strip.hide')).toBeNull()
+  })
+
+  it('les vidéos du jeu passent avant les captures : A met en pause, LT RT avancent ou reculent', async () => {
+    trailers.mockResolvedValueOnce([{ name: 'Bande-annonce', thumb: 't.jpg', hls: 'v.m3u8' }, { name: 'Sans flux', thumb: 'y.jpg', youtube: 'abc' }])
+    const g = game({ id: 'avec-video', fiche: { screenshots: ['1.jpg', '2.jpg'], genres: [], developers: [], publishers: [] } as unknown as Game['fiche'] })
+    const { container, press, legend } = screenOf('captures', g)
+    await flush()
+    expect(container.querySelector('.ps5-cv-count')?.textContent).toBe('Bande-annonce1 / 3')
+    expect(container.querySelector('video.ps5-cv-video')?.getAttribute('poster')).toBe('t.jpg')
+    expect(container.querySelectorAll('.ps5-cv-strip button.video')).toHaveLength(1)
+    expect(legend()).toEqual(['Pause', '± 10 s', 'Média', 'Retour'])
+    press('a')
+    expect(legend()).toEqual(['Lecture', '± 10 s', 'Média', 'Retour'])
+    press('right')
+    expect(container.querySelector('video')).toBeNull()
+    expect(container.querySelector('.ps5-cv-shot')?.getAttribute('src')).toBe('1.jpg')
+    expect(legend()).toEqual(['Image', 'Retour'])
   })
 })
 

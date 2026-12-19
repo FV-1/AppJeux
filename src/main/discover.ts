@@ -8,6 +8,7 @@ import type { DiscoverDetails, DiscoverItem, DiscoverState, Settings } from '@sh
 import titles from '../../data/decouvrir-titres.json'
 import { sameGame, similarity, steamRequirements, titleVariants } from './naming'
 import { sanitizeHtml } from './sanitize'
+import { playModes } from '@shared/genres'
 import { debugFetch } from './debugLog'
 import { htmlToText, igdbLookup, sgdbArt, steamArt, steamTrailersFrom, type SteamArt, type SteamMovie } from './sources'
 
@@ -170,15 +171,17 @@ export class Discover {
   }
 
   private async fillDetailsNow(): Promise<void> {
-    const todo = this.items.filter((i) => i.appId && !i.detailsChecked)
+    // Les façons de jouer (Solo, Multijoueur, Coop) sont venues après les genres : relues une fois pour les jeux déjà vus.
+    const todo = this.items.filter((i) => i.appId && (!i.detailsChecked || !i.modes))
     let sinceSave = 0
     for (const item of todo) {
       try {
-        const r = await getJson<Record<string, { success: boolean; data?: { genres?: { description: string }[]; pc_requirements?: unknown } }>>(
-          `${STORE}/appdetails?appids=${item.appId}&filters=basic,genres&l=french&cc=FR`
+        const r = await getJson<Record<string, { success: boolean; data?: { genres?: { description: string }[]; categories?: { description: string }[]; pc_requirements?: unknown } }>>(
+          `${STORE}/appdetails?appids=${item.appId}&filters=basic,genres,categories&l=french&cc=FR`
         )
         const d = r[String(item.appId)]?.data
         item.genres = d?.genres?.map((g) => g.description) ?? []
+        item.modes = playModes(d?.categories?.map((c) => c.description))
         item.requirements = steamRequirements(d?.pc_requirements)
         item.detailsChecked = true
       } catch (err) {

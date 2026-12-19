@@ -11,6 +11,7 @@ import { Icon, type IconName } from './Icon'
 import { BatteryBadge, type Battery, type MenuItem } from './PadExtras'
 import type { PanelItem } from './PadViews'
 import type { Ps5CardKind } from './Ps5CardScreen'
+import { mediaCount } from './PadMedia'
 
 /** Carte d'activité sous les boutons du jeu (temps de jeu, présentation, captures…). */
 export interface Ps5Card {
@@ -35,7 +36,7 @@ export interface Ps5Collection {
  * Cartes d'activité du jeu choisi ; chacune ouvre l'écran qui en dit plus. « Ta progression » montre la Série de
  * cartes du jeu comme la console montre ses trophées (pourcentage et barre), sinon le temps de jeu.
  */
-export function ps5Cards(g: Game, open: (kind: Ps5CardKind) => void, collection?: Ps5Collection | null): Ps5Card[] {
+export function ps5Cards(g: Game, open: (kind: Ps5CardKind) => void, collection?: Ps5Collection | null, videos = 0): Ps5Card[] {
   const f = g.fiche
   const shots = f?.screenshots ?? []
   const time = g.playtimeSec ? `${playtime(g.playtimeSec)} de jeu` : 'Jamais joué'
@@ -58,7 +59,8 @@ export function ps5Cards(g: Game, open: (kind: Ps5CardKind) => void, collection?
       image: visual(g, 'hero'),
       run: () => open('about')
     },
-    ...(shots.length ? [{ key: 'captures', label: 'Captures', value: `${shots.length} image${shots.length > 1 ? 's' : ''}`, image: shots[0], run: () => open('captures') }] : []),
+    // Vidéos (bande-annonce, gameplay) et captures ; le nombre de vidéos s'ajoute dès qu'il est connu.
+    ...(shots.length || videos ? [{ key: 'captures', label: 'Captures', value: mediaCount(videos, shots.length), image: shots[0], run: () => open('captures') }] : []),
     ...(f?.requirements ? [{ key: 'config', label: 'Config requise', value: 'Ce qu’il faut pour jouer', run: () => open('config') }] : []),
     { key: 'collections', label: 'Collections', value: g.collectionIds?.length ? `Dans ${g.collectionIds.length} collection${g.collectionIds.length > 1 ? 's' : ''}` : 'Ajouter à une collection', run: () => open('collections') }
   ]

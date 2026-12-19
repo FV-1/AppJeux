@@ -252,7 +252,10 @@
 .cards-kinds { margin-top: -8px; }
 
 /* ---------- Mode manette ---------- */
-.pad-cards-viewport { overflow-y: auto; padding: 12px 6px 40px; }
+/* Place au-dessus et au-dessous de la carte choisie (agrandie, avec son contour) : le défilement s'arrête avant le titre
+   et avant le fondu du bas. */
+.pad-cards-viewport { overflow-y: auto; padding: 30px 6px 40px; scroll-padding: 30px 0 120px; scrollbar-width: none; }
+.pad-cards-viewport::-webkit-scrollbar { display: none; }
 .pad-cards .cards-album, .pad-cards .cards-grid { gap: 26px; }
 .pad-cards .cards-series-info b { font-size: 18px; }
 .pad-cards .cards-series-meta { font-size: 15px; }

@@ -27,7 +27,18 @@ const IGDB_GENRES: Record<string, string> = {
   MOBA: 'MOBA'
 }
 
-const NOT_GENRES = new Set(['accès anticipé', 'early access', 'gratuit', 'free to play', 'free-to-play'])
+/** Façons de jouer, d'après les fonctionnalités Steam (« Solo », « JcJ en ligne », « Coop en ligne »…). */
+export const PLAY_MODES = ['Solo', 'Multijoueur', 'Coop'] as const
+
+export function playModes(categories: string[] | undefined): string[] {
+  const c = (categories ?? []).map((x) => x.toLowerCase())
+  return PLAY_MODES.filter((m) =>
+    m === 'Solo' ? c.some((x) => x === 'solo' || x === 'single-player') : m === 'Coop' ? c.some((x) => /coop|co-op/.test(x)) : c.some((x) => /multijoueur|multi-player|multiplayer|jcj|pvp|mmo/.test(x))
+  )
+}
+
+// Steam range aussi parmi les genres des avertissements de contenu (Violence, Gore…) : ce ne sont pas des genres.
+const NOT_GENRES = new Set(['accès anticipé', 'early access', 'gratuit', 'free to play', 'free-to-play', 'violence', 'violent', 'gore', 'nudité', 'nudity', 'contenu sexuel', 'sexual content'])
 
 /** Genres traduits, sans doublon ni mention qui n'est pas un genre. */
 export function normalizeGenres(genres: string[] | undefined): string[] {

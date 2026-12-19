@@ -1,29 +1,30 @@
 // Mode manette : onglets Découvrir (catalogue et liste de souhaits) et Téléchargements (progression, pause).
 // La sélection et les commandes restent dans BigPicture ; ce fichier fournit les données et l'affichage.
 import { LARGE_COVER_SIZES } from '@shared/thumbs'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { normalizeGenres, PLAY_MODES } from '@shared/genres'
 import type { DiscoverItem, DiscoverState, DownloadSource, DownloadTask } from '@shared/types'
 import { downloadBytes, downloadTitle, useDownloads } from '../lib/downloads'
 import { Cover } from './common'
 import { PadBtn } from './PadExtras'
 import type { PadStyle } from '../lib/gamepad'
 import { useGridWindow } from '../lib/padGrid'
-import { canClearDownloadHistory, canStopDownload, downloadPrimary } from '@shared/downloadControls'
+import type { Chip } from './PadViews'
 
 const STEAM_CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
 
-export type PadDiscoverFilter = 'wish' | 'all'
-export const PAD_DISCOVER_FILTERS: [PadDiscoverFilter, string][] = [
-  ['wish', 'Liste de souhaits'],
-  ['all', 'Tout le catalogue']
-]
+/** 'all', 'wish' (liste de souhaits), 'm:<façon de jouer>' (Solo, Multijoueur, Coop) ou 'g:<genre>'. */
+export type PadDiscoverFilter = string
 
 /** Dernier état de Découvrir reçu : l'onglet s'affiche aussitôt en y revenant, puis se met à jour. */
 let discoverCache: DiscoverState | null = null
 const byTitle = new Intl.Collator('fr')
 
-/** Jeux de Découvrir pour le mode manette (trouvés sur Steam et encore en vente), selon le filtre. */
-export function usePadDiscover(filter: PadDiscoverFilter, wishlist: number[], active: boolean): DiscoverItem[] {
+/**
+ * Jeux de Découvrir pour le mode manette (trouvés sur Steam et encore en vente), selon le filtre, et les filtres
+ * proposés : tout, liste de souhaits, façons de jouer, puis les genres du plus courant au plus rare.
+ */
+export function usePadDiscover(filter: PadDiscoverFilter, wishlist: number[], active: boolean): { items: DiscoverItem[]; chips: Chip[] } {
   const [d, setD] = useState<DiscoverState | null>(discoverCache)
   useEffect(() => {
     if (!active) return
@@ -34,12 +35,30 @@ export function usePadDiscover(filter: PadDiscoverFilter, wishlist: number[], ac
     void window.api.discoverState().then(keep, () => undefined)
     return window.api.onDiscover(keep)
   }, [active])
-  return useMemo(() => {
-    const wish = new Set(wishlist)
-    const items = (d?.items ?? []).filter((i) => i.appId && !i.delisted && !i.notFound)
-    if (filter === 'wish') return items.filter((i) => wish.has(i.appId!))
-    return [...items].sort((a, b) => byTitle.compare(a.name ?? a.title, b.name ?? b.title))
-  }, [d, filter, wishlist])
+  const all = useMemo(
+    () => (d?.items ?? []).filter((i) => i.appId && !i.delisted && !i.notFound).sort((a, b) => byTitle.compare(a.name ?? a.title, b.name ?? b.title)),
+    [d]
+  )
+  const chips = useMemo<Chip[]>(() => {
+    const genres = new Map<string, number>()
+    for (const i of all) for (const g of normalizeGenres(i.genres)) genres.set(g, (genres.get(g) ?? 0) + 1)
+    return [
+      { key: 'all', label: 'Tout le catalogue' },
+      { key: 'wish', label: 'Liste de souhaits' },
+      ...PLAY_MODES.filter((m) => all.some((i) => i.modes?.includes(m))).map((m) => ({ key: 'm:' + m, label: m })),
+      ...[...genres].sort((a, b) => b[1] - a[1] || byTitle.compare(a[0], b[0])).map(([g]) => ({ key: 'g:' + g, label: g }))
+    ]
+  }, [all])
+  const items = useMemo(() => {
+    if (filter === 'wish') {
+      const wish = new Set(wishlist)
+      return all.filter((i) => wish.has(i.appId!))
+    }
+    if (filter.startsWith('m:')) return all.filter((i) => i.modes?.includes(filter.slice(2)))
+    if (filter.startsWith('g:')) return all.filter((i) => normalizeGenres(i.genres).includes(filter.slice(2)))
+    return all
+  }, [all, filter, wishlist])
+  return { items, chips }
 }
 
 export function PadDiscoverGrid({
@@ -49,6 +68,8 @@ export function PadDiscoverGrid({
   cardW,
   rowH,
   filter,
+  chips,
+  bar,
   wishlist
 }: {
   items: DiscoverItem[]
@@ -57,8 +78,15 @@ export function PadDiscoverGrid({
   cardW: number
   rowH: number
   filter: PadDiscoverFilter
+  chips: Chip[]
+  /** Position dans la barre des filtres (null : dans la grille). */
+  bar: number | null
   wishlist: number[]
 }) {
+  const barRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (bar != null) barRef.current?.children[bar]?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' })
+  }, [bar])
   const rowOf = Math.floor(index / cols)
   const { firstRow, ref: gridRef, style: scroll } = useGridWindow<HTMLDivElement>(rowOf, rowH)
   const start = firstRow * cols
@@ -72,10 +100,10 @@ export function PadDiscoverGrid({
           {items.length} jeu{items.length > 1 ? 'x' : ''} sur Steam
         </span>
       </div>
-      <div className="bp-lib-bar">
-        {PAD_DISCOVER_FILTERS.map(([k, label]) => (
-          <span key={k} className={'bp-lib-chip' + (k === filter ? ' on' : '')}>
-            {label}
+      <div className={'bp-lib-bar' + (bar != null ? ' active' : '')} ref={barRef}>
+        {chips.map((c, i) => (
+          <span key={c.key} className={'bp-lib-chip' + (c.key === filter ? ' on' : '') + (i === bar ? ' focus' : '')}>
+            {c.label}
           </span>
         ))}
       </div>
@@ -83,7 +111,7 @@ export function PadDiscoverGrid({
         {items.length ? (
           <div className="bp-lib-grid" ref={gridRef} style={{ gridTemplateColumns: `repeat(${cols}, ${cardW}px)`, justifyContent: 'space-between', ...scroll }}>
             {items.slice(start, end).map((i, k) => (
-              <div key={i.title} className={'bp-card' + (start + k === index ? ' focus' : '')} style={{ width: cardW }}>
+              <div key={i.title} className={'bp-card' + (bar == null && start + k === index ? ' focus' : '')} style={{ width: cardW }}>
                 <Cover
                   src={i.cover ?? (!i.artChecked ? `${STEAM_CDN}/${i.appId}/library_600x900.jpg` : undefined)}
                   fallback={i.header ?? `${STEAM_CDN}/${i.appId}/header.jpg`}
@@ -91,12 +119,12 @@ export function PadDiscoverGrid({
                   sizes={LARGE_COVER_SIZES}
                 />
                 {wishlist.includes(i.appId!) && <span className="bp-fav">♥</span>}
-                {start + k === index && <span className="bp-card-name">{i.name ?? i.title}</span>}
+                {bar == null && start + k === index && <span className="bp-card-name">{i.name ?? i.title}</span>}
               </div>
             ))}
           </div>
         ) : (
-          <p className="bp-help">{filter === 'wish' ? 'Ta liste de souhaits est vide : Y ajoute le jeu sélectionné.' : 'Aucun jeu ici pour le moment.'}</p>
+          <p className="bp-help">{filter === 'wish' ? 'Ta liste de souhaits est vide : Y ajoute le jeu sélectionné.' : filter === 'all' ? 'Aucun jeu ici pour le moment.' : 'Aucun jeu de ce type dans le catalogue.'}</p>
         )}
       </div>
     </section>
@@ -120,21 +148,11 @@ const dlState = (t: DownloadTask) => {
   return t.importMessage ?? 'Terminé'
 }
 
-export function PadDownloads({ tasks, index, confirm, busy, style, onPrimary, onStop, onClear, onSelect }: { tasks: DownloadTask[]; index: number; confirm: boolean; busy: boolean; style: PadStyle; onPrimary: () => void; onStop: () => void; onClear: () => void; onSelect: (index: number) => void }) {
-  const task = tasks[index]
-  const primary = task && downloadPrimary(task)
-  const clearable = tasks.some(canClearDownloadHistory)
-  // Boutons seulement s'il y a quelque chose à faire (pas de bouton grisé au-dessus d'une liste vide).
-  const controls = !!primary || task?.status === 'completed' || (!!task && canStopDownload(task)) || clearable
+/** Liste des téléchargements : les commandes (Jouer, Arrêter, Effacer l'historique) sont dans la légende, sans pastilles en double. */
+export function PadDownloads({ tasks, index, confirm, busy, style, onSelect }: { tasks: DownloadTask[]; index: number; confirm: boolean; busy: boolean; style: PadStyle; onSelect: (index: number) => void }) {
   return (
-    <section className="bp-options fade-in">
+    <section className="bp-options fade-in" aria-busy={busy || undefined}>
       <h1>Téléchargements</h1>
-      {controls && <div className="bp-download-controls">
-        {primary && <button className="btn" disabled={busy} onClick={onPrimary}>{primary.label}</button>}
-        {task?.status === 'completed' && <button className="btn" disabled={busy} onClick={onPrimary}>{task.gameId ? 'Jouer' : 'Afficher le fichier'}</button>}
-        {task && canStopDownload(task) && <button className="btn" disabled={busy} onClick={onStop}>{confirm ? 'Confirmer l’arrêt' : 'Arrêter'}</button>}
-        {clearable && <button className="btn" disabled={busy} onClick={onClear}>Effacer l’historique</button>}
-      </div>}
       <div className="bp-options-list">
         {tasks.length ? (
           tasks.map((t, i) => {
@@ -155,7 +173,7 @@ export function PadDownloads({ tasks, index, confirm, busy, style, onPrimary, on
             )
           })
         ) : (
-          <p className="bp-help">Aucun téléchargement. Dans Découvrir, <PadBtn k="a" label="A" style={style} /> télécharge le jeu sélectionné s'il est disponible.</p>
+          <p className="bp-help">Aucun téléchargement. Dans Découvrir, ouvre un jeu puis <PadBtn k="a" label="A" style={style} /> pour le télécharger s'il est disponible.</p>
         )}
       </div>
     </section>

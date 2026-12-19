@@ -61,9 +61,14 @@ export function PadCards({
   useEffect(() => onModal(flow.open || !!zoom), [flow.open, zoom, onModal])
   // Onglet quitté (fiche ouverte, mode manette fermé) : BigPicture ne doit pas rester bloqué sur une fenêtre disparue.
   useEffect(() => () => onModal(false), [onModal])
+  // La carte choisie reste à l'écran en glissant (le saut d'une rangée d'un coup paraissait saccadé) ; en ouvrant ou en
+  // quittant une Série, la place se reprend d'un coup. La marge au-dessus vient de scroll-padding (cards.css).
+  const shownSeries = useRef(seriesId)
   useEffect(() => {
-    document.querySelector('.pad-cards .focus')?.scrollIntoView({ block: 'nearest', behavior: 'auto' })
-  }, [index, cardIndex, seriesId])
+    const jump = shownSeries.current !== seriesId
+    shownSeries.current = seriesId
+    document.querySelector('.pad-cards-viewport .focus')?.scrollIntoView({ block: 'nearest', behavior: jump ? 'auto' : 'smooth' })
+  }, [index, cardIndex, seriesId, kind])
 
   const sendBooster = (key: BoosterCommand['key']) => setBoosterCmd((c) => ({ key, n: (c?.n ?? 0) + 1 }))
   const openBooster = () => {

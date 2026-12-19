@@ -2,7 +2,7 @@
 // On n'en sort que par Retour : pas d'onglets, pas de barre du haut, ni Jouer ni Actions. BigPicture garde B et transmet
 // les autres touches (`command`) ; chaque écran s'en sert pour lui seul et annonce sa légende.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from 'react'
-import type { Game, RequirementRow } from '@shared/types'
+import type { Game, RequirementRow, Requirements } from '@shared/types'
 import { checkForRow, kindOf, type Verdict } from '@shared/compat'
 import { formatReleaseDate } from '@shared/dates'
 import { normalizeGenres } from '@shared/genres'
@@ -16,6 +16,10 @@ import { Description } from './Description'
 import { CONFIDENCE_TEXT, KIND_TEXT, LEVEL_TEXT, mine, useHardware, usePcVerdict } from './FicheParts'
 import { gameSessionStats } from './PadGameStats'
 import { TradingCard } from './TradingCard'
+import { padMedia, PadMediaViewer } from './PadMedia'
+import { useGameTrailers } from '../lib/padHooks'
+
+export { STRIP_MS } from './PadMedia'
 
 export type Ps5CardKind = 'progression' | 'about' | 'captures' | 'config' | 'collections'
 
@@ -50,14 +54,14 @@ const BACK: LegendItem = ['b', 'B', 'Retour']
 const capitalize = (x: string) => x.charAt(0).toUpperCase() + x.slice(1)
 
 /** Haut / bas font défiler d'un pas, LT / RT d'une page. */
-function scrollBody(el: HTMLElement | null, k: PadAction): void {
+export function scrollBody(el: HTMLElement | null, k: PadAction): void {
   if (!el || !['up', 'down', 'lt', 'rt'].includes(k)) return
   const page = k === 'lt' || k === 'rt'
   el.scrollBy?.({ top: (k === 'up' || k === 'lt' ? -1 : 1) * (page ? el.clientHeight * 0.85 : 220), behavior: 'smooth' })
 }
 
 /** Le contenu dépasse-t-il de sa boîte (légende « Défiler » seulement dans ce cas) ? */
-function useOverflow(ref: RefObject<HTMLElement | null>, axis: 'x' | 'y', deps: unknown[]): boolean {
+export function useOverflow(ref: RefObject<HTMLElement | null>, axis: 'x' | 'y', deps: unknown[]): boolean {
   const [over, setOver] = useState(false)
   useLayoutEffect(() => {
     const el = ref.current
@@ -276,46 +280,17 @@ function AboutBody({ game: g, keys, legend }: { game: Game; keys: Keys; legend: 
 
 /* ---------- Captures ---------- */
 
-/** Temps pendant lequel la bande de vignettes reste affichée après un changement de capture. */
-export const STRIP_MS = 2500
-
+/**
+ * Les vidéos du jeu (bande-annonce, gameplay) puis ses captures. On attend de connaître les vidéos avant d'afficher :
+ * elles passent en tête de liste, l'image montrée ne doit pas changer sous les yeux.
+ */
 function CapturesBody({ game: g, keys, legend, play }: { game: Game; keys: Keys; legend: Legend; play: Sound }) {
-  const shots = g.fiche?.screenshots ?? []
-  const [index, setIndex] = useState(0)
-  const i = Math.min(index, Math.max(0, shots.length - 1))
-  const [strip, setStrip] = useState(true)
-  useEffect(() => {
-    setStrip(true)
-    const t = setTimeout(() => setStrip(false), STRIP_MS)
-    return () => clearTimeout(t)
-  }, [i])
-  keys.current = (k) => {
-    if ((k === 'left' || k === 'right') && shots.length > 1) {
-      play('move')
-      setIndex((x) => (x + (k === 'right' ? 1 : -1) + shots.length) % shots.length)
-    }
-  }
-  useEffect(() => legend(shots.length > 1 ? [['lr', '← →', 'Image']] : []), [shots.length, legend])
-  const stripRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    stripRef.current?.children[i]?.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' })
-  }, [i])
-  if (!shots.length) return <p className="ps5-cv-body ps5-cv-empty">Aucune capture d'écran pour ce jeu.</p>
-  return (
-    <div className="ps5-cv-shots">
-      <img decoding="async" key={shots[i]} className="ps5-cv-shot" src={shots[i]} alt={`Capture ${i + 1} sur ${shots.length}`} />
-      <span className="ps5-cv-count">
-        {i + 1} / {shots.length}
-      </span>
-      <div className={'ps5-cv-strip' + (strip ? '' : ' hide')} ref={stripRef}>
-        {shots.map((x, k) => (
-          <button key={x} type="button" className={k === i ? 'on' : ''} aria-label={`Capture ${k + 1}`} onClick={() => setIndex(k)}>
-            <img decoding="async" loading="lazy" src={x} alt="" />
-          </button>
-        ))}
-      </div>
-    </div>
-  )
+  const trailers = useGameTrailers(g.id)
+  const shots = g.fiche?.screenshots
+  const items = useMemo(() => padMedia(trailers, shots ?? []), [trailers, shots])
+  if (!trailers) return null
+  if (!items.length) return <p className="ps5-cv-body ps5-cv-empty">Aucune capture ni vidéo pour ce jeu.</p>
+  return <PadMediaViewer items={items} keys={keys} legend={legend} play={play} />
 }
 
 /* ---------- Config requise ---------- */
@@ -345,13 +320,24 @@ function rowState(v: Verdict | null, label: string): RowState {
 
 function ConfigBody({ game: g, keys, legend }: { game: Game; keys: Keys; legend: Legend }) {
   const req = g.fiche?.requirements
-  const v = usePcVerdict(req, { drive: g.folder, installed: true })
-  const hw = useHardware()
   const body = useRef<HTMLDivElement>(null)
-  const scrollable = useOverflow(body, 'y', [req, v])
+  const scrollable = useOverflow(body, 'y', [req])
   keys.current = (k) => scrollBody(body.current, k)
   useEffect(() => legend(scrollable ? [['lr', '↑ ↓', 'Défiler']] : []), [scrollable, legend])
   if (!req) return <p className="ps5-cv-body ps5-cv-empty">Config requise non disponible pour ce jeu.</p>
+  return (
+    <div className="ps5-cv-body ps5-cv-config" ref={body}>
+      <div>
+        <ConfigDetails req={req} drive={g.folder} installed />
+      </div>
+    </div>
+  )
+}
+
+/** Verdict de compatibilité puis une ligne par composant : écran Config requise et fiche d'un jeu de Découvrir. */
+export function ConfigDetails({ req, drive, installed }: { req: Requirements; drive?: string; installed: boolean }) {
+  const v = usePcVerdict(req, { drive, installed })
+  const hw = useHardware()
   const rows = [...req.minimum, ...req.recommended]
   const labels = [...new Set(rows.filter((r) => r.label !== 'Note').map((r) => r.label))]
   const notes = [...new Set(rows.filter((r) => r.label === 'Note').map((r) => r.value))]
@@ -360,8 +346,7 @@ function ConfigBody({ game: g, keys, legend }: { game: Game; keys: Keys; legend:
   const level = v ? LEVEL_TEXT[v.level] : undefined
   const reason = v ? verdictReason(v, hasRec) : undefined
   return (
-    <div className="ps5-cv-body ps5-cv-config" ref={body}>
-      <div>
+    <>
         {v && level && (
           <div className="ps5-cv-verdict">
             <span className={'ps5-cv-icon big ' + level.cls} aria-hidden="true">
@@ -390,7 +375,7 @@ function ConfigBody({ game: g, keys, legend }: { game: Game; keys: Keys; legend:
               return (
                 <tr key={label}>
                   <th scope="row">{label}</th>
-                  <td>{mine(label, hw, g.folder)}</td>
+                  <td>{mine(label, hw, drive)}</td>
                   <td>{val(req.minimum, label)}</td>
                   {hasRec && <td>{val(req.recommended, label)}</td>}
                   <td>
@@ -411,8 +396,7 @@ function ConfigBody({ game: g, keys, legend }: { game: Game; keys: Keys; legend:
             {n}
           </p>
         ))}
-      </div>
-    </div>
+    </>
   )
 }
 

@@ -13,7 +13,7 @@ let hlsModule: Promise<typeof import('hls.js').default> | null = null
 const loadHls = () => (hlsModule ??= import('hls.js').then((m) => m.default))
 
 /** Branche un flux HLS sur un élément vidéo (Chromium ne lit pas HLS nativement). */
-function useHls(video: React.RefObject<HTMLVideoElement | null>, src: string | undefined, opts: { lowQuality?: boolean } = {}) {
+export function useHls(video: React.RefObject<HTMLVideoElement | null>, src: string | undefined, opts: { lowQuality?: boolean } = {}) {
   useEffect(() => {
     const el = video.current
     if (!el || !src) return
@@ -38,7 +38,7 @@ function useHls(video: React.RefObject<HTMLVideoElement | null>, src: string | u
   }, [video, src, opts.lowQuality])
 }
 
-const clock = (s: number) => {
+export const clock = (s: number) => {
   if (!Number.isFinite(s)) return '0:00'
   const m = Math.floor(s / 60)
   return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`

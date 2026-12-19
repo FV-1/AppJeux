@@ -30,6 +30,8 @@ export interface LegendState {
   /** Paramètres : ce que fait A sur la sélection, et si l'on est dans une catégorie ou une liste de choix (B revient). */
   settingsAction?: string
   settingsInside?: boolean
+  /** Paramètres : la ligne choisie est un curseur (volume), réglé avec ← →. */
+  settingsSlider?: boolean
   downloadPrimary?: string
   downloadStop?: boolean
   downloadHistory?: boolean
@@ -40,6 +42,8 @@ export interface LegendState {
   /** Découvrir : ce que fait A sur le jeu choisi (Télécharger, Installer avec Steam…), et s'il est dans la liste de souhaits. */
   discoverPrimary?: string
   discoverWished?: boolean
+  /** Découvrir : dans la barre des filtres (genres, façons de jouer). */
+  discoverBar?: boolean
 }
 
 /**
@@ -67,10 +71,11 @@ export function padLegend(l: LegendState): LegendItem[] {
   if (l.overlay) return [['a', 'A', 'Valider'], ...adjust, ...(l.renamable ? ([['x', 'X', 'Renommer']] as LegendItem[]) : []), back]
   if (l.fiche) return [play, actions, ...(l.fiche.tab === 1 ? ([['lr', '← →', 'Captures']] as LegendItem[]) : []), back]
   if (l.statsDetail) return [back]
+  if (l.tab === 'discover' && l.discoverBar) return [['a', 'A', 'Filtrer'], back]
   if (l.tab === 'discover')
     return [
       ...(l.discoverPrimary ? ([['a', 'A', l.discoverPrimary], ['y', 'Y', l.discoverWished ? 'Retirer de ma liste' : 'Ajouter à ma liste']] as LegendItem[]) : []),
-      ['x', 'X', 'Filtre']
+      ['lr', '↑', 'Genres']
     ]
   if (l.tab === 'downloads')
     return [
@@ -79,7 +84,12 @@ export function padLegend(l: LegendState): LegendItem[] {
       ...(l.downloadHistory ? [['y', 'Y', 'Effacer l’historique'] as LegendItem] : [])
     ]
   if (l.tab === 'stats') return [['x', 'X', 'Détails du jeu']]
-  if (l.tab === 'options') return [...(l.settingsAction ? [['a', 'A', l.settingsAction] as LegendItem] : []), ...(l.settingsInside ? [back] : [])]
+  if (l.tab === 'options')
+    return [
+      ...(l.settingsAction ? [['a', 'A', l.settingsAction] as LegendItem] : []),
+      ...(l.settingsSlider ? [['lr', '← →', 'Régler'] as LegendItem] : []),
+      ...(l.settingsInside ? [back] : [])
+    ]
   if (l.tab === 'home' && l.ps5Home === 'library') return [['a', 'A', 'Ouvrir la Bibliothèque'], menu]
   if (l.tab === 'home' && (l.ps5Home === 'buttons' || l.ps5Home === 'cards')) return [['a', 'A', 'Valider'], actions, back]
   if (l.tab === 'library' && l.libBar != null)

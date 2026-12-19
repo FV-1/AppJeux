@@ -1,7 +1,8 @@
 /* Mode manette (BigPicture) : interface plein écran en taille TV. */
 
 /* ---------- Mode manette ---------- */
-.bp { position: fixed; inset: 0; z-index: 90; background: #101218; color: var(--text); overflow: hidden; user-select: none; }
+/* overflow: clip et non hidden : un scrollIntoView ne peut pas faire glisser tout l'écran (la rangée de l'Accueil dépasse à droite). */
+.bp { position: fixed; inset: 0; z-index: 90; background: #101218; color: var(--text); overflow: clip; user-select: none; }
 .bp-bg {
   position: absolute; top: 0; left: 0; width: 100%; height: auto; aspect-ratio: 96 / 31; min-height: 62vh; object-fit: cover; object-position: center 30%;
   animation: bp-fade .6s ease; filter: saturate(1.1);
@@ -104,9 +105,6 @@
 .bp-back { display: grid; place-items: center; flex: none; width: 44px; height: 44px; background: #ffffff10; color: inherit; border: 0; border-radius: 12px; cursor: pointer; }
 .bp-tab { border: 0; background: none; cursor: pointer; white-space: nowrap; }
 .bp-tab.icon-only { display: grid; place-items: center; padding: 11px 14px; border-radius: 14px; }
-.bp-download-controls { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; }
-.bp-download-controls .btn { font-size: var(--tv-small, 16px); min-height: 44px; }
-.bp-download-controls .btn:last-child { margin-left: auto; }
 .bp-game-stats { position: absolute; inset: calc(var(--top-h, 104px) + 8px) var(--safe-x, 64px) var(--legend-h, 84px); z-index: 6; display: flex; flex-direction: column; padding: 28px; border-radius: 22px; background: #11151ff5; border: 1px solid #ffffff14; }
 .bp-game-stats h1 { font-size: clamp(24px, 2.2vw, 38px); }
 .bp-game-stats h2 { font-size: var(--tv-main, 22px); margin: 0; }
@@ -144,7 +142,9 @@
 .toasts.tv { bottom: calc(max(28px, 5vh) + 90px); }
 .toasts.tv .toast { font-size: 24px; max-width: min(70vw, 1100px); padding: 18px 28px; border-radius: 18px; }
 .toasts.tv .toast-close { display: none; }
-@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+/* `translate` et non `transform` : les écrans centrés par translateX(-50%) (Téléchargements, Paramètres) gardent leur
+   place pendant l'entrée, au lieu d'arriver décalés d'une demi-largeur puis de sauter. */
+@keyframes rise { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: none; } }
 .fade-in { animation: rise .25s ease; }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -468,6 +468,11 @@
 .bp-set-label small { color: var(--muted); font-size: var(--tv-small); font-weight: 500; }
 .bp-set-value { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-weight: 500; }
 .bp-set-row.focus .bp-set-value { color: var(--text); }
+/* Curseur (volume) : une barre et la valeur, réglés avec ← →. */
+.bp-set-slider { flex: none; display: flex; align-items: center; gap: 20px; }
+.bp-set-slider .bp-set-value { min-width: 88px; max-width: none; text-align: right; font-variant-numeric: tabular-nums; }
+.bp-set-meter { display: block; width: 240px; height: 8px; border-radius: 99px; background: rgba(255, 255, 255, .18); overflow: hidden; }
+.bp-set-meter > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .15s; }
 .bp-set-choices {
   position: absolute; right: 0; z-index: 5; min-width: 360px; max-width: 70%; padding: 8px;
   display: flex; flex-direction: column; gap: 2px; border-radius: var(--r-l); background: var(--panel2);

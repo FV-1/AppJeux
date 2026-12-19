@@ -9,6 +9,7 @@ import { sfx, SOUND_THEMES } from '../lib/sfx'
 import { PAD_THEMES, themePatch } from '../lib/ps5Home'
 import { ago } from '../lib/format'
 import type { PadSetting, SettingCategory, SettingChoices, SettingsPos } from '../lib/padSettings'
+import type { AudioControls } from '../lib/padQuickMenu'
 import { deviceText } from './ControllerCompat'
 import { Icon } from './Icon'
 
@@ -33,8 +34,10 @@ function pick<T>(pairs: [T, string][], current: T, choose: (value: T) => void, p
 }
 
 /** Les Paramètres du mode manette, rangés comme sur la console. */
-export function padSettings({ s, update, running, setting, toast, openTest, onExit }: {
+export function padSettings({ s, update, running, audio, setting, toast, openTest, onExit }: {
   s: Settings
+  /** Sortie audio et volume de Windows, comme dans le centre de contrôle. */
+  audio: AudioControls
   update: UpdateStatus
   running: boolean
   setting: (patch: Partial<Settings>) => void
@@ -147,6 +150,31 @@ export function padSettings({ s, update, running, setting, toast, openTest, onEx
       icon: 'volume',
       sections: [
         {
+          id: 'output',
+          label: 'Sortie audio',
+          rows: [
+            audio.outputs.length
+              ? {
+                  key: 'sortie',
+                  label: 'Périphérique de sortie',
+                  hint: 'Sortie par défaut de Windows : le son des jeux et d’AppJeux',
+                  choices: { labels: audio.outputs.map((o) => o.name), index: audio.outputs.findIndex((o) => o.isDefault), choose: (i) => audio.setOutput(audio.outputs[i].id) }
+                }
+              : { key: 'sortie', label: 'Périphérique de sortie', value: '…' },
+            {
+              key: 'volume',
+              label: 'Volume',
+              slider: {
+                value: audio.volume ? (audio.volume.muted ? 0 : audio.volume.level) : 0,
+                text: !audio.volume ? '…' : audio.volume.muted ? 'Muet' : `${audio.volume.level} %`,
+                adjust: audio.changeVolume
+              },
+              action: audio.volume?.muted ? 'Rétablir le son' : 'Couper le son',
+              run: audio.toggleMute
+            }
+          ]
+        },
+        {
           id: 'navigation',
           label: 'Sons de navigation',
           rows: [
@@ -232,6 +260,7 @@ export function padSettings({ s, update, running, setting, toast, openTest, onEx
 /** Valeur affichée à droite d'une ligne. */
 function rowValue(r: PadSetting): string | undefined {
   if (r.choices) return r.choices.labels[r.choices.index]
+  if (r.slider) return r.slider.text
   return r.value
 }
 
@@ -300,7 +329,7 @@ export function PadSettingsView({ cats, pos, onPos }: { cats: SettingCategory[];
         <div className="bp-settings-rows">
           {rows.map((r, k) => {
             const value = rowValue(r)
-            const info = r.checked == null && !r.choices && !r.run
+            const info = r.checked == null && !r.choices && !r.run && !r.slider
             return (
               <button
                 key={r.key}
@@ -315,7 +344,18 @@ export function PadSettingsView({ cats, pos, onPos }: { cats: SettingCategory[];
                   {r.label}
                   {r.hint && <small>{r.hint}</small>}
                 </span>
-                {r.checked != null ? <span className={'bp-switch' + (r.checked ? ' on' : '')} /> : value != null && <span className="bp-set-value">{value}</span>}
+                {r.checked != null ? (
+                  <span className={'bp-switch' + (r.checked ? ' on' : '')} />
+                ) : r.slider ? (
+                  <span className="bp-set-slider">
+                    <span className="bp-set-meter">
+                      <i style={{ width: `${r.slider.value}%` }} />
+                    </span>
+                    <span className="bp-set-value">{r.slider.text}</span>
+                  </span>
+                ) : (
+                  value != null && <span className="bp-set-value">{value}</span>
+                )}
               </button>
             )
           })}
@@ -323,7 +363,7 @@ export function PadSettingsView({ cats, pos, onPos }: { cats: SettingCategory[];
         {choosing && (
           <div className="bp-set-choices fade-in" role="listbox" aria-label={row.label} style={{ top: popTop }}>
             {row.choices!.labels.map((label, i) => (
-              <button key={label} role="option" aria-selected={i === row.choices!.index} className={'bp-set-choice' + (i === pos.choice ? ' focus' : '')} onClick={() => onPos({ ...pos, choice: i }, true)}>
+              <button key={i} role="option" aria-selected={i === row.choices!.index} className={'bp-set-choice' + (i === pos.choice ? ' focus' : '')} onClick={() => onPos({ ...pos, choice: i }, true)}>
                 <span className={'bp-radio' + (i === row.choices!.index ? ' on' : '')} />
                 {label}
               </button>

@@ -661,6 +661,8 @@ export interface DiscoverItem {
   otherChecked?: boolean
   /** Genres Steam (pour la rangée « Dans tes genres »). */
   genres?: string[]
+  /** Façons de jouer tirées des fonctionnalités Steam : Solo, Multijoueur, Coop (filtres du mode manette). */
+  modes?: string[]
   /** Config requise PC (pour le verdict de compatibilité). */
   requirements?: Requirements
   /** Genres et config requise déjà cherchés. */

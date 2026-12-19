@@ -59,8 +59,14 @@ describe('Légende du mode manette', () => {
   })
 
   it('Découvrir : A dit ce qu’il fera sur ce jeu, Y suit la liste de souhaits', () => {
-    expect(labels({ tab: 'discover', discoverPrimary: 'Voir sur Steam', discoverWished: true })).toEqual(['Voir sur Steam', 'Retirer de ma liste', 'Filtre'])
-    expect(labels({ tab: 'discover', discoverPrimary: 'Télécharger' })).toEqual(['Télécharger', 'Ajouter à ma liste', 'Filtre'])
-    expect(labels({ tab: 'discover' })).toEqual(['Filtre'])
+    expect(labels({ tab: 'discover', discoverPrimary: 'Voir sur Steam', discoverWished: true })).toEqual(['Voir sur Steam', 'Retirer de ma liste', 'Genres'])
+    expect(labels({ tab: 'discover', discoverPrimary: 'Voir la fiche' })).toEqual(['Voir la fiche', 'Ajouter à ma liste', 'Genres'])
+    expect(labels({ tab: 'discover' })).toEqual(['Genres'])
+    // Dans la barre des filtres : A applique le genre, Retour.
+    expect(labels({ tab: 'discover', discoverBar: true, discoverPrimary: 'Voir la fiche' })).toEqual(['Filtrer', 'Retour'])
+  })
+
+  it('Paramètres : un curseur (volume) se règle avec ← →', () => {
+    expect(labels({ tab: 'options', settingsAction: 'Couper le son', settingsSlider: true, settingsInside: true })).toEqual(['Couper le son', 'Régler', 'Retour'])
   })
 })

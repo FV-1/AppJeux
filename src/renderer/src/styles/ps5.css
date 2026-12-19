@@ -303,6 +303,8 @@
 .bp.theme-ps5 :is(.bp-set-cat, .bp-set-section, .bp-set-row, .bp-set-choice).focus { background: #fff; color: #05070d; font-weight: 500; }
 .bp.theme-ps5 :is(.bp-set-cat, .bp-set-row).focus :is(svg, small, .bp-set-value) { color: #2a2f3d; }
 .bp.theme-ps5 .bp-set-row.focus .bp-switch:not(.on) { background: rgba(5, 7, 13, .22); }
+.bp.theme-ps5 .bp-set-row.focus .bp-set-meter { background: rgba(5, 7, 13, .18); }
+.bp.theme-ps5 .bp-set-row.focus .bp-set-meter > i { background: #05070d; }
 .bp.theme-ps5 .bp-set-label small, .bp.theme-ps5 .bp-set-value { color: rgba(242, 244, 248, .6); }
 .bp.theme-ps5 .bp-set-choices { background: var(--ps5-panel); backdrop-filter: blur(24px); border-radius: 20px; }
 .bp.theme-ps5 .bp-radio.on { color: #1f6fe5; }
@@ -380,7 +382,23 @@
   display: flex; justify-content: safe center; gap: 12px; padding: 6px; overflow: hidden; transition: opacity .4s, transform .4s var(--ps5-ease);
 }
 .bp.theme-ps5 .ps5-cv-strip.hide { opacity: 0; transform: translateY(12px); pointer-events: none; }
-.bp.theme-ps5 .ps5-cv-strip button { flex: none; width: 150px; height: 84px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; opacity: .55; background: #000; cursor: pointer; }
+.bp.theme-ps5 .ps5-cv-strip button { position: relative; flex: none; width: 150px; height: 84px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; opacity: .55; background: #000; cursor: pointer; }
+/* Vidéos : rond « lecture » sur la vignette ; la vidéo choisie a sa barre de lecture au-dessus des vignettes. */
+.bp.theme-ps5 .ps5-cv-play {
+  position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%;
+  display: grid; place-items: center; background: rgba(0, 0, 0, .55); color: #fff; backdrop-filter: blur(6px);
+}
+.bp.theme-ps5 .ps5-cv-video { background: #000; }
+.bp.theme-ps5 .ps5-cv-count small { display: block; margin-bottom: 4px; font-size: 20px; color: rgba(255, 255, 255, .75); text-align: right; }
+.bp.theme-ps5 .ps5-cv-player {
+  position: absolute; z-index: 2; left: var(--ps5-x); right: var(--ps5-x); bottom: calc(var(--legend-h, 84px) + 150px);
+  display: flex; align-items: center; gap: 18px; font-size: 22px; font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, .7); transition: opacity .4s, transform .4s var(--ps5-ease);
+}
+.bp.theme-ps5 .ps5-cv-progress { flex: 1; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, .25); overflow: hidden; }
+.bp.theme-ps5 .ps5-cv-progress > i { display: block; height: 100%; border-radius: inherit; background: #fff; transition: width .25s linear; }
+.bp.theme-ps5 .ps5-cv-shots.calm :is(.ps5-cv-player, .ps5-cv-count) { opacity: 0; transform: translateY(12px); }
+.bp.theme-ps5 .ps5-cv-count { transition: opacity .4s; }
 .bp.theme-ps5 .ps5-cv-strip button.on { opacity: 1; outline: 3px solid #fff; outline-offset: 3px; }
 .bp.theme-ps5 .ps5-cv-strip img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .bp.theme-ps5 .ps5-cv.kind-captures .ps5-cv-empty { top: 170px; }
@@ -415,3 +433,63 @@
 .bp.theme-ps5 .ps5-cv-check.on { background: #fff; border-color: #fff; color: #10121c; }
 .bp.theme-ps5 .ps5-cv-row.focus .ps5-cv-check.on { background: #10121c; border-color: #10121c; color: #fff; }
 .bp.theme-ps5 .ps5-cv-divider { flex: none; height: 1px; margin: 8px 24px; background: rgba(255, 255, 255, .14); }
+
+/* ---------- Fiche d'un jeu de Découvrir : une page de la boutique de la console ----------
+   L'image du jeu en haut, le logo et les boutons dessus ; en descendant : vidéos et captures, présentation, config. */
+.bp.theme-ps5 .ps5-st-hero { position: absolute; top: 0; left: 0; right: 0; height: 82vh; z-index: 0; pointer-events: none; animation: ps5-cv-fade .4s ease both; }
+.bp.theme-ps5 .ps5-st-hero img {
+  width: 100%; height: 100%; object-fit: cover; object-position: center 20%;
+  -webkit-mask-image: linear-gradient(180deg, #000 45%, transparent 100%); mask-image: linear-gradient(180deg, #000 45%, transparent 100%);
+}
+.bp.theme-ps5 .ps5-st-hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(9, 11, 20, .85) 0%, rgba(9, 11, 20, .35) 45%, rgba(9, 11, 20, 0) 70%); }
+.bp.theme-ps5 :is(.ps5-st-top, .ps5-st-section) { position: relative; z-index: 1; }
+/* Fondus : en bas sous la légende des boutons (le contenu n'y passe plus en dessous), en haut une fois descendu. */
+.bp.theme-ps5 .ps5-cv.kind-store::after {
+  inset: auto 0 0; height: calc(var(--legend-h, 84px) + 80px); z-index: 2;
+  background: linear-gradient(0deg, rgba(9, 11, 20, .96) 0%, rgba(9, 11, 20, .82) 50%, rgba(9, 11, 20, 0) 100%);
+}
+.bp.theme-ps5 .ps5-cv.kind-store::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 140px; z-index: 2; pointer-events: none; opacity: 0; transition: opacity .3s;
+  background: linear-gradient(180deg, #090b14 0%, rgba(9, 11, 20, .85) 40%, rgba(9, 11, 20, 0) 100%);
+}
+.bp.theme-ps5 .ps5-cv.kind-store.scrolled::before { opacity: 1; }
+.bp.theme-ps5 .ps5-st-scroll {
+  position: absolute; inset: 0; z-index: 1; overflow-y: auto; scrollbar-width: none;
+  padding: 0 var(--ps5-x) calc(var(--legend-h, 84px) + 60px); box-sizing: border-box;
+}
+.bp.theme-ps5 .ps5-st-scroll::-webkit-scrollbar { display: none; }
+.bp.theme-ps5 .ps5-st-top { min-height: 66vh; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 18px; padding-bottom: 44px; box-sizing: border-box; }
+.bp.theme-ps5 .ps5-st-logo { max-width: 560px; max-height: 170px; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 6px 26px rgba(0, 0, 0, .7)); }
+.bp.theme-ps5 .ps5-st-meta { margin: 0; font-size: 24px; color: rgba(255, 255, 255, .85); text-shadow: 0 2px 12px rgba(0, 0, 0, .8); }
+.bp.theme-ps5 .ps5-st-top .ps5-play { gap: 14px; }
+.bp.theme-ps5 .ps5-st-top .ps5-play small { font-size: 20px; opacity: .7; }
+.bp.theme-ps5 .ps5-more.wished svg { fill: currentColor; }
+.bp.theme-ps5 .ps5-st-task { display: flex; align-items: center; gap: 18px; width: min(560px, 40vw); font-size: 20px; color: rgba(255, 255, 255, .85); }
+.bp.theme-ps5 .ps5-st-task .ps5-cv-bar { flex: 1; height: 6px; }
+.bp.theme-ps5 .ps5-st-wait { margin: 0; font-size: 22px; color: rgba(255, 255, 255, .7); }
+.bp.theme-ps5 .ps5-st-section { display: flex; flex-direction: column; gap: 22px; padding-top: 56px; }
+.bp.theme-ps5 .ps5-st-section h2 { font-size: 28px; font-weight: 300; }
+/* Rangée des médias : elle glisse pour garder la vignette choisie à l'écran (défilement de la rangée seule). */
+.bp.theme-ps5 .ps5-st-media { position: relative; display: flex; gap: 20px; overflow-x: auto; scrollbar-width: none; padding: 10px; margin: -10px; }
+.bp.theme-ps5 .ps5-st-media::-webkit-scrollbar { display: none; }
+.bp.theme-ps5 .ps5-st-thumb {
+  position: relative; flex: none; width: 400px; aspect-ratio: 16 / 9; padding: 0; border: 0; border-radius: 14px; overflow: hidden;
+  background: #000; cursor: pointer; opacity: .8; transition: opacity .2s, box-shadow .2s, transform .2s var(--ps5-ease);
+}
+.bp.theme-ps5 .ps5-st-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bp.theme-ps5 .ps5-st-thumb .ps5-cv-play { width: 56px; height: 56px; margin: -28px 0 0 -28px; }
+.bp.theme-ps5 .ps5-st-thumb small {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 16px 12px; font-size: 18px; text-align: left; color: #fff;
+  background: linear-gradient(0deg, rgba(0, 0, 0, .75), transparent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.bp.theme-ps5 .ps5-st-thumb.focus { opacity: 1; box-shadow: 0 0 0 4px #fff, 0 24px 50px -16px rgba(0, 0, 0, .9); }
+.bp.theme-ps5 .ps5-st-about { flex-direction: row; justify-content: space-between; gap: 120px; }
+.bp.theme-ps5 .ps5-st-text { flex: 0 1 860px; display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.bp.theme-ps5 .ps5-st-about .ps5-cv-info { padding-top: 50px; }
+.bp.theme-ps5 .ps5-st-config .ps5-cv-verdict { margin-bottom: 28px; }
+/* Choix du fichier quand le jeu en a plusieurs, et visionneuse plein écran par-dessus la fiche. */
+.bp.theme-ps5 .ps5-st-choose { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; background: rgba(4, 6, 14, .7); animation: ps5-cv-fade .2s ease both; }
+.bp.theme-ps5 .ps5-st-choose .ps5-cv-row { justify-content: space-between; }
+.bp.theme-ps5 .ps5-st-choose .ps5-cv-row small { font-size: 20px; opacity: .7; }
+.bp.theme-ps5 .ps5-st-viewer { position: absolute; inset: 0; z-index: 3; background: #000; animation: ps5-cv-fade .2s ease both; }
+.bp.theme-ps5 .ps5-st-viewer::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to bottom, rgba(0, 0, 0, .6), rgba(0, 0, 0, 0) 200px, rgba(0, 0, 0, 0) calc(100% - 320px), rgba(0, 0, 0, .8)); }

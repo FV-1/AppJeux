@@ -25,6 +25,10 @@ export interface PadSetting {
   value?: string
   /** Action lancée par A (test, recherche de mise à jour…). Sans action ni choix ni interrupteur, la ligne informe. */
   run?: () => void
+  /** Nom de l'action de A dans la légende, quand « Valider » ne dit pas ce qu'elle fait. */
+  action?: string
+  /** Curseur réglé avec ← → (volume) : niveau de 0 à 100 et texte affiché à droite. */
+  slider?: { value: number; text: string; adjust: (step: number) => void }
 }
 
 export interface SettingSection {
@@ -90,7 +94,7 @@ export function settingsAction(cats: SettingCategory[], pos: SettingsPos): strin
   if (!row) return undefined
   if (row.checked != null) return row.checked ? 'Désactiver' : 'Activer'
   if (row.choices) return 'Changer'
-  return row.run ? 'Valider' : undefined
+  return row.run ? (row.action ?? 'Valider') : undefined
 }
 
 /** Une commande de la manette dans les Paramètres : nouvelle position, son à jouer et action à lancer. */
@@ -138,8 +142,10 @@ export function settingsInput(cats: SettingCategory[], pos: SettingsPos, a: PadA
     return { pos }
   }
 
-  // Colonne de droite : les réglages.
+  // Colonne de droite : les réglages. Sur un curseur, ← → règlent la valeur (B revient aux rubriques).
   if (a === 'up' || a === 'down') return { pos: { ...pos, row: wrap(pos.row + (a === 'down' ? 1 : -1), rows.length) }, sound: 'move' }
+  const slider = rows[pos.row]?.slider
+  if (slider && (a === 'left' || a === 'right')) return { pos, sound: 'move', act: () => slider.adjust(a === 'right' ? 1 : -1) }
   if (a === 'left' || a === 'b') return { pos: { ...pos, pane: 'left' }, sound: a === 'b' ? 'back' : 'move' }
   if (a === 'a') {
     const row = rows[pos.row]

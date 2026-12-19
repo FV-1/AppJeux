@@ -19,6 +19,8 @@ function open(tasks: DownloadTask[] = [], overrides: Record<string, unknown> = {
   return { api, ...rendered }
 }
 const nav = () => within(screen.getByRole('navigation', { name: 'Onglets' }))
+/** Textes de la légende des boutons, en bas de l'écran. */
+const legend = (root: HTMLElement) => [...root.querySelectorAll('.bp-legend > span')].map((x) => x.lastChild?.textContent?.trim())
 const task = (patch: Partial<DownloadTask> = {}): DownloadTask => ({ id: 'doom-transfer', sourceId: 'nx:doom-2016-switch-nsp:0', title: 'DOOM (2016) · Nintendo Switch', name: 'doom.nsp', path: 'C:\\Switch\\doom.nsp', received: 50, total: 100, speed: 0, status: 'cancelled', ...patch })
 
 describe('Mode manette : menus, navigation et actions', () => {
@@ -33,7 +35,7 @@ describe('Mode manette : menus, navigation et actions', () => {
   })
 
   it('range les paramètres comme sur la console : catégories, puis rubriques à gauche et réglages à droite', () => {
-    const { baseElement } = open()
+    const { baseElement, api } = open()
     fireEvent.click(nav().getByRole('button', { name: 'Paramètres' }))
     expect(screen.queryByText('Zone morte des sticks')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Manettes' }))
@@ -48,6 +50,15 @@ describe('Mode manette : menus, navigation et actions', () => {
     expect(baseElement.querySelector('.bp-set-cat.focus')?.textContent).toContain('Manettes')
     key('ArrowDown')
     key('Enter')
+    // Son : la sortie audio et le volume de Windows d'abord, comme sur la console ; le volume se règle avec ← →.
+    expect(screen.getByText('Périphérique de sortie')).toBeTruthy()
+    key('ArrowRight')
+    key('ArrowDown')
+    expect(baseElement.querySelector('.bp-set-row.focus')?.textContent).toContain('Volume')
+    key('ArrowRight')
+    expect(api.volume).toHaveBeenCalledWith('set', 55)
+    key('Escape')
+    key('ArrowDown')
     expect(screen.getByText('Style des sons')).toBeTruthy()
     key('Escape')
     key('ArrowUp')
@@ -84,12 +95,14 @@ describe('Mode manette : menus, navigation et actions', () => {
   })
 
   it('relance DOOM arrêté avec A, et donne accès au nettoyage de l’historique avec Y', async () => {
-    const { api } = open([task()])
+    const { api, baseElement } = open([task()])
     fireEvent.click(nav().getByRole('button', { name: 'Téléchargements' }))
-    await screen.findByRole('button', { name: 'Relancer' })
+    // Les commandes sont dans la légende seulement : plus de pastilles Jouer / Effacer l'historique en double.
+    await waitFor(() => expect(legend(baseElement)).toEqual(['Relancer', 'Effacer l’historique']))
+    expect(screen.queryByRole('button', { name: 'Effacer l’historique' })).toBeNull()
     key('Enter')
     await waitFor(() => expect(api.downloadAction).toHaveBeenCalledWith('doom-transfer', 'restart'))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Relancer' }).hasAttribute('disabled')).toBe(false))
+    await waitFor(() => expect(baseElement.querySelector('.bp-options[aria-busy]')).toBeNull())
     key('i')
     await waitFor(() => expect(api.downloadClearHistory).toHaveBeenCalledOnce())
   })
@@ -110,17 +123,20 @@ describe('Mode manette : menus, navigation et actions', () => {
       if (command === 'cancel') tasks[0].status = 'cancelled'
     } })
     fireEvent.click(nav().getByRole('button', { name: 'Téléchargements' }))
-    await screen.findByRole('button', { name: 'Pause' })
+    const idle = () => waitFor(() => expect(document.querySelector('.bp-options[aria-busy]')).toBeNull())
+    await waitFor(() => expect(legend(document.body)[0]).toBe('Pause'))
     key('Enter'); key('Enter')
     expect(api.downloadAction).toHaveBeenCalledOnce()
     release()
-    await screen.findByRole('button', { name: 'Reprendre' })
+    await waitFor(() => expect(legend(document.body)[0]).toBe('Reprendre'))
+    await idle()
     key('Enter')
-    await screen.findByRole('button', { name: 'Pause' })
+    await waitFor(() => expect(legend(document.body)[0]).toBe('Pause'))
+    await idle()
     key('f')
     expect(api.downloadAction).toHaveBeenCalledTimes(2)
     key('f')
-    await screen.findByRole('button', { name: 'Relancer' })
+    await waitFor(() => expect(legend(document.body)[0]).toBe('Relancer'))
     expect(api.downloadAction.mock.calls).toEqual([['doom-transfer', 'pause'], ['doom-transfer', 'resume'], ['doom-transfer', 'cancel']])
   })
 })
@@ -205,6 +221,63 @@ describe('Mode manette : thème PS5', () => {
     key('Escape')
     expect(baseElement.querySelector('.ps5-cv')).toBeNull()
     expect(baseElement.querySelector('.ps5-card.focus')?.textContent).toContain('À propos du jeu')
+  })
+
+  it('« Voir la fiche complète » ouvre l’écran « À propos du jeu », à l’Accueil comme dans la Bibliothèque, jamais l’ancienne fiche', () => {
+    const { baseElement } = ps5()
+    const toFiche = () => {
+      for (let i = 0; i < 8 && baseElement.querySelector('.ps5-menu .bp-action.focus')?.textContent !== 'Voir la fiche complète'; i++) key('ArrowDown')
+      key('Enter')
+    }
+    key('ArrowDown')
+    key('ArrowRight')
+    key('Enter')
+    toFiche()
+    expect(baseElement.querySelector('.ps5-cv.kind-about')).toBeTruthy()
+    expect(baseElement.querySelector('.bp-fiche')).toBeNull()
+    key('Escape')
+    expect(baseElement.querySelector('.ps5-cv')).toBeNull()
+    key('Escape')
+    key('e')
+    expect(baseElement.querySelector('.bp-tab.on')?.textContent).toBe('Bibliothèque')
+    key('i')
+    toFiche()
+    expect(baseElement.querySelector('.ps5-cv.kind-about')).toBeTruthy()
+    expect(baseElement.querySelector('.bp-fiche')).toBeNull()
+    key('Escape')
+    expect(baseElement.querySelector('.ps5-cv')).toBeNull()
+    expect(baseElement.querySelector('.bp-tab.on')?.textContent).toBe('Bibliothèque')
+  })
+
+  it('Découvrir : ↑ ouvre les genres et façons de jouer, A ouvre la fiche du jeu au lieu de le télécharger', async () => {
+    const items = [
+      { title: 'Forza', appId: 1, genres: ['Course automobile', 'Sport'], modes: ['Solo', 'Multijoueur'] },
+      { title: 'Celeste', appId: 2, genres: ['Aventure', 'Violence'], modes: ['Solo'] }
+    ]
+    const details = { name: 'Forza', summary: 'Des voitures.', genres: ['Course automobile'], categories: ['Solo'], developers: ['Playground'], publishers: ['Xbox'], screenshots: ['1.jpg'], trailers: [], free: false, comingSoon: false, onSteam: true, source: 'steam' }
+    const { api, baseElement } = open([], { discoverState: async () => ({ items, resolved: 2, detailed: 2, withSteam: 2, total: 2, busy: false }), discoverDetails: async () => details, controllerPlan: async () => ({ plan: { mode: 'auto', warnings: [] } }), cardsAlbum: async () => album }, { padTheme: 'ps5' })
+    key('e')
+    key('e')
+    await waitFor(() => expect(baseElement.querySelectorAll('.bp-card')).toHaveLength(2))
+    const chips = () => [...baseElement.querySelectorAll('.bp-lib-chip')].map((x) => x.textContent)
+    // Les avertissements de contenu de Steam (Violence) ne sont pas des genres.
+    expect(chips()).toEqual(['Tout le catalogue', 'Liste de souhaits', 'Solo', 'Multijoueur', 'Aventure', 'Course automobile', 'Sport'])
+    expect(legend(baseElement)[0]).toBe('Voir la fiche')
+    key('ArrowUp')
+    for (let i = 0; i < 8 && baseElement.querySelector('.bp-lib-chip.focus')?.textContent !== 'Course automobile'; i++) key('ArrowRight')
+    key('Enter')
+    expect(baseElement.querySelectorAll('.bp-card')).toHaveLength(1)
+    expect(baseElement.querySelector('.bp-lib-chip.on')?.textContent).toBe('Course automobile')
+    key('ArrowDown')
+    key('Enter')
+    expect(baseElement.querySelector('.ps5-cv.kind-store')).toBeTruthy()
+    await waitFor(() => expect(baseElement.querySelector('.ps5-st-about')?.textContent).toContain('Des voitures.'))
+    expect(api.discoverDetails).toHaveBeenCalledWith(1)
+    expect(api.downloadStart).not.toHaveBeenCalled()
+    expect(legend(baseElement)).toEqual(['Voir sur Steam', 'Ajouter à ma liste', 'Retour'])
+    key('Escape')
+    expect(baseElement.querySelector('.ps5-cv')).toBeNull()
+    expect(baseElement.querySelector('.bp-tab.on')?.textContent).toBe('Découvrir')
   })
 
   it('le menu « … » ne répète pas Jouer, et B depuis les collections revient sur « Collections »', () => {

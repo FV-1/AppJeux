@@ -11,6 +11,56 @@ export interface QuickMenuState {
   confirm?: string
 }
 
+export interface AudioOutput {
+  id: string
+  name: string
+  isDefault: boolean
+}
+
+export interface AudioControls {
+  volume: { level: number; muted: boolean } | null
+  outputs: AudioOutput[]
+  /** Sortie suivante (ou précédente), qui devient la sortie par défaut de Windows. */
+  changeOutput: (step: number) => void
+  setOutput: (id: string) => void
+  /** Volume de Windows, par pas de 5 %. */
+  changeVolume: (step: number) => void
+  toggleMute: () => void
+}
+
+/** Volume et sortie audio de Windows (centre de contrôle et Paramètres), relus quand `active` passe à vrai. */
+export function useAudioControls(active: boolean, toast: (text: string, error?: boolean) => void): AudioControls {
+  const [volume, setVolume] = useState<{ level: number; muted: boolean } | null>(null)
+  const [outputs, setOutputs] = useState<AudioOutput[]>([])
+  useEffect(() => {
+    if (!active) return
+    void window.api.volume('get').then(setVolume, () => undefined)
+    void window.api.audioOutputs().then(setOutputs, () => undefined)
+  }, [active])
+  const setOutput = (id: string) => {
+    setOutputs((list) => list.map((o) => ({ ...o, isDefault: o.id === id })))
+    void window.api.setAudioOutput(id).then(
+      (ok) => {
+        if (!ok) toast('Cette sortie audio n’a pas pu être choisie', true)
+        void window.api.volume('get').then(setVolume, () => undefined)
+      },
+      () => toast('Cette sortie audio n’a pas pu être choisie', true)
+    )
+  }
+  const changeOutput = (step: number) => {
+    if (outputs.length < 2) return
+    const i = Math.max(0, outputs.findIndex((o) => o.isDefault))
+    setOutput(outputs[(i + step + outputs.length) % outputs.length].id)
+  }
+  const changeVolume = (step: number) => {
+    const level = Math.max(0, Math.min(100, Math.round(((volume?.level ?? 50) + step * 5) / 5) * 5))
+    setVolume({ level, muted: false })
+    void window.api.volume('set', level).then((v) => v && setVolume(v), () => undefined)
+  }
+  const toggleMute = () => void window.api.volume('mute').then((v) => v && setVolume(v), () => undefined)
+  return { volume, outputs, changeOutput, setOutput, changeVolume, toggleMute }
+}
+
 export function usePadQuickMenu({ menu, setMenu, runningGame, run, toast, onExit, openLottery, openOptions }: {
   menu: QuickMenuState | null
   setMenu: (m: QuickMenuState | null | ((m: QuickMenuState | null) => QuickMenuState | null)) => void
@@ -21,32 +71,7 @@ export function usePadQuickMenu({ menu, setMenu, runningGame, run, toast, onExit
   openLottery: () => void
   openOptions: () => void
 }): MenuItem[] {
-  const [volume, setVolume] = useState<{ level: number; muted: boolean } | null>(null)
-  const [outputs, setOutputs] = useState<{ id: string; name: string; isDefault: boolean }[]>([])
-  useEffect(() => {
-    if (!menu) return
-    void window.api.volume('get').then(setVolume, () => undefined)
-    void window.api.audioOutputs().then(setOutputs, () => undefined)
-  }, [menu != null])
-  /** Passe à la sortie audio suivante (ou précédente) et en fait la sortie par défaut de Windows. */
-  const changeOutput = (step: number) => {
-    if (outputs.length < 2) return
-    const i = Math.max(0, outputs.findIndex((o) => o.isDefault))
-    const next = outputs[(i + step + outputs.length) % outputs.length]
-    setOutputs(outputs.map((o) => ({ ...o, isDefault: o.id === next.id })))
-    void window.api.setAudioOutput(next.id).then(
-      (ok) => {
-        if (!ok) toast('Cette sortie audio n’a pas pu être choisie', true)
-        void window.api.volume('get').then(setVolume, () => undefined)
-      },
-      () => toast('Cette sortie audio n’a pas pu être choisie', true)
-    )
-  }
-  const changeVolume = (step: number) => {
-    const level = Math.max(0, Math.min(100, Math.round(((volume?.level ?? 50) + step * 5) / 5) * 5))
-    setVolume({ level, muted: false })
-    void window.api.volume('set', level).then((v) => v && setVolume(v), () => undefined)
-  }
+  const { volume, outputs, changeOutput, changeVolume, toggleMute } = useAudioControls(menu != null, toast)
   const confirmOr = (key: string, action: () => void) => () => {
     if (menu?.confirm === key) action()
     else setMenu((m) => m && { ...m, confirm: key })
@@ -102,7 +127,7 @@ export function usePadQuickMenu({ menu, setMenu, runningGame, run, toast, onExit
       label: 'Volume',
       value: volume ? (volume.muted ? 'Muet' : `${volume.level} %`) : '…',
       adjust: changeVolume,
-      run: () => void window.api.volume('mute').then((v) => v && setVolume(v), () => undefined)
+      run: toggleMute
     },
     {
       key: 'sortie',
