@@ -4,6 +4,10 @@
 
 ## Non publié
 
+## 0.9.24 — 19/12/2026
+
+Mode manette (thème PS5) : chaque carte du jeu ouvre son propre écran plein, dont on ne sort que par Retour. Ta progression, À propos, Captures, Config requise et Collections sont refaits pour se lire de loin.
+
 - Mode manette, thème PS5 : chaque carte du jeu (Ta progression, À propos du jeu, Captures, Config requise, Collections) ouvre son propre écran plein, dont on ne sort que par Retour, qui ramène sur la même carte. Plus d’onglets LB / RB pour passer d’une carte à l’autre, plus de barre Accueil / Bibliothèque, ni Jouer ni Actions : les boutons ne servent qu’à l’écran ouvert. Les écrans sont refaits pour se lire de loin : Ta progression montre le pourcentage de la Série en grand, ses cartes (obtenues d’abord) et l’activité des 14 derniers jours ; À propos garde une seule taille de texte avec les infos à côté ; les Captures passent en plein écran avec ← → et une bande de vignettes qui s’efface ; la Config requise affiche le verdict expliqué en clair puis une ligne par composant (Ton PC, minimum, recommandé, état) ; les Collections sont une liste au centre de l’écran. Le thème classique garde sa fiche à onglets.
 
 ## 0.9.23 — 19/12/2026
