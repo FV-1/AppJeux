@@ -31,10 +31,15 @@ export function Cover({
   sizes?: string
 }) {
   const [failures, setFailures] = useState(0)
-  useEffect(() => setFailures(0), [src])
+  /** Image horizontale (capture, bannière) recadrée en vertical : le nom du jeu s'écrit en bas, à cette taille (px). */
+  const [nameSize, setNameSize] = useState(0)
+  useEffect(() => {
+    setFailures(0)
+    setNameSize(0)
+  }, [src])
   const current = [src, fallback].filter(Boolean)[failures]
   return (
-    <div className={`cover ${missing ? 'missing' : ''} ${className}`} style={{ ['--h' as string]: hue(title) }}>
+    <div className={`cover ${missing ? 'missing' : ''} ${nameSize ? 'wide' : ''} ${className}`} style={{ ['--h' as string]: hue(title) }}>
       <div className="fb">{title}</div>
       {current && (
         // Vignette à la taille affichée au lieu d'un 600×900 à décoder (voir shared/thumbs.ts).
@@ -46,8 +51,22 @@ export function Cover({
           srcSet={coverSrcSet(current)}
           src={current}
           alt=""
-          onError={() => setFailures((f) => f + 1)}
+          onError={() => {
+            setNameSize(0)
+            setFailures((f) => f + 1)
+          }}
+          onLoad={(e) => {
+            const img = e.currentTarget
+            // Pas de nom sur les petites vignettes (listes, barre latérale) : il serait illisible.
+            const wide = img.naturalWidth > img.naturalHeight * 1.05 && img.clientWidth >= 90
+            setNameSize(wide ? Math.round(Math.min(28, Math.max(13, img.clientWidth / 10))) : 0)
+          }}
         />
+      )}
+      {nameSize > 0 && (
+        <div className="cover-name" style={{ fontSize: nameSize }} aria-hidden="true">
+          {title}
+        </div>
       )}
       {missing && <div className="lost">Introuvable</div>}
     </div>

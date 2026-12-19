@@ -382,53 +382,69 @@ button.disk:hover { border-color: var(--line2); background: var(--panel2); }
 .lottery-go { height: 48px; padding: 0 30px; border-radius: var(--r-m); font-size: 16px; }
 
 /* ---------- Statistiques ---------- */
-.stats-cal { gap: 14px; }
-/* Les semaines (--weeks colonnes) se partagent la largeur de la carte, à gauche sous le titre ; les cases restent
-   carrées, 28 px au plus. Les initiales des jours (lundi en haut) occupent la première colonne. */
-.cal-wrap { --cal-gap: clamp(2px, .25vw, 4px); display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 6px 10px; width: 100%; max-width: calc(var(--weeks) * 28px + 24px); }
-.cal-days { grid-column: 1; grid-row: 2; display: grid; grid-template-rows: repeat(7, minmax(0, 1fr)); row-gap: var(--cal-gap); align-items: center; font-size: 12px; line-height: 1; color: var(--dim); }
-.cal-months { grid-column: 2; grid-row: 1; }
-.cal-grid { grid-column: 2; grid-row: 2; }
-.cal-legend { grid-column: 2; }
-/* Mêmes colonnes que la grille : chaque mois commence sur la semaine de son 1er jour. */
-.cal-months, .cal-grid { display: grid; grid-template-columns: repeat(var(--weeks), minmax(0, 1fr)); column-gap: var(--cal-gap); }
-.cal-months { font-size: 12px; color: var(--dim); }
-.cal-months span { grid-row: 1; white-space: nowrap; }
-.cal-grid { grid-auto-flow: column; grid-template-rows: repeat(7, auto); row-gap: var(--cal-gap); }
-.cal-grid .cal-cell { width: auto; height: auto; aspect-ratio: 1; border-radius: 22%; }
-.cal-cell { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: var(--cal-empty); }
+.st-period { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-chip { height: 28px; padding: 0 12px; font-size: 12px; }
+.st-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 12px; }
+.st-sub { display: block; margin-top: 2px; font-size: 13px; color: var(--dim); }
+.st-grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.st-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+/* Calendrier : du mois de la première partie à aujourd'hui, centré ; les cases grandissent quand il y a peu de
+   semaines (26 px au plus) et rétrécissent pour une année entière. */
+.st-cal { flex-direction: row; flex-wrap: wrap; gap: 24px; }
+.st-cal-main { flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.st-cal-scroll { overflow-x: auto; }
+.st-cal-grid { display: grid; grid-template-columns: 16px repeat(var(--weeks), minmax(10px, 26px)); grid-template-rows: 16px; grid-auto-rows: auto; gap: 4px; width: max-content; max-width: 100%; margin: 0 auto; }
+.st-month { grid-row: 1; font-size: 12px; color: var(--dim); white-space: nowrap; }
+.st-day { grid-column: 1; align-self: center; font-size: 11px; color: var(--dim); }
+.st-cell { display: inline-block; aspect-ratio: 1; border-radius: 22%; background: var(--cal-empty); }
 /* Graphiques des Statistiques : la couleur d'accentuation choisie dans les Paramètres, en dégradé pour le calendrier. */
-.cal-cell.l1 { background: color-mix(in srgb, var(--accent) 30%, var(--cal-empty)); }
-.cal-cell.l2 { background: color-mix(in srgb, var(--accent) 55%, var(--cal-empty)); }
-.cal-cell.l3 { background: color-mix(in srgb, var(--accent) 78%, var(--cal-empty)); }
-.cal-cell.l4 { background: var(--accent); }
-.cal-cell.out { visibility: hidden; }
-.cal-legend { display: flex; align-items: center; gap: 4px; justify-content: flex-end; font-size: 12px; color: var(--dim); }
-.stats-split { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; }
-@media (max-width: 1100px) { .stats-split { grid-template-columns: 1fr; } }
-/* Du premier mois joué à aujourd'hui (--n colonnes), la valeur au-dessus de chaque barre. */
-.month-bars { display: grid; grid-template-columns: repeat(var(--n, 12), minmax(0, 1fr)); gap: 8px; align-items: end; height: 200px; }
-.month-bar { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
-.month-plot { flex: 1; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; }
-.month-plot b { font-size: 12px; font-weight: 500; line-height: 14px; color: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.month-bar i { width: min(100%, 56px); min-height: 2px; border-radius: var(--r-s) var(--r-s) 2px 2px; background: var(--accent); }
-.month-bar span { font-size: 12px; color: var(--dim); }
-.recap { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: var(--soft); }
-.recap li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.recap b, .top-game b { font-weight: 600; }
-.recap svg { color: var(--muted); flex: none; }
-/* Classement sur deux colonnes (1 à 5, puis 6 à 10) ; barres de 600 px au plus. */
-.top-games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 5), auto); grid-auto-flow: column; gap: 6px 32px; }
-@media (max-width: 1100px) { .top-games { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-flow: row; } }
-.top-game .bar { max-width: 600px; }
-.top-game .bar > i { background: var(--accent); }
-.top-game { display: flex; align-items: center; gap: 14px; padding: 8px 10px; border: 0; border-radius: var(--r-m); background: transparent; color: var(--text); text-align: left; }
-.top-game:hover { background: var(--panel2); }
-.top-game .cover { width: 40px; flex: none; border-radius: var(--r-s); }
-.top-game .grow { display: flex; flex-direction: column; gap: 6px; }
-.top-game .num { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-variant-numeric: tabular-nums; }
-.top-game .num small { font-size: 12px; }
-.top-rank { width: 24px; text-align: center; font-family: var(--display); font-weight: 600; color: var(--dim); }
+.st-cell.l1 { background: color-mix(in srgb, var(--accent) 30%, var(--cal-empty)); }
+.st-cell.l2 { background: color-mix(in srgb, var(--accent) 55%, var(--cal-empty)); }
+.st-cell.l3 { background: color-mix(in srgb, var(--accent) 78%, var(--cal-empty)); }
+.st-cell.l4 { background: var(--accent); }
+.st-cell:hover, .st-vbar:hover, .st-hbar:hover { outline: 2px solid var(--text); outline-offset: 1px; }
+.st-cal-legend { display: flex; justify-content: flex-end; align-items: center; gap: 4px; font-size: 12px; color: var(--dim); }
+.st-cal-legend .st-cell { width: 12px; border-radius: 3px; }
+.st-aside { flex: 1 1 220px; display: flex; flex-direction: column; justify-content: center; gap: 20px; padding-left: 24px; border-left: 1px solid var(--line); }
+@media (max-width: 900px) { .st-aside { flex-direction: row; flex-wrap: wrap; padding-left: 0; border-left: 0; } }
+.st-fact { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.st-fact > span { font-size: 13px; color: var(--dim); }
+.st-fact > span:first-child { color: var(--muted); }
+.st-fact b { font-family: var(--display); font-size: 20px; font-weight: 600; }
+.st-recap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 24px; }
+.st-recap .st-fact b { font-family: var(--body); font-size: 16px; }
+/* Barres verticales (heures, jours, mois) : une seule couleur, la valeur écrite sur la plus haute (sur toutes pour les mois). */
+.st-plot { display: flex; align-items: flex-end; gap: 3px; height: 130px; border-bottom: 1px solid var(--line2); }
+.st-plot > .st-vbar { flex: 1; }
+.st-plot.days, .st-axis.days { gap: 10px; }
+.st-plot.months { height: 180px; }
+.st-plot.months, .st-axis.months { gap: 28px; padding: 0 12px; }
+.st-col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.st-plot.months .st-col, .st-axis.months span { max-width: 96px; }
+.st-col b { font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.st-vbar { display: block; width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--accent); }
+.st-vbar.soft { background: color-mix(in srgb, var(--accent) 50%, var(--cal-empty)); }
+.st-axis { display: flex; gap: 3px; margin-top: 6px; font-size: 12px; color: var(--dim); }
+.st-axis span { flex: 1; min-width: 0; text-align: center; white-space: nowrap; }
+.st-axis.hours { justify-content: space-between; }
+.st-axis.hours span { flex: none; }
+/* Barres horizontales : la valeur juste au bout de la barre, jamais rejetée à l'autre bout de la ligne. */
+.st-rows { display: flex; flex-direction: column; gap: 10px; }
+.st-hrow { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 12px; font-size: 13px; }
+.st-hrow > span:first-child { color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-hval { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.st-hbar { display: block; flex: none; height: 12px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--accent); }
+.st-hval b { font-size: 14px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.st-hval small { font-size: 12px; color: var(--dim); white-space: nowrap; }
+.st-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 4px 40px; }
+.st-game { display: grid; grid-template-columns: 20px 30px minmax(0, 170px) minmax(0, 1fr); align-items: center; gap: 14px; padding: 6px 8px; border: 0; border-radius: var(--r-m); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.st-game:hover { background: var(--panel2); }
+.st-game .cover { width: 30px; border-radius: 5px; }
+.st-game .cover .fb { font-size: 0; }
+.st-rank { font-size: 13px; font-weight: 600; color: var(--dim); text-align: right; font-variant-numeric: tabular-nums; }
+.st-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.st-name b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-name span { font-size: 12px; color: var(--dim); }
 
 /* ---------- Liste de souhaits ---------- */
 .wish-btn.on { color: var(--heart); border-color: color-mix(in srgb, var(--heart) 50%, transparent); }

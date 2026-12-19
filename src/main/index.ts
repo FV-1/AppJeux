@@ -864,6 +864,8 @@ app.whenReady().then(() => {
   setTimeout(() => void library.fillCategories().catch(() => undefined), 40_000)
   // Présentations en anglais : remplacées par celles de Wikipédia en français, une fois.
   setTimeout(() => void library.fillFrench().catch(() => undefined), 70_000)
+  // Jaquettes absentes ou horizontales : remplacées par une jaquette verticale de SteamGridDB, une fois par jaquette.
+  setTimeout(() => void library.fillPortraitCovers().catch(() => undefined), 50_000)
   // Images remplacées laissées par les anciennes versions, une fois le démarrage passé.
   setTimeout(() => void library.pruneAllImages().catch(() => undefined), 60_000)
   // Images de cartes d'avant le format commun : retraitées une fois, en arrière-plan.

@@ -5,11 +5,10 @@ export type LegendItem = [string, string, string]
 
 export interface LegendState {
   keyboard: boolean
-  lottery: boolean
   /** Menu rapide ou panneau d'actions ouvert. */
   overlay: boolean
   fiche: { tab: number } | null
-  /** Thème PS5 : écran d'une carte ouvert, avec la légende qu'il annonce (Retour compris). */
+  /** Écran plein qui annonce sa légende (Retour compris) : carte du thème PS5, fiche de Découvrir, loterie. */
   cardScreen?: LegendItem[]
   tab: 'home' | 'library' | 'discover' | 'cards' | 'downloads' | 'stats' | 'options'
   /** Onglet Cartes : légende fournie par PadCards selon ce qui est ouvert. */
@@ -60,13 +59,6 @@ export function padLegend(l: LegendState): LegendItem[] {
   if (l.keyboard) return []
   if (l.cardScreen && !l.overlay) return l.cardScreen
   if (l.cards && !l.overlay) return l.cards
-  if (l.lottery)
-    return [
-      ['a', 'A', 'Tirer / Jouer'],
-      ['x', 'X', 'Relancer'],
-      ['lr', 'LB RB', 'Tirage'],
-      ['b', 'B', 'Fermer']
-    ]
   if (l.overlay && l.controlCenter) return [['a', 'A', 'Valider'], ...(l.adjustable ? ([['lr', '↑ ↓', 'Régler']] as LegendItem[]) : []), ['b', 'B', 'Fermer']]
   if (l.overlay) return [['a', 'A', 'Valider'], ...adjust, ...(l.renamable ? ([['x', 'X', 'Renommer']] as LegendItem[]) : []), back]
   if (l.fiche) return [play, actions, ...(l.fiche.tab === 1 ? ([['lr', '← →', 'Captures']] as LegendItem[]) : []), back]

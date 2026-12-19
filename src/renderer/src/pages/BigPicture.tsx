@@ -15,8 +15,7 @@ import { Icon } from '../components/Icon'
 import { BatteryBadge, KB_ROWS, kbMove, PadBtn, PadTest, QuickMenu, Screensaver, StatsView, topGames, usePadBattery, VirtualKeyboard } from '../components/PadExtras'
 import { PadDiscoverGrid, PadDownloads, useDiscoverSources, usePadDiscover, type PadDiscoverFilter } from '../components/PadTabs'
 import { Ps5StoreScreen } from '../components/Ps5StoreScreen'
-import { Lottery, type LotteryCommand } from '../components/Lottery'
-import { lotteryPools } from '../lib/lottery'
+import { PadLottery, type PadLotteryCommand } from '../components/PadLottery'
 import { collectionGames } from '../lib/libraryFacets'
 import { GRID_W, GRID_ROW, norm, letterOf, LibraryGrid, ActionPanel, FicheView, type PanelItem, type Chip } from '../components/PadViews'
 import { PadHome, type PadRow } from '../components/PadHome'
@@ -160,7 +159,9 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   const { tasks: dlTasks, refresh: refreshDownloads } = useDownloads()
   const sourcesOf = useDiscoverSources()
   /** Loterie ouverte depuis le menu rapide, et dernière commande envoyée par la manette. */
-  const [lottery, setLottery] = useState<{ command: LotteryCommand | null } | null>(null)
+  const [lottery, setLottery] = useState<{ command: PadLotteryCommand | null } | null>(null)
+  const [lotteryLegend, setLotteryLegend] = useState<LegendItem[]>([])
+  const lotteryGames = useMemo(() => state.games.filter((g) => !g.missing), [state.games])
   // Onglet Cartes : touches envoyées à PadCards, qui tient sa sélection et annonce sa légende.
   const [cardsCmd, setCardsCmd] = useState<PadCardsCommand | null>(null)
   const [cardsModal, setCardsModal] = useState(false)
@@ -168,7 +169,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   const sendCards = (key: PadAction) => setCardsCmd((c) => ({ key, n: (c?.n ?? 0) + 1 }))
   const cardsOff = s.cardsEnabled === false
   const tabs = useMemo(() => (cardsOff ? TABS.filter(([t]) => t !== 'cards') : TABS), [cardsOff])
-  const sendLottery = (key: LotteryCommand['key']) => setLottery((l) => l && { command: { key, n: (l.command?.n ?? 0) + 1 } })
+  const sendLottery = (key: PadAction) => setLottery((l) => l && { command: { key, n: (l.command?.n ?? 0) + 1 } })
 
   /* ---------- Navigation ---------- */
   const [tab, setTab] = useState<Tab>('home')
@@ -254,8 +255,13 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   // (retiré des favoris, premier lancement depuis « Jamais lancés »).
   const pinnedOpen = !!fiche || !!panel || !!cardView
   const [pinnedId, setPinnedId] = useState<string | null>(null)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => setPinnedId(pinnedOpen ? (positional?.id ?? null) : null), [pinnedOpen])
+  /** Jeu à ouvrir à la place du jeu sélectionné (jeu tiré par la loterie). */
+  const pinNext = useRef<string | null>(null)
+  useEffect(() => {
+    setPinnedId(pinnedOpen ? (pinNext.current ?? positional?.id ?? null) : null)
+    pinNext.current = null
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pinnedOpen])
   const game: Game | undefined = (pinnedOpen && pinnedId && state.games.find((g) => g.id === pinnedId)) || positional
   // Fond du jeu choisi (image puis bande-annonce) : à l'Accueil et dans la Fiche seulement. Dans la Bibliothèque il restait
   // caché sous le voile sombre, mais se rechargeait (image plein écran, vidéo) à chaque déplacement.
@@ -554,14 +560,9 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         }
         return
       }
-      // Loterie : A tire puis lance le jeu tiré, X relance, LB RB changent de tirage, B ferme.
+      // Loterie : toutes les touches lui reviennent (elle joue ses sons et annonce sa légende).
       if (lottery) {
-        const keys: Partial<Record<PadAction, LotteryCommand['key']>> = { a: 'primary', x: 'spin', lb: 'prevPool', rb: 'nextPool', b: 'close', left: 'prevPool', right: 'nextPool' }
-        const k = keys[a]
-        if (k) {
-          play(k === 'close' ? 'back' : k === 'spin' || k === 'primary' ? 'select' : 'move')
-          sendLottery(k)
-        }
+        sendLottery(a)
         return
       }
       // Booster ou carte agrandie ouverts dans l'onglet Cartes : toutes les touches leur reviennent.
@@ -1036,11 +1037,10 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   const discItem = tab === 'discover' && !fiche && discBar == null ? discItems[Math.min(discIndex, discItems.length - 1)] : undefined
   const legend = padLegend({
     keyboard: !!kb,
-    lottery: !!lottery,
     cards: tab === 'cards' && !fiche ? cardsLegend : undefined,
     overlay: !!(menu || panel),
     fiche,
-    cardScreen: cardOpen ? cardViewLegend : storeOpen ? storeLegend : undefined,
+    cardScreen: lottery ? lotteryLegend : cardOpen ? cardViewLegend : storeOpen ? storeLegend : undefined,
     tab,
     adjustable: !!((menu && menuItems[menu.index]?.adjust) || (panel && panelItems[panel.index]?.adjust)),
     renamable: !!(panel && panelItems[panel.index]?.alt),
@@ -1209,16 +1209,25 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       {test && <PadTest style={style} deadzone={s.padDeadzone} onExit={() => setTest(false)} />}
 
       {lottery && (
-        <Lottery
-          pools={lotteryPools(state.games.filter((g) => !g.missing), state.games, 'Toute la bibliothèque')}
+        <PadLottery
+          games={lotteryGames}
           command={lottery.command}
+          onLegend={setLotteryLegend}
+          play={play}
           onClose={() => setLottery(null)}
-          onPrimary={(w) => {
-            const g = state.games.find((x) => x.id === w.id)
+          onPlay={(g) => {
             setLottery(null)
-            if (g) launch(g)
+            launch(g)
           }}
-          actions={() => <span className="muted">{glyph('A', style)} pour jouer</span>}
+          onOpen={(g) => {
+            // Fiche du jeu tiré : l'écran « À propos du jeu » en PS5, la fiche à onglets sinon, depuis la Bibliothèque.
+            setLottery(null)
+            pinNext.current = g.id
+            setPinnedId(g.id)
+            if (tab !== 'home' && tab !== 'library') setTab('library')
+            if (ps5) setCardView('about')
+            else setFiche({ tab: 0, shot: 0 })
+          }}
         />
       )}
 

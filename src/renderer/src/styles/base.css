@@ -206,6 +206,9 @@ select.input { padding: 0 10px; font-weight: 400; }
 .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cover .fb { position: absolute; inset: 0; display: grid; place-items: center; padding: 14px; text-align: center; font-family: var(--display); font-weight: 700; font-size: 20px; line-height: 1.2; }
 .cover.missing img { filter: grayscale(1) brightness(.45); }
+/* Image horizontale recadrée en vertical (jeu sans jaquette) : un voile en bas et le nom du jeu, comme une vraie jaquette. */
+.cover.wide::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 55%; background: linear-gradient(0deg, rgba(7, 9, 15, .92) 0%, rgba(7, 9, 15, 0) 100%); pointer-events: none; }
+.cover-name { position: absolute; left: 9%; right: 9%; bottom: 7%; z-index: 1; font-family: var(--display); font-weight: 700; line-height: 1.05; letter-spacing: -.3px; color: #fff; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; pointer-events: none; }
 .cover .lost { position: absolute; left: 10px; right: 10px; bottom: 10px; padding: 6px 8px; border-radius: var(--r-s); background: rgb(from var(--bg) r g b / .88); border: 1px solid #ff6b85; color: var(--bad); font-size: 12px; font-weight: 600; text-align: center; }
 
 /* Colonnes de largeur fixe, au même pas que les rangées (.strip) : les jaquettes ont la même taille partout et

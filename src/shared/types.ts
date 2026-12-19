@@ -129,6 +129,8 @@ export interface Fiche {
   cover?: string
   /** Jaquette d'origine, gardée pendant qu'une teinte est appliquée. */
   coverOriginal?: string
+  /** Jaquette déjà vérifiée (verticale, ou remplacée par une jaquette verticale de SteamGridDB) ; '' : jeu sans jaquette déjà cherché. */
+  portraitCheckedFor?: string
   hero?: string
   logo?: string
   screenshots: string[]

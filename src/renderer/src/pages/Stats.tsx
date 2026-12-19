@@ -1,114 +1,182 @@
-// Statistiques en mode bureau : calendrier de l'année, temps par mois, jeux les plus joués et bilan annuel.
+// Statistiques en mode bureau : chiffres de l'année (ou des 12 derniers mois), calendrier depuis la première partie,
+// moments de jeu (heures, jours de la semaine), répartition par plateforme ou par genre, mois, bilan et jeux les plus joués.
 import { useMemo, useState, type CSSProperties } from 'react'
 import { statusOf, type Game } from '@shared/types'
 import { normalizeGenres } from '@shared/genres'
 import { useApp } from '../lib/app'
-import { displayName, playtime } from '../lib/format'
+import { capitalize, displayName, playtime, sourceName } from '../lib/format'
 import { visual } from '../lib/visual'
 import { Cover } from '../components/common'
-import { Icon } from '../components/Icon'
 
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
-const WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
-/** Initiales des lignes du calendrier, lundi en haut. */
+const MONTH_NAMES = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
+/** Jours de la semaine, lundi d'abord (comme les lignes du calendrier). */
+const WEEKDAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
 const DAY_LETTERS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
+const HOUR_TICKS = [0, 6, 12, 18, 23]
 
-/** Mois montrés dans « Par mois » : du premier mois joué jusqu'à décembre (le mois en cours pour l'année en cours). */
-export function shownMonths(perMonth: number[], current?: number): number[] {
-  const first = perMonth.findIndex((sec) => sec > 0)
-  if (first < 0) return []
-  const last = Math.max(current ?? 11, perMonth.findLastIndex((sec) => sec > 0))
+/** Début du jour d'une date (construit par date : pas de glissement aux changements d'heure). */
+const dayOf = (t: number) => {
+  const d = new Date(t)
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+}
+const addDays = (t: number, n: number) => {
+  const d = new Date(t)
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime()
+}
+/** Mois numéroté depuis l'an 0 (année × 12 + mois), pour les périodes à cheval sur deux années. */
+const monthKey = (t: number) => new Date(t).getFullYear() * 12 + new Date(t).getMonth()
+
+/** « 1er septembre », « 14 novembre ». */
+function dayName(t: number): string {
+  const d = new Date(t)
+  return `${d.getDate() === 1 ? '1er' : d.getDate()} ${MONTH_NAMES[d.getMonth()]}`
+}
+/** « du 2 au 10 novembre », « du 28 octobre au 3 novembre ». */
+function dayRange(a: number, b: number): string {
+  const da = new Date(a)
+  const db = new Date(b)
+  return da.getMonth() === db.getMonth() ? `du ${da.getDate() === 1 ? '1er' : da.getDate()} au ${dayName(b)}` : `du ${dayName(a)} au ${dayName(b)}`
+}
+const plural = (n: number, word: string, many = word + 's') => `${n} ${n > 1 ? many : word}`
+
+export type PeriodChoice = number | 'last12'
+
+/** Période affichée : une année, ou les 12 derniers mois (mois en cours compris). Elle s'arrête ce soir à minuit. */
+export function periodOf(choice: PeriodChoice, now = Date.now()): { from: number; to: number } {
+  const n = new Date(now)
+  const tomorrow = addDays(dayOf(now), 1)
+  if (choice === 'last12') return { from: new Date(n.getFullYear(), n.getMonth() - 11, 1).getTime(), to: tomorrow }
+  return { from: new Date(choice, 0, 1).getTime(), to: Math.min(new Date(choice + 1, 0, 1).getTime(), tomorrow) }
+}
+
+/** Mois montrés dans « Par mois » : du premier mois joué jusqu'au dernier mois de la période (clés `monthKey`). */
+export function shownMonths(perMonth: Map<number, number>, from: number, to: number): number[] {
+  const played = [...perMonth.keys()].filter((k) => (perMonth.get(k) ?? 0) > 0)
+  if (!played.length) return []
+  const first = Math.max(Math.min(...played), monthKey(from))
+  const last = monthKey(to - 1)
   return Array.from({ length: last - first + 1 }, (_, i) => first + i)
 }
 
-const dayKey = (t: number) => {
-  const d = new Date(t)
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
-}
-
 /**
- * Calendrier : colonnes de semaines (lundi en haut), du premier lundi avant le 1er janvier au 31 décembre.
- * Les jours sont construits par date, pas par pas de 24 h, pour ne pas glisser aux changements d'heure.
- * `months[m]` est la colonne de la semaine qui contient le 1er du mois m ; `weeks`, le nombre de colonnes (53 ou 54).
+ * Calendrier : colonnes de semaines (lundi en haut), de la semaine de `start` jusqu'à `end` (exclu). Les jours sont
+ * construits par date, pas par pas de 24 h, pour ne pas glisser aux changements d'heure. Les jours avant `start` (début
+ * de la première semaine) restent invisibles. `months` donne la colonne de la semaine qui contient le 1er de chaque mois.
  */
-export function calendar(year: number) {
-  const offset = (new Date(year, 0, 1).getDay() + 6) % 7
-  const cells: { t: number; inYear: boolean }[] = []
-  const months: number[] = []
+export function calendar(start: number, end: number) {
+  const s = new Date(start)
+  const offset = (s.getDay() + 6) % 7
+  const cells: { t: number; inRange: boolean }[] = []
+  const months: { col: number; label: string }[] = []
   for (let i = 0; ; i++) {
-    const d = new Date(year, 0, 1 - offset + i)
-    if (d.getFullYear() > year) break
-    const inYear = d.getFullYear() === year
-    if (inYear && d.getDate() === 1) months[d.getMonth()] = Math.floor(i / 7)
-    cells.push({ t: d.getTime(), inYear })
+    const d = new Date(s.getFullYear(), s.getMonth(), s.getDate() - offset + i)
+    if (d.getTime() >= end) break
+    const inRange = d.getTime() >= start
+    if (inRange && (d.getDate() === 1 || d.getTime() === start)) months.push({ col: Math.floor(i / 7), label: MONTHS[d.getMonth()] })
+    cells.push({ t: d.getTime(), inRange })
   }
   return { cells, months, weeks: Math.ceil(cells.length / 7) }
 }
 
-interface YearStats {
+interface PeriodStats {
   total: number
   sessions: number
-  perDay: Map<string, number>
-  perMonth: number[]
+  /** Secondes jouées par jour (clé : début du jour). */
+  perDay: Map<number, number>
+  perMonth: Map<number, number>
+  /** Lundi d'abord. */
+  perWeekday: number[]
+  perHour: number[]
+  perSource: Map<string, number>
+  perGenre: Map<string, number>
   perGame: { game: Game; sec: number; sessions: number }[]
   longest?: { game: Game; sec: number; start: number }
-  streak: number
-  weekday?: number
-  genre?: string
+  streak: { days: number; from?: number; to?: number }
+  bestDay?: { t: number; sec: number }
+  bestWeek?: { t: number; sec: number }
+  /** Jour de la première partie de la période ; `firstEver` : aucune partie avant elle. */
+  firstDay?: number
+  firstEver: boolean
   finished: Game[]
   firstPlays: number
 }
 
 /**
- * Chiffres d'une année, d'après les Sessions enregistrées par AppJeux ou retrouvées dans les journaux des jeux Riot
- * (une Session est rangée au jour de son début).
+ * Chiffres d'une période, d'après les Sessions enregistrées par AppJeux ou retrouvées dans les journaux des jeux Riot.
+ * Une Session est rangée au jour (et au mois, au jour de la semaine) de son début ; sa durée est répartie sur les
+ * heures de la journée qu'elle couvre.
  */
-function yearStats(games: Game[], year: number): YearStats {
-  const from = new Date(year, 0, 1).getTime()
-  const to = new Date(year + 1, 0, 1).getTime()
-  const perDay = new Map<string, number>()
-  const perMonth = Array(12).fill(0) as number[]
+export function periodStats(games: Game[], from: number, to: number): PeriodStats {
+  const perDay = new Map<number, number>()
+  const perMonth = new Map<number, number>()
   const perWeekday = Array(7).fill(0) as number[]
+  const perHour = Array(24).fill(0) as number[]
+  const perSource = new Map<string, number>()
   const perGenre = new Map<string, number>()
-  const perGame: YearStats['perGame'] = []
+  const perGame: PeriodStats['perGame'] = []
+  const add = <K,>(map: Map<K, number>, key: K, sec: number) => map.set(key, (map.get(key) ?? 0) + sec)
   let total = 0
   let sessions = 0
-  let longest: YearStats['longest']
+  let longest: PeriodStats['longest']
+  let firstDay: number | undefined
+  let firstEver = true
   let firstPlays = 0
   for (const g of games) {
     let sec = 0
     let n = 0
     for (const s of g.sessions) {
+      if (s.start < from) firstEver = false
       if (s.start < from || s.start >= to) continue
-      const d = Math.round((s.end - s.start) / 1000)
+      const d = Math.max(0, Math.round((s.end - s.start) / 1000))
       sec += d
       n++
-      const date = new Date(s.start)
-      perDay.set(dayKey(s.start), (perDay.get(dayKey(s.start)) ?? 0) + d)
-      perMonth[date.getMonth()] += d
-      perWeekday[date.getDay()] += d
+      const day = dayOf(s.start)
+      add(perDay, day, d)
+      add(perMonth, monthKey(s.start), d)
+      perWeekday[(new Date(s.start).getDay() + 6) % 7] += d
+      if (firstDay === undefined || day < firstDay) firstDay = day
       if (!longest || d > longest.sec) longest = { game: g, sec: d, start: s.start }
+      // Heures de la journée couvertes (48 au plus : au-delà, la Session a sûrement été oubliée ouverte).
+      for (let t = s.start, i = 0; t < s.end && i < 48; i++) {
+        const next = new Date(t)
+        next.setMinutes(60, 0, 0)
+        const end = Math.min(s.end, next.getTime())
+        perHour[new Date(t).getHours()] += (end - t) / 1000
+        t = end
+      }
     }
     if (!n) continue
     if (g.sessions[0] && g.sessions[0].start >= from) firstPlays++
     total += sec
     sessions += n
     perGame.push({ game: g, sec, sessions: n })
-    for (const genre of normalizeGenres(g.fiche?.genres)) perGenre.set(genre, (perGenre.get(genre) ?? 0) + sec)
+    add(perSource, sourceName(g), sec)
+    for (const genre of normalizeGenres(g.fiche?.genres)) add(perGenre, genre, sec)
   }
   perGame.sort((a, b) => b.sec - a.sec)
   // Plus longue série de jours consécutifs avec au moins une Session.
-  let streak = 0
-  let run = 0
-  for (const d = new Date(from); d.getTime() < to; d.setDate(d.getDate() + 1)) {
-    if (perDay.has(dayKey(d.getTime()))) streak = Math.max(streak, ++run)
-    else run = 0
+  const streak: PeriodStats['streak'] = { days: 0 }
+  if (firstDay !== undefined) {
+    let run = 0
+    let runFrom = firstDay
+    for (let t = firstDay; t < to; t = addDays(t, 1)) {
+      if (perDay.has(t)) {
+        if (!run) runFrom = t
+        run++
+        if (run > streak.days) Object.assign(streak, { days: run, from: runFrom, to: t })
+      } else run = 0
+    }
   }
-  const weekday = total ? perWeekday.indexOf(Math.max(...perWeekday)) : undefined
-  const genre = [...perGenre.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
+  // Semaine la plus chargée (lundi → dimanche).
+  const perWeek = new Map<number, number>()
+  for (const [t, sec] of perDay) add(perWeek, addDays(t, -((new Date(t).getDay() + 6) % 7)), sec)
+  const best = (map: Map<number, number>) => [...map.entries()].reduce<{ t: number; sec: number } | undefined>((b, [t, sec]) => (!b || sec > b.sec ? { t, sec } : b), undefined)
   const finished = games.filter((g) => g.finishedAt && g.finishedAt >= from && g.finishedAt < to && (statusOf(g) === 'finished' || statusOf(g) === 'completed'))
-  return { total, sessions, perDay, perMonth, perGame, longest, streak, weekday, genre, finished, firstPlays }
+  return { total, sessions, perDay, perMonth, perWeekday, perHour, perSource, perGenre, perGame, longest, streak, bestDay: best(perDay), bestWeek: best(perWeek), firstDay, firstEver, finished, firstPlays }
 }
+
+const partOfDay = (h: number) => (h >= 18 || h < 2 ? 'Le soir surtout' : h >= 12 ? 'L’après-midi surtout' : h >= 6 ? 'Le matin surtout' : 'La nuit surtout')
 
 export function Stats() {
   const { state, go } = useApp()
@@ -118,17 +186,42 @@ export function Stats() {
     for (const g of state.games) for (const s of g.sessions) set.add(new Date(s.start).getFullYear())
     return [...set].sort((a, b) => b - a)
   }, [state.games, thisYear])
-  const [year, setYear] = useState(thisYear)
-  const st = useMemo(() => yearStats(state.games, year), [state.games, year])
+  const [choice, setChoice] = useState<PeriodChoice>(thisYear)
+  const [split, setSplit] = useState<'source' | 'genre'>('source')
+  const { from, to } = useMemo(() => periodOf(choice), [choice])
+  const st = useMemo(() => periodStats(state.games, from, to), [state.games, from, to])
+  const months = shownMonths(st.perMonth, from, to)
+  const lastMonth = monthKey(to - 1)
+  // Le calendrier commence au mois de la première partie de la période : pas de mois vides avant.
+  const startOf = (t: number) => new Date(new Date(t).getFullYear(), new Date(t).getMonth(), 1).getTime()
+  const calStart = startOf(st.firstDay ?? to - 1)
+  const { cells, months: monthCols, weeks } = useMemo(() => calendar(calStart, to), [calStart, to])
   const maxDay = Math.max(1, ...st.perDay.values())
-  const maxMonth = Math.max(1, ...st.perMonth)
-  const months12 = shownMonths(st.perMonth, year === thisYear ? new Date().getMonth() : undefined)
+  const level = (sec: number) => (sec <= 0 ? 0 : sec < maxDay * 0.25 ? 1 : sec < maxDay * 0.5 ? 2 : sec < maxDay * 0.75 ? 3 : 4)
+  const days = st.perDay.size
+  const spanDays = st.firstDay !== undefined ? Math.round((to - st.firstDay) / 86_400_000) : 0
+  const periodName = choice === 'last12' ? 'sur 12 mois' : `en ${choice}`
   const top = st.perGame.slice(0, 10)
   const topMax = top[0]?.sec ?? 1
-  const days = st.perDay.size
+  const maxHour = Math.max(1, ...st.perHour)
+  const peakHour = st.perHour.indexOf(Math.max(...st.perHour))
+  const maxWeekday = Math.max(1, ...st.perWeekday)
+  const bestWeekday = st.perWeekday.indexOf(Math.max(...st.perWeekday))
+  const maxMonth = Math.max(1, ...months.map((k) => st.perMonth.get(k) ?? 0))
+  const splitRows = [...(split === 'source' ? st.perSource : st.perGenre).entries()].sort((a, b) => b[1] - a[1]).slice(0, 6)
+  const splitMax = splitRows[0]?.[1] ?? 1
+  const genre = [...st.perGenre.entries()].sort((a, b) => b[1] - a[1])[0]
+  const recordMonth = months.reduce<number | undefined>((b, k) => (b === undefined || (st.perMonth.get(k) ?? 0) > (st.perMonth.get(b) ?? 0) ? k : b), undefined)
+  const monthLabel = (k: number, long = false) => (long ? capitalize(MONTH_NAMES[k % 12]) : MONTHS[k % 12]) + (choice === 'last12' && Math.floor(k / 12) !== thisYear ? ` ${Math.floor(k / 12)}` : '')
+  const firstLabel = st.firstEver ? 'Depuis ta première partie' : choice === 'last12' ? 'Depuis ta première partie des 12 derniers mois' : `Depuis ta première partie de ${choice}`
 
-  const { cells, months, weeks } = useMemo(() => calendar(year), [year])
-  const level = (sec: number) => (sec <= 0 ? 0 : sec < maxDay * 0.25 ? 1 : sec < maxDay * 0.5 ? 2 : sec < maxDay * 0.75 ? 3 : 4)
+  const recap: [string, string, string][] = []
+  if (top[0]) recap.push([choice === 'last12' ? 'Jeu des 12 derniers mois' : 'Jeu de l’année', displayName(top[0].game), `${playtime(top[0].sec)}, ${Math.round((top[0].sec / st.total) * 100)} % de ton temps`])
+  if (st.longest) recap.push(['Plus longue partie', playtime(st.longest.sec), `${displayName(st.longest.game)}, le ${dayName(st.longest.start)}`])
+  if (recordMonth !== undefined) recap.push(['Mois record', monthLabel(recordMonth, true), playtime(st.perMonth.get(recordMonth) ?? 0)])
+  if (genre) recap.push(['Genre préféré', genre[0], playtime(genre[1])])
+  recap.push(['Jeux joués', String(st.perGame.length), `dont ${plural(st.firstPlays, 'découvert')}${choice === 'last12' ? ' sur la période' : ' cette année'}`])
+  recap.push(['Jeux terminés', String(st.finished.length), st.finished.length ? st.finished.slice(0, 4).map(displayName).join(', ') + (st.finished.length > 4 ? '…' : '') : 'aucun pour l’instant'])
 
   return (
     <div className="page">
@@ -137,163 +230,241 @@ export function Stats() {
           <h1>Statistiques</h1>
           <div className="sub">D'après les parties lancées depuis AppJeux, et celles des jeux Riot (VALORANT…) retrouvées dans leurs journaux</div>
         </div>
-        <div className="row wrap" role="group" aria-label="Année">
+        <div className="st-period" role="group" aria-label="Période">
           {years.map((y) => (
-            <button key={y} className={'chip' + (y === year ? ' on' : '')} aria-pressed={y === year} onClick={() => setYear(y)}>
+            <button key={y} className={'chip' + (y === choice ? ' on' : '')} aria-pressed={y === choice} onClick={() => setChoice(y)}>
               {y}
             </button>
           ))}
+          <button className={'chip' + (choice === 'last12' ? ' on' : '')} aria-pressed={choice === 'last12'} onClick={() => setChoice('last12')}>
+            12 derniers mois
+          </button>
         </div>
       </div>
 
-      <section className="tiles tiles-4" aria-label="Chiffres de l'année">
+      <section className="tiles tiles-4" aria-label="Chiffres de la période">
         <div className="kpi">
-          <span>Temps de jeu en {year}</span>
+          <span>Temps de jeu {periodName}</span>
           <b>{st.total ? playtime(st.total) : '0 h'}</b>
+          <small>{months.length ? `en ${months.length} mois` : 'aucune partie'}</small>
         </div>
         <div className="kpi">
           <span>Jours joués</span>
           <b>{days}</b>
+          <small>{spanDays ? `sur ${plural(spanDays, 'jour')} depuis ta 1re partie` : '—'}</small>
         </div>
         <div className="kpi">
           <span>Plus longue série</span>
-          <b>
-            {st.streak} jour{st.streak > 1 ? 's' : ''}
-          </b>
+          <b>{plural(st.streak.days, 'jour')}</b>
+          <small>{st.streak.from !== undefined && st.streak.to !== undefined ? (st.streak.days > 1 ? dayRange(st.streak.from, st.streak.to) : `le ${dayName(st.streak.from)}`) : '—'}</small>
         </div>
         <div className="kpi">
           <span>Session moyenne</span>
           <b>{st.sessions ? playtime(Math.round(st.total / st.sessions)) : '—'}</b>
+          <small>{plural(st.sessions, 'session')}</small>
         </div>
       </section>
 
-      <section className="card stats-cal" aria-label={`Calendrier ${year}`}>
-        <div className="row between">
-          <h2 className="card-title">
-            {year}, jour par jour
-          </h2>
-          <span className="muted" style={{ fontSize: 13 }}>
-            {st.sessions} session{st.sessions > 1 ? 's' : ''}
-          </span>
-        </div>
-        <div className="cal-wrap" style={{ '--weeks': weeks } as CSSProperties}>
-          <div className="cal-days" aria-hidden="true">
-            {DAY_LETTERS.map((d, i) => (
-              <span key={i}>{d}</span>
-            ))}
-          </div>
-          <div className="cal-months" aria-hidden="true">
-            {MONTHS.map((m, i) => (
-              <span key={m} style={{ gridColumnStart: months[i] + 1 }}>
-                {m}
-              </span>
-            ))}
-          </div>
-          <div className="cal-grid">
-            {cells.map(({ t, inYear }) => {
-              const sec = st.perDay.get(dayKey(t)) ?? 0
-              const label = new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
-              return <i key={t} className={'cal-cell l' + level(sec) + (inYear ? '' : ' out')} title={inYear ? `${label} : ${sec ? playtime(sec) : 'pas de partie'}` : undefined} />
-            })}
-          </div>
-          <div className="cal-legend" aria-hidden="true">
-            Moins <i className="cal-cell l0" /> <i className="cal-cell l1" /> <i className="cal-cell l2" /> <i className="cal-cell l3" /> <i className="cal-cell l4" /> Plus
-          </div>
-        </div>
-      </section>
-
-      <div className="stats-split">
-        <section className="card" aria-label="Temps par mois">
-          <h2 className="card-title">
-            Par mois
-          </h2>
-          {months12.length ? (
-            <div className="month-bars" style={{ '--n': months12.length } as CSSProperties}>
-              {months12.map((i) => {
-                const sec = st.perMonth[i]
-                return (
-                  <div key={i} className="month-bar" title={`${MONTHS[i]} : ${sec ? playtime(sec) : 'pas de partie'}`}>
-                    <div className="month-plot">
-                      {sec > 0 && <b>{playtime(sec)}</b>}
-                      <i style={{ height: `calc((100% - 20px) * ${sec / maxMonth})` }} />
-                    </div>
-                    <span>{MONTHS[i]}</span>
-                  </div>
-                )
-              })}
+      {!st.total || st.firstDay === undefined ? (
+        <section className="card">
+          <p className="muted">Aucune partie enregistrée {choice === 'last12' ? 'ces 12 derniers mois' : `en ${choice}`}.</p>
+        </section>
+      ) : (
+        <>
+          <section className="card st-cal" aria-label="Calendrier">
+            <div className="st-cal-main">
+              <div className="st-head">
+                <h2 className="card-title">Jour par jour</h2>
+                <span className="st-sub">
+                  {firstLabel}, le {dayName(st.firstDay)} · {plural(st.sessions, 'session')}
+                </span>
+              </div>
+              <div className="st-cal-scroll">
+                <div className="st-cal-grid" style={{ '--weeks': weeks } as CSSProperties}>
+                  {monthCols.map((m) => (
+                    <span key={m.col + m.label} className="st-month" style={{ gridColumn: `${m.col + 2} / span 3` }}>
+                      {m.label}
+                    </span>
+                  ))}
+                  {DAY_LETTERS.map((d, i) => (
+                    <span key={i} className="st-day" style={{ gridRow: i + 2 }}>
+                      {d}
+                    </span>
+                  ))}
+                  {cells.map(({ t, inRange }, i) => {
+                    if (!inRange) return null
+                    const sec = st.perDay.get(t) ?? 0
+                    const label = new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+                    return <i key={t} className={'st-cell l' + level(sec)} style={{ gridColumn: Math.floor(i / 7) + 2, gridRow: (i % 7) + 2 }} title={`${label} : ${sec ? playtime(sec) : 'pas de partie'}`} />
+                  })}
+                </div>
+              </div>
+              <div className="st-cal-legend" aria-hidden="true">
+                Moins <i className="st-cell" /> <i className="st-cell l1" /> <i className="st-cell l2" /> <i className="st-cell l3" /> <i className="st-cell l4" /> Plus
+              </div>
             </div>
-          ) : (
-            <p className="muted">Aucune partie enregistrée en {year}.</p>
-          )}
-        </section>
-
-        <section className="card" aria-label="Ton année">
-          <h2 className="card-title">
-            Ton année {year}
-          </h2>
-          {st.total ? (
-            <ul className="recap">
-              {top[0] && (
-                <li>
-                  <Icon name="star" size={16} /> Jeu de l'année : <b>{displayName(top[0].game)}</b> ({playtime(top[0].sec)})
-                </li>
-              )}
-              {st.longest && (
-                <li>
-                  <Icon name="play" size={14} /> Plus longue partie : <b>{playtime(st.longest.sec)}</b> sur {displayName(st.longest.game)}, le{' '}
-                  {new Date(st.longest.start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}
-                </li>
-              )}
-              {st.weekday !== undefined && (
-                <li>
-                  <Icon name="chart" size={16} /> Ton jour de jeu : <b>le {WEEKDAYS[st.weekday]}</b>
-                </li>
-              )}
-              {st.genre && (
-                <li>
-                  <Icon name="grid" size={16} /> Genre préféré : <b>{st.genre}</b>
-                </li>
-              )}
-              <li>
-                <Icon name="compass" size={16} /> <b>{st.perGame.length}</b> jeu{st.perGame.length > 1 ? 'x' : ''} joué{st.perGame.length > 1 ? 's' : ''}, dont <b>{st.firstPlays}</b> découvert{st.firstPlays > 1 ? 's' : ''} cette année
-              </li>
-              <li>
-                <Icon name="check" size={16} /> <b>{st.finished.length}</b> jeu{st.finished.length > 1 ? 'x' : ''} terminé{st.finished.length > 1 ? 's' : ''}
-                {st.finished.length > 0 && ` : ${st.finished.slice(0, 4).map(displayName).join(', ')}${st.finished.length > 4 ? '…' : ''}`}
-              </li>
-            </ul>
-          ) : (
-            <p className="muted">Aucune partie enregistrée en {year}.</p>
-          )}
-        </section>
-      </div>
-
-      {top.length > 0 && (
-        <section className="card" aria-label="Jeux les plus joués">
-          <h2 className="card-title">
-            Les plus joués en {year}
-          </h2>
-          <div className="top-games" style={{ '--rows': Math.ceil(top.length / 2) } as CSSProperties}>
-            {top.map(({ game: g, sec, sessions }, i) => (
-              <button key={g.id} className="top-game" onClick={() => go({ page: 'game', id: g.id })}>
-                <span className="top-rank">{i + 1}</span>
-                <Cover src={visual(g, 'cover')} title={displayName(g)} />
-                <span className="grow" style={{ minWidth: 0 }}>
-                  <b>{displayName(g)}</b>
-                  <span className="bar">
-                    <i style={{ width: `${(sec / topMax) * 100}%` }} />
+            <aside className="st-aside">
+              {st.bestDay && (
+                <div className="st-fact">
+                  <span>Meilleure journée</span>
+                  <b>{playtime(st.bestDay.sec)}</b>
+                  <span>
+                    {WEEKDAYS[(new Date(st.bestDay.t).getDay() + 6) % 7]} {dayName(st.bestDay.t)}
                   </span>
-                </span>
-                <span className="num">
-                  <b>{playtime(sec)}</b>
-                  <small className="muted">
-                    {sessions} session{sessions > 1 ? 's' : ''}
-                  </small>
-                </span>
-              </button>
-            ))}
+                </div>
+              )}
+              {st.bestWeek && (
+                <div className="st-fact">
+                  <span>Semaine record</span>
+                  <b>{playtime(st.bestWeek.sec)}</b>
+                  <span>{dayRange(st.bestWeek.t, addDays(st.bestWeek.t, 6))}</span>
+                </div>
+              )}
+              <div className="st-fact">
+                <span>Jours sans jouer</span>
+                <b>{Math.max(0, spanDays - days)}</b>
+                <span>sur {plural(spanDays, 'jour')}</span>
+              </div>
+            </aside>
+          </section>
+
+          <div className="st-grid3">
+            <section className="card" aria-label="Heure de la journée">
+              <div>
+                <h2 className="card-title">{partOfDay(peakHour)}</h2>
+                <span className="st-sub">Temps de jeu par heure de la journée · pic à {peakHour} h</span>
+              </div>
+              <div>
+                <div className="st-plot">
+                  {st.perHour.map((sec, h) => (
+                    <i key={h} className="st-vbar" style={{ height: `${(sec / maxHour) * 100}%` }} title={`${h} h : ${playtime(Math.round(sec))}`} />
+                  ))}
+                </div>
+                <div className="st-axis hours">
+                  {HOUR_TICKS.map((h) => (
+                    <span key={h}>{h} h</span>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            <section className="card" aria-label="Jour de la semaine">
+              <div>
+                <h2 className="card-title">{bestWeekday >= 5 ? 'Le week-end d’abord' : `Surtout le ${WEEKDAYS[bestWeekday]}`}</h2>
+                <span className="st-sub">Temps de jeu par jour de la semaine</span>
+              </div>
+              <div>
+                <div className="st-plot days">
+                  {st.perWeekday.map((sec, i) => (
+                    <div key={i} className="st-col">
+                      {i === bestWeekday && <b>{playtime(sec)}</b>}
+                      <i className="st-vbar" style={{ height: `calc((100% - 20px) * ${sec / maxWeekday})` }} title={`${WEEKDAYS[i]} : ${playtime(sec)}`} />
+                    </div>
+                  ))}
+                </div>
+                <div className="st-axis days">
+                  {DAY_LETTERS.map((d, i) => (
+                    <span key={i}>{d}</span>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            <section className="card" aria-label="Où va ton temps">
+              <div className="st-head">
+                <h2 className="card-title">Où va ton temps</h2>
+                <div className="st-period" role="group" aria-label="Répartition">
+                  <button className={'chip st-chip' + (split === 'source' ? ' on' : '')} aria-pressed={split === 'source'} onClick={() => setSplit('source')}>
+                    Plateformes
+                  </button>
+                  <button className={'chip st-chip' + (split === 'genre' ? ' on' : '')} aria-pressed={split === 'genre'} onClick={() => setSplit('genre')}>
+                    Genres
+                  </button>
+                </div>
+              </div>
+              <div className="st-rows">
+                {splitRows.length ? (
+                  splitRows.map(([label, sec]) => (
+                    <div key={label} className="st-hrow">
+                      <span title={label}>{label}</span>
+                      <span className="st-hval">
+                        <i className="st-hbar" style={{ width: `calc((100% - 60px) * ${sec / splitMax})` }} title={`${label} : ${playtime(sec)}`} />
+                        <b>{playtime(sec)}</b>
+                      </span>
+                    </div>
+                  ))
+                ) : (
+                  <p className="muted">Les genres viennent des Fiches : aucun jeu joué n’en a encore.</p>
+                )}
+              </div>
+              {split === 'genre' && splitRows.length > 0 && <span className="st-sub">Un jeu compte dans chacun de ses genres.</span>}
+            </section>
           </div>
-        </section>
+
+          <div className="st-grid2">
+            <section className="card" aria-label="Par mois">
+              <div>
+                <h2 className="card-title">Par mois</h2>
+                <span className="st-sub">Depuis le mois de ta première partie</span>
+              </div>
+              <div>
+                <div className="st-plot months">
+                  {months.map((k) => {
+                    const sec = st.perMonth.get(k) ?? 0
+                    return (
+                      <div key={k} className="st-col">
+                        {sec > 0 && <b>{playtime(sec)}</b>}
+                        <i className={'st-vbar' + (k === lastMonth ? ' soft' : '')} style={{ height: `calc((100% - 20px) * ${sec / maxMonth})` }} title={`${monthLabel(k, true)} : ${sec ? playtime(sec) : 'pas de partie'}`} />
+                      </div>
+                    )
+                  })}
+                </div>
+                <div className="st-axis months">
+                  {months.map((k) => (
+                    <span key={k}>{monthLabel(k) + (k === lastMonth && k === monthKey(Date.now()) ? ' (en cours)' : '')}</span>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            <section className="card" aria-label="Bilan">
+              <h2 className="card-title">{choice === 'last12' ? 'Tes 12 derniers mois' : `Ton année ${choice}`}</h2>
+              <div className="st-recap">
+                {recap.map(([label, value, sub]) => (
+                  <div key={label} className="st-fact">
+                    <span>{label}</span>
+                    <b>{value}</b>
+                    <span>{sub}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+
+          <section className="card" aria-label="Jeux les plus joués">
+            <div className="st-head">
+              <h2 className="card-title">Les plus joués {periodName}</h2>
+              <span className="st-sub">Temps et part de ton temps de jeu au bout de chaque barre</span>
+            </div>
+            <div className="st-top">
+              {top.map(({ game: g, sec, sessions }, i) => (
+                <button key={g.id} className="st-game" onClick={() => go({ page: 'game', id: g.id })}>
+                  <span className="st-rank">{i + 1}</span>
+                  <Cover src={visual(g, 'cover')} title={displayName(g)} />
+                  <span className="st-name">
+                    <b>{displayName(g)}</b>
+                    <span>{plural(sessions, 'session')}</span>
+                  </span>
+                  <span className="st-hval">
+                    <i className="st-hbar" style={{ width: `calc((100% - 100px) * ${sec / topMax})` }} />
+                    <b>{playtime(sec)}</b>
+                    <small>{Math.round((sec / st.total) * 100)} %</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        </>
       )}
     </div>
   )

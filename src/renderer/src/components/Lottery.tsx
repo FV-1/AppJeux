@@ -28,8 +28,8 @@ const GAP = 14
 const STEP = ITEM_W + GAP
 /** Jaquettes dans la bobine ; le gagnant est placé vers la fin pour un long défilement. */
 const REEL_LENGTH = 56
-const WIN_INDEX = 50
-const SPIN_MS = 5600
+export const WIN_INDEX = 50
+export const SPIN_MS = 5600
 const CONFETTI_COLORS = ['var(--accent)', 'var(--ok)', 'var(--warn)', 'var(--heart)', '#ffffff']
 
 /**
@@ -47,7 +47,7 @@ let soundOn = true
 /** Images déjà demandées, partagées entre les tirages : une jaquette n'est téléchargée et décodée qu'une fois. */
 const preloaded = new Map<string, Promise<boolean>>()
 
-function preload(url?: string): Promise<boolean> {
+export function preload(url?: string): Promise<boolean> {
   if (!url) return Promise.resolve(false)
   let p = preloaded.get(url)
   if (!p) {
@@ -63,7 +63,7 @@ function preload(url?: string): Promise<boolean> {
 }
 
 /** Quelques jeux au hasard pour garnir la bobine (tous si le tirage en compte peu). */
-function pickSample(entries: LotteryEntry[]): LotteryEntry[] {
+export function pickSample(entries: LotteryEntry[]): LotteryEntry[] {
   const pool = [...entries]
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
@@ -76,7 +76,7 @@ function pickSample(entries: LotteryEntry[]): LotteryEntry[] {
  * Attend que les jaquettes soient prêtes (au plus PRELOAD_TIMEOUT). Une jaquette introuvable est remplacée par
  * son visuel de secours, pour ne pas changer d'image en plein défilement.
  */
-async function ready(entries: LotteryEntry[]): Promise<LotteryEntry[]> {
+export async function ready(entries: LotteryEntry[]): Promise<LotteryEntry[]> {
   const late = new Promise<'late'>((r) => setTimeout(() => r('late'), PRELOAD_TIMEOUT))
   return Promise.all(
     entries.map(async (e) => {
@@ -88,7 +88,7 @@ async function ready(entries: LotteryEntry[]): Promise<LotteryEntry[]> {
 }
 
 /** Suite aléatoire de jaquettes, sans deux fois la même de suite quand c'est possible, avec le gagnant à WIN_INDEX. */
-function buildReel(entries: LotteryEntry[], winner: LotteryEntry): LotteryEntry[] {
+export function buildReel(entries: LotteryEntry[], winner: LotteryEntry): LotteryEntry[] {
   const reel: LotteryEntry[] = []
   for (let i = 0; i < REEL_LENGTH; i++) {
     if (i === WIN_INDEX) {

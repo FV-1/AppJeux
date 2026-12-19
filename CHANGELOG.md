@@ -4,6 +4,10 @@
 
 ## Non publié
 
+- Mode manette : le tirage au sort passe en plein écran, façon console, au lieu de la fenêtre du mode bureau. Les tirages (toute la bibliothèque, à jouer, en cours, favoris) se changent avec LB / RB. Une roue de jaquettes défile de gauche à droite et s’arrête sous la flèche, la jaquette du centre en grand. Le jeu tiré s’affiche ensuite sur sa propre image, nette, avec sa jaquette, ses genres, son temps de jeu, sa dernière partie et sa plateforme, puis Jouer, Voir la fiche et Relancer (← → pour choisir, X relance, Y ouvre la fiche, B revient sur la roue). Les trois jeux tirés juste avant restent en bas.
+- Jaquettes toujours verticales : un jeu sans jaquette, ou dont la jaquette est une image horizontale, reçoit tout seul la première jaquette verticale de SteamGridDB (avec la clé SteamGridDB, une recherche par jaquette). Sinon l’image horizontale, recadrée, porte le nom du jeu en bas, comme une vraie jaquette.
+- Statistiques (mode bureau) refaites : le calendrier jour par jour commence au mois de ta première partie, sans mois vides avant, et se centre ; à côté, la meilleure journée, la semaine record et les jours sans jouer. Nouveaux graphiques : temps de jeu par heure de la journée et par jour de la semaine, « Où va ton temps » par plateforme ou par genre. « Par mois » part du mois de ta première partie, le bilan donne aussi le mois record. Dans « Les plus joués », le temps et la part du total s’écrivent juste au bout de chaque barre, plus à l’autre bout de la ligne. Un choix « 12 derniers mois » s’ajoute aux années.
+
 ## 0.9.25 — 19/12/2026
 
 Mode manette (thème PS5) : fiche des jeux de Découvrir façon boutique, vidéos dans les Captures, filtres par genre et façon de jouer, sortie audio et volume dans les Paramètres. Défilement des Cartes et changements d'onglets plus fluides, Téléchargements allégés.

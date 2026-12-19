@@ -309,4 +309,42 @@ describe('Mode manette : thème PS5', () => {
     key('Escape')
     expect(screen.queryByRole('menu', { name: 'Centre de contrôle' })).toBeNull()
   })
+
+describe('BigPicture : tirage au sort', () => {
+  it('s’ouvre en plein écran ; A tire au sort, puis Jouer, Voir la fiche ou Relancer ; B revient sur la roue puis ferme', async () => {
+    // Animations réduites : le tirage tombe tout de suite, sans les 5 s de roue.
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }) as unknown as MediaQueryList)
+    const { api, baseElement } = open([], { gameDescription: async () => ({ text: 'Un jeu.' }) })
+    key('m')
+    for (let i = 0; i < 20 && !baseElement.querySelector('.bp-menu .focus')?.textContent?.includes('Tirage au sort'); i++) key('ArrowDown')
+    key('Enter')
+    const lottery = () => baseElement.querySelector('.pad-lottery')
+    expect(lottery()).toBeTruthy()
+    expect(baseElement.querySelector('.modal.lottery')).toBeNull()
+    await waitFor(() => expect(legend(baseElement)).toEqual(['Tirer au sort', 'Tirage', 'Couper le son', 'Fermer']))
+    expect(lottery()?.querySelectorAll('.pl-item').length).toBeGreaterThan(0)
+    key('Enter')
+    await waitFor(() => expect(lottery()?.querySelector('.pl-result h1')).toBeTruthy())
+    const name = lottery()!.querySelector('.pl-result h1')!.textContent
+    expect(['DOOM', 'Super Mario Odyssey']).toContain(name)
+    await waitFor(() => expect(legend(baseElement)).toEqual(['Jouer', 'Relancer', 'Voir la fiche', 'Retour']))
+    key('ArrowRight')
+    expect(lottery()?.querySelector('.pl-actions .focus')?.textContent).toBe('Voir la fiche')
+    await waitFor(() => expect(legend(baseElement)).toEqual(['Voir la fiche', 'Relancer', 'Retour']))
+    // B : retour sur la roue, sans fermer.
+    key('Escape')
+    expect(lottery()?.querySelector('.pl-wheel')).toBeTruthy()
+    key('Enter')
+    await waitFor(() => expect(lottery()?.querySelector('.pl-result h1')).toBeTruthy())
+    const second = lottery()!.querySelector('.pl-result h1')!.textContent
+    // Y : la fiche du jeu tiré, même s'il n'est pas le jeu choisi à l'Accueil.
+    key('i')
+    expect(lottery()).toBeNull()
+    expect(baseElement.querySelector('.bp-tab.on')?.textContent).toBe('Accueil')
+    await waitFor(() => expect(baseElement.querySelector('.bp-fiche')?.textContent).toContain(second))
+    expect(api.launch).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+})
+
 })

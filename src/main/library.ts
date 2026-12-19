@@ -7,6 +7,7 @@ import { dirSize, findExes, listSubfolders } from './files'
 import { detectPlatforms } from './platforms'
 import { colorScore, hexToOklab } from '@shared/color'
 import { fetchBuffer, forgetAnalysis, loadAnalysis, samplesOf, saveAnalysis } from './coverTheme'
+import { isWideImage } from './imageSize'
 import { cacheFicheImages, localPathOf, pruneGameImages, removeGameImages, savePoster, setLocalImage, setRemoteImage, shrinkCached } from './images'
 import { cleanName, rankExes } from './naming'
 import { buildFiche, findMatch, IGDB_PLATFORMS, gameCategories, igdbTimeToBeat, sgdbAssets, steamAboutHtml, steamController } from './sources'
@@ -910,6 +911,45 @@ export class Library {
       this.frenchBusy = false
     }
   }
+
+  /**
+   * Jaquettes verticales : un jeu sans jaquette, ou dont la jaquette est une image horizontale (capture, bannière),
+   * reçoit la première jaquette verticale proposée par SteamGridDB (clé API nécessaire). Chaque jaquette n'est
+   * vérifiée qu'une fois (`portraitCheckedFor`) ; une jaquette choisie plus tard le sera à son tour.
+   */
+  async fillPortraitCovers(): Promise<number> {
+    if (this.portraitBusy || !this.settings.steamGridDbKey) return 0
+    this.portraitBusy = true
+    let fixed = 0
+    try {
+      for (const g of [...this.data.games]) {
+        const f = g.fiche
+        if (!f || g.missing || f.portraitCheckedFor === (f.cover ?? '')) continue
+        const wide = !f.cover || isWideImage(f.cover)
+        const found = wide ? await sgdbAssets(this.settings, 'cover', f.title, f.steamAppId).catch(() => []) : []
+        const portrait = found.find((a) => a.width && a.height && a.height > a.width * 1.2)?.url
+        // Fiche remplacée pendant la recherche : elle sera vérifiée au prochain passage.
+        if (this.data.games.find((x) => x.id === g.id)?.fiche !== f) continue
+        if (portrait) {
+          try {
+            await this.setRemoteImage(g.id, 'cover', portrait)
+            fixed++
+          } catch {
+            // Image injoignable : la jaquette reste telle quelle, nouvel essai quand elle changera.
+          }
+        }
+        const now = this.data.games.find((x) => x.id === g.id)?.fiche
+        if (now) now.portraitCheckedFor = now.cover ?? ''
+        // Une recherche SteamGridDB par seconde au plus ; le décodage d'une image locale laisse la main entre deux jeux.
+        await new Promise((r) => setTimeout(r, wide ? 1200 : 5))
+      }
+    } finally {
+      this.portraitBusy = false
+      this.changed()
+    }
+    return fixed
+  }
+  private portraitBusy = false
 
   async timeToBeat(id: string): Promise<TimeToBeat | null> {
     await this.fillTimeToBeat()

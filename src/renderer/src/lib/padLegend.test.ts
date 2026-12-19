@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { padLegend, type LegendState } from './padLegend'
 
-const base: LegendState = { keyboard: false, lottery: false, overlay: false, fiche: null, tab: 'home', adjustable: false, renamable: false, libBar: null, libBarSearch: false, query: '', sortLabel: 'Nom', running: false, favorite: false }
+const base: LegendState = { keyboard: false, overlay: false, fiche: null, tab: 'home', adjustable: false, renamable: false, libBar: null, libBarSearch: false, query: '', sortLabel: 'Nom', running: false, favorite: false }
 const labels = (l: Partial<LegendState>) => padLegend({ ...base, ...l }).map(([, , label]) => label)
 
 describe('Légende du mode manette', () => {
@@ -20,8 +20,8 @@ describe('Légende du mode manette', () => {
   })
 
   it('rien pendant la saisie au clavier virtuel, le tirage en priorité', () => {
-    expect(labels({ keyboard: true, lottery: true })).toEqual([])
-    expect(labels({ lottery: true, overlay: true })).toEqual(['Tirer / Jouer', 'Relancer', 'Tirage', 'Fermer'])
+    expect(labels({ keyboard: true, cardScreen: [['a', 'A', 'Tirer au sort']] })).toEqual([])
+    expect(labels({ cardScreen: [['a', 'A', 'Tirer au sort'], ['b', 'B', 'Fermer']] })).toEqual(['Tirer au sort', 'Fermer'])
   })
 
   it('menu ou panneau : Régler et Renommer seulement quand la ligne le permet', () => {
