@@ -4,6 +4,10 @@
 
 ## Non publié
 
+## 0.9.28 — 19/12/2026
+
+Mode manette : boutons plus naturels. ☰ ouvre les actions du jeu (menu rapide sur le bouton PS ou ☰ maintenu), second appui pour les actions définitives, favoris dans la légende, ○ dans les filtres revient à la liste.
+
 - Mode manette, boutons revus pour être plus naturels :
   - ☰ (Options) ouvre maintenant les actions du jeu choisi, comme sur PS5 et Xbox, et ☰ les referme. Le menu rapide est sur le bouton PS / Xbox, ou ☰ maintenu (touche M au clavier). Sans jeu choisi, ☰ ouvre toujours le menu rapide. △ ouvre encore les actions.
   - Plus d’action définitive sur un seul appui : effacer l’historique des téléchargements (△), recycler les doublons de cartes (Create) et lancer un téléchargement depuis Découvrir en thème classique (✕) demandent un second appui. Toute autre touche annule.
@@ -12,6 +16,7 @@
   - Bibliothèque : L2 / R2 hors du tri par nom passent en A → Z en le disant, en partant du jeu choisi, au lieu de revenir en haut de la liste.
   - Statistiques : la légende montre ✕ pour les détails du jeu. Booster : « Jeter la carte » retiré de la légende (✕ passe déjà à la suivante).
   - Tirage au sort : □ ne sert plus qu’à relancer ; les sons de la roue suivent le réglage « Sons » du mode manette.
+
 ## 0.9.27 — 19/12/2026
 
 Découvrir : plus de fausses jaquettes fabriquées par Steam (image horizontale sur fond flou), par exemple Call of Duty Modern Warfare Remastered : vraie jaquette SteamGridDB ou affiche officielle Steam à la place.
