@@ -9,6 +9,8 @@ export interface LegendState {
   /** Menu rapide ou panneau d'actions ouvert. */
   overlay: boolean
   fiche: { tab: number } | null
+  /** Thème PS5 : écran d'une carte ouvert, avec la légende qu'il annonce (Retour compris). */
+  cardScreen?: LegendItem[]
   tab: 'home' | 'library' | 'discover' | 'cards' | 'downloads' | 'stats' | 'options'
   /** Onglet Cartes : légende fournie par PadCards selon ce qui est ouvert. */
   cards?: LegendItem[]
@@ -52,6 +54,7 @@ export function padLegend(l: LegendState): LegendItem[] {
   const actions: LegendItem = ['y', 'Y', 'Actions']
   const menu: LegendItem = ['start', '☰', 'Menu']
   if (l.keyboard) return []
+  if (l.cardScreen && !l.overlay) return l.cardScreen
   if (l.cards && !l.overlay) return l.cards
   if (l.lottery)
     return [

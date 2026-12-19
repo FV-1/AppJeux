@@ -10,6 +10,7 @@ import { Cover } from './common'
 import { Icon, type IconName } from './Icon'
 import { BatteryBadge, type Battery, type MenuItem } from './PadExtras'
 import type { PanelItem } from './PadViews'
+import type { Ps5CardKind } from './Ps5CardScreen'
 
 /** Carte d'activité sous les boutons du jeu (temps de jeu, présentation, captures…). */
 export interface Ps5Card {
@@ -34,7 +35,7 @@ export interface Ps5Collection {
  * Cartes d'activité du jeu choisi ; chacune ouvre l'écran qui en dit plus. « Ta progression » montre la Série de
  * cartes du jeu comme la console montre ses trophées (pourcentage et barre), sinon le temps de jeu.
  */
-export function ps5Cards(g: Game, open: { stats: () => void; fiche: (tab: number) => void; collections: () => void }, collection?: Ps5Collection | null): Ps5Card[] {
+export function ps5Cards(g: Game, open: (kind: Ps5CardKind) => void, collection?: Ps5Collection | null): Ps5Card[] {
   const f = g.fiche
   const shots = f?.screenshots ?? []
   const time = g.playtimeSec ? `${playtime(g.playtimeSec)} de jeu` : 'Jamais joué'
@@ -47,19 +48,19 @@ export function ps5Cards(g: Game, open: { stats: () => void; fiche: (tab: number
           value: `${Math.floor((collection.owned / collection.total) * 100)} %`,
           sub: `${collection.owned} / ${collection.total} cartes · ${time}`,
           progress: collection.owned / collection.total,
-          run: open.stats
+          run: () => open('progression')
         }
-      : { key: 'temps', label: 'Ta progression', value: time, sub: last, run: open.stats },
+      : { key: 'temps', label: 'Ta progression', value: time, sub: last, run: () => open('progression') },
     {
       key: 'fiche',
       label: 'À propos du jeu',
       value: f?.genres.length ? normalizeGenres(f.genres).slice(0, 3).join(', ') : f?.developers.length ? f.developers.join(', ') : 'Présentation',
       image: visual(g, 'hero'),
-      run: () => open.fiche(0)
+      run: () => open('about')
     },
-    ...(shots.length ? [{ key: 'captures', label: 'Captures', value: `${shots.length} image${shots.length > 1 ? 's' : ''}`, image: shots[0], run: () => open.fiche(1) }] : []),
-    ...(f?.requirements ? [{ key: 'config', label: 'Config requise', value: 'Ce qu’il faut pour jouer', run: () => open.fiche(2) }] : []),
-    { key: 'collections', label: 'Collections', value: g.collectionIds?.length ? `Dans ${g.collectionIds.length} collection${g.collectionIds.length > 1 ? 's' : ''}` : 'Ajouter à une collection', run: open.collections }
+    ...(shots.length ? [{ key: 'captures', label: 'Captures', value: `${shots.length} image${shots.length > 1 ? 's' : ''}`, image: shots[0], run: () => open('captures') }] : []),
+    ...(f?.requirements ? [{ key: 'config', label: 'Config requise', value: 'Ce qu’il faut pour jouer', run: () => open('config') }] : []),
+    { key: 'collections', label: 'Collections', value: g.collectionIds?.length ? `Dans ${g.collectionIds.length} collection${g.collectionIds.length > 1 ? 's' : ''}` : 'Ajouter à une collection', run: () => open('collections') }
   ]
 }
 

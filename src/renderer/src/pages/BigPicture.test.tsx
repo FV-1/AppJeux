@@ -183,15 +183,28 @@ describe('Mode manette : thème PS5', () => {
     await waitFor(() => expect(api.launch).toHaveBeenCalledWith('doom'))
   })
 
-  it('ouvre la Fiche depuis la carte « À propos du jeu »', async () => {
-    const { baseElement } = ps5()
+  it('la carte « À propos du jeu » ouvre son propre écran, dont on ne sort que par Retour', async () => {
+    const { api, baseElement } = ps5()
     await waitFor(() => expect(baseElement.querySelector('.ps5-card')).toBeTruthy())
     key('ArrowDown')
     key('ArrowDown')
     key('ArrowRight')
     expect(baseElement.querySelector('.ps5-card.focus')?.textContent).toContain('À propos du jeu')
     key('Enter')
-    expect(baseElement.querySelector('.bp-fiche')).toBeTruthy()
+    expect(baseElement.querySelector('.ps5-cv.kind-about')).toBeTruthy()
+    // Pas d'onglets de fiche : LB / RB ne mènent ni à une autre carte ni à un autre onglet, A ne lance pas le jeu.
+    expect(baseElement.querySelector('.bp-fiche')).toBeNull()
+    key('e')
+    key('q')
+    key('Enter')
+    expect(baseElement.querySelector('.ps5-cv.kind-about')).toBeTruthy()
+    expect(baseElement.querySelector('.bp-tab.on')?.textContent).toBe('Accueil')
+    expect(api.launch).not.toHaveBeenCalled()
+    expect(baseElement.querySelector('.bp-legend')?.textContent).toContain('Retour')
+    expect(baseElement.querySelector('.bp-legend')?.textContent).not.toContain('Jouer')
+    key('Escape')
+    expect(baseElement.querySelector('.ps5-cv')).toBeNull()
+    expect(baseElement.querySelector('.ps5-card.focus')?.textContent).toContain('À propos du jeu')
   })
 
   it('le menu « … » ne répète pas Jouer, et B depuis les collections revient sur « Collections »', () => {

@@ -33,6 +33,7 @@ import { PadCards, type PadCardsCommand } from '../components/PadCards'
 import { powerIndex, usePadQuickMenu, type QuickMenuState } from '../lib/padQuickMenu'
 import { PS5_HOME, ps5RowGames, ps5Step, type Ps5Focus } from '../lib/ps5Home'
 import { ps5Cards, Ps5ControlCenter, Ps5Home, Ps5OptionsMenu } from '../components/PadPs5'
+import { Ps5CardScreen, type CollectionChoice, type Ps5CardCommand, type Ps5CardKind } from '../components/Ps5CardScreen'
 import { useCardsAlbum } from '../lib/cards'
 import type { MenuItem } from '../components/PadExtras'
 
@@ -187,6 +188,11 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   const [menu, setMenu] = useState<QuickMenuState | null>(() => (takeGuide() ? { index: 0, sub: 'main' } : null))
   /** Fiche complète ouverte dans le mode manette : onglet et capture affichée. */
   const [fiche, setFiche] = useState<{ tab: number; shot: number } | null>(null)
+  /** Thème PS5 : écran plein d'une carte d'activité du jeu, quitté seulement par Retour. */
+  const [cardView, setCardView] = useState<Ps5CardKind | null>(null)
+  const [cardViewCmd, setCardViewCmd] = useState<Ps5CardCommand | null>(null)
+  const [cardViewLegend, setCardViewLegend] = useState<LegendItem[]>([])
+  const sendCardView = (key: PadAction) => setCardViewCmd((c) => ({ key, n: (c?.n ?? 0) + 1 }))
   const [test, setTest] = useState(false)
   const [saver, setSaver] = useState(false)
   const ficheBody = useRef<HTMLDivElement>(null)
@@ -234,7 +240,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
           : undefined
   // Fiche complète ou panneau d'actions ouverts : ils restent sur leur jeu, même s'il quitte la liste
   // (retiré des favoris, premier lancement depuis « Jamais lancés »).
-  const pinnedOpen = !!fiche || !!panel
+  const pinnedOpen = !!fiche || !!panel || !!cardView
   const [pinnedId, setPinnedId] = useState<string | null>(null)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => setPinnedId(pinnedOpen ? (positional?.id ?? null) : null), [pinnedOpen])
@@ -242,7 +248,8 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   // Fond du jeu choisi (image puis bande-annonce) : à l'Accueil et dans la Fiche seulement. Dans la Bibliothèque il restait
   // caché sous le voile sombre, mais se rechargeait (image plein écran, vidéo) à chaque déplacement.
   const backgroundAllowed = !saver && (tab === 'home' || !!fiche)
-  const trailer = useFocusTrailer(backgroundAllowed && s.heroVideo ? game : undefined)
+  // Écran d'une carte ouvert : il cache le fond, la bande-annonce s'arrête.
+  const trailer = useFocusTrailer(backgroundAllowed && s.heroVideo && !cardView ? game : undefined)
   const runningGame = state.running ? state.games.find((g) => g.id === state.running!.gameId) : undefined
   // Thème PS5 : cartes d'activité du jeu choisi, sous ses boutons. L'avancement des Séries de cartes (la « progression »)
   // vient de l'album, lu une fois pour tous les jeux et relu quand les cartes changent : il est là dès l'arrivée sur une
@@ -258,17 +265,18 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       ps5 && ps5Ready && tab === 'home' && game
         ? ps5Cards(
             game,
-            {
-              stats: () => setStatsGameId(game.id),
-              fiche: (t) => setFiche({ tab: t, shot: 0 }),
-              collections: () => setPanel({ index: 0, collections: true })
-            },
+            setCardView,
             ps5Collection
           )
         : [],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ps5, ps5Ready, tab, game, ps5Collection?.owned, ps5Collection?.total]
   )
+  // L'écran d'une carte n'existe qu'à l'Accueil du thème PS5 : il se ferme si l'on en sort (menu rapide, changement de thème).
+  const cardOpen = !!cardView && ps5 && tab === 'home' && !!game
+  useEffect(() => {
+    if (cardView && !(ps5 && tab === 'home')) setCardView(null)
+  }, [cardView, ps5, tab])
   /** Icônes du centre de contrôle, gardées pendant le sous-menu Alimentation. */
   const ps5Bar = useRef<MenuItem[]>([])
 
@@ -355,22 +363,25 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
     [run]
   )
 
+  /** Collections manuelles du jeu (cases à cocher) et « Nouvelle collection » : menu « … » et écran de la carte Collections. */
+  const collectionItems: CollectionChoice[] = useMemo(() => {
+    if (!game) return []
+    const ids = game.collectionIds ?? []
+    return [
+      ...state.collections.filter((c) => !c.rules).map((c) => ({
+        key: c.id,
+        label: c.name,
+        checked: ids.includes(c.id),
+        alt: () => setKb({ purpose: 'renameColl', id: c.id, value: c.name, r: 1, c: 0 }),
+        run: () => void run(window.api.updateGame(game.id, { collectionIds: ids.includes(c.id) ? ids.filter((x) => x !== c.id) : [...ids, c.id] }))
+      })),
+      { key: 'nouvelle', label: '+ Nouvelle collection', run: () => setKb({ purpose: 'newColl', value: '', r: 1, c: 0 }) }
+    ]
+  }, [game, state.collections, run])
+
   const panelItems: PanelItem[] = useMemo(() => {
     if (!game) return []
-    if (panel?.collections) {
-      const ids = game.collectionIds ?? []
-      return [
-        ...state.collections.filter((c) => !c.rules).map((c) => ({
-          key: c.id,
-          label: c.name,
-          checked: ids.includes(c.id),
-          alt: () => setKb({ purpose: 'renameColl', id: c.id, value: c.name, r: 1, c: 0 }),
-          run: () => void run(window.api.updateGame(game.id, { collectionIds: ids.includes(c.id) ? ids.filter((x) => x !== c.id) : [...ids, c.id] }))
-        })),
-        { key: 'nouvelle', label: '+ Nouvelle collection', run: () => setKb({ purpose: 'newColl', value: '', r: 1, c: 0 }) },
-        { key: 'retour', label: 'Retour', run: () => setPanel({ index: PANEL_COLLECTIONS, collections: false }) }
-      ]
-    }
+    if (panel?.collections) return [...collectionItems, { key: 'retour', label: 'Retour', run: () => setPanel({ index: PANEL_COLLECTIONS, collections: false }) }]
     return [
       { key: 'fav', label: game.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris', run: () => toggleFav(game) },
       {
@@ -413,7 +424,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
             }
           ])
     ]
-  }, [game, panel?.collections, panel?.confirm, state.collections, state.running, run, toggleFav, padPlan, toast])
+  }, [game, panel?.collections, panel?.confirm, collectionItems, state.collections, state.running, run, toggleFav, padPlan, toast])
 
   const setting = (patch: Parameters<typeof window.api.updateSettings>[0]) => void run(window.api.updateSettings(patch))
   const settingsCats = padSettings({ s, update: state.update, running: !!state.running, setting, toast, openTest: () => setTest(true), onExit })
@@ -588,6 +599,14 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
           if (panel.collections) setPanel({ index: PANEL_COLLECTIONS, collections: false })
           else setPanel(null)
         }
+        return
+      }
+      // Thème PS5 : écran d'une carte. Seul B en sort ; les autres touches ne servent qu'à lui (ni onglets, ni Jouer, ni Actions).
+      if (cardOpen) {
+        if (a === 'b') {
+          play('back')
+          setCardView(null)
+        } else sendCardView(a)
         return
       }
       // Fiche complète
@@ -825,7 +844,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [saver, kb, kbSubmit, menu, menuItems, panel, panelItems, fiche, tab, settingsCats, settingsPos, statsGame, libBar, chips, filter, query, game, launch, toggleFav, current, homeCol, rows.length, library, libIndex, libSort, cols, tops.length, toast, play, style, state.games, runningGame, lottery, discItems, discIndex, dlTasks, dlIndex, dlConfirm, s.wishlist, sourcesOf, cardsModal, tabs, ps5, ps5Focus, ps5Tile, ps5Row.length, ps5CardItems]
+    [saver, kb, kbSubmit, menu, menuItems, panel, panelItems, fiche, cardOpen, tab, settingsCats, settingsPos, statsGame, libBar, chips, filter, query, game, launch, toggleFav, current, homeCol, rows.length, library, libIndex, libSort, cols, tops.length, toast, play, style, state.games, runningGame, lottery, discItems, discIndex, dlTasks, dlIndex, dlConfirm, s.wishlist, sourcesOf, cardsModal, tabs, ps5, ps5Focus, ps5Tile, ps5Row.length, ps5CardItems]
   )
 
   const connected = useGamepad(act, !test)
@@ -971,6 +990,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
     cards: tab === 'cards' && !fiche ? cardsLegend : undefined,
     overlay: !!(menu || panel),
     fiche,
+    cardScreen: cardOpen ? cardViewLegend : undefined,
     tab,
     adjustable: !!((menu && menuItems[menu.index]?.adjust) || (panel && panelItems[panel.index]?.adjust)),
     renamable: !!(panel && panelItems[panel.index]?.alt),
@@ -993,7 +1013,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   if (menu?.sub === 'main') ps5Bar.current = menuItems
 
   return createPortal(
-    <div className={'bp' + (style === 'ps' ? ' ps' : '') + (ps5 ? ' theme-ps5' : '')} role="application" aria-label="Mode manette">
+    <div className={'bp' + (style === 'ps' ? ' ps' : '') + (ps5 ? ' theme-ps5' : '') + (cardOpen ? ' card-open' : '')} role="application" aria-label="Mode manette">
       {bg && <img decoding="async" key={bg} className="bp-bg" src={bg} alt="" />}
       {game && backdropGame?.id === game.id && trailer && bg && !game.fiche?.animated?.hero && <HeroVideo key={trailer.hls} trailer={trailer} controls={false} />}
       <div className={'bp-shade' + (tab !== 'home' ? ' strong' : '')} />
@@ -1035,6 +1055,10 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         ) : (
           <PadHome game={game} rows={rows} row={row} rowCols={rowCols} style={style} running={state.running?.gameId === game?.id} />
         ))}
+
+      {cardOpen && cardView && game && (
+        <Ps5CardScreen kind={cardView} game={game} serie={ps5Collection} collections={collectionItems} command={cardViewCmd} onLegend={setCardViewLegend} play={play} />
+      )}
 
       {!fiche && tab === 'library' && (
         <LibraryGrid

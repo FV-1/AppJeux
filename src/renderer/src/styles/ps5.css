@@ -307,3 +307,111 @@
 .bp.theme-ps5 .bp-set-choices { background: var(--ps5-panel); backdrop-filter: blur(24px); border-radius: 20px; }
 .bp.theme-ps5 .bp-radio.on { color: #1f6fe5; }
 .bp.theme-ps5 .bp-set-choice.focus .bp-radio.on { color: #1f6fe5; }
+
+/* ---------- Écran d'une carte d'activité (Ta progression, À propos, Captures, Config requise, Collections) ----------
+   Plein écran au-dessus de l'Accueil, sans barre du haut : on n'en sort que par Retour. Mesures pour 1920 × 1080. */
+.bp.theme-ps5 .ps5-cv { position: absolute; inset: 0; z-index: 4; overflow: hidden; background: #090b14; color: #fff; animation: ps5-cv-in .24s var(--ps5-ease) both; }
+@keyframes ps5-cv-in { from { opacity: 0; transform: scale(.97); } }
+@keyframes ps5-cv-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bp.theme-ps5 .ps5-cv, .bp.theme-ps5 .ps5-cv-shot { animation: none; } }
+.bp.theme-ps5.card-open .bp-legend { z-index: 5; }
+.bp.theme-ps5 .ps5-cv::after { content: ''; position: absolute; inset: 0; z-index: 0; background: rgba(9, 11, 20, .45); pointer-events: none; }
+.bp.theme-ps5 .ps5-cv-bg { position: absolute; inset: -80px; width: calc(100% + 160px); height: calc(100% + 160px); object-fit: cover; filter: blur(56px) brightness(.42) saturate(1.15); }
+.bp.theme-ps5 .ps5-cv-head { position: absolute; z-index: 2; top: 56px; left: var(--ps5-x); display: flex; align-items: center; gap: 24px; }
+.bp.theme-ps5 .ps5-cv-logo { height: 52px; max-width: 320px; object-fit: contain; object-position: left center; }
+.bp.theme-ps5 .ps5-cv-name { font-size: 30px; }
+.bp.theme-ps5 .ps5-cv-sep { width: 1px; height: 40px; background: rgba(255, 255, 255, .35); }
+.bp.theme-ps5 .ps5-cv-head h1 { margin: 0; font-size: 34px; font-weight: 300; }
+.bp.theme-ps5 .ps5-cv-body { position: absolute; z-index: 1; top: 170px; left: var(--ps5-x); right: var(--ps5-x); bottom: calc(var(--legend-h, 84px) + 16px); }
+.bp.theme-ps5 .ps5-cv h2 { margin: 0; font-size: 24px; font-weight: 400; }
+.bp.theme-ps5 .ps5-cv dl { margin: 0; }
+.bp.theme-ps5 .ps5-cv dt { font-size: 18px; color: rgba(255, 255, 255, .66); }
+.bp.theme-ps5 .ps5-cv dd { margin: 0; font-size: 26px; }
+.bp.theme-ps5 .ps5-cv-empty { margin: 0; font-size: 24px; line-height: 1.5; color: rgba(255, 255, 255, .7); }
+.bp.theme-ps5 :is(.ps5-cv-text, .ps5-cv-config, .ps5-cv-panel) { overflow-y: auto; scrollbar-width: none; }
+
+/* Ta progression : la Série comme des trophées, ses cartes, puis l'activité. */
+.bp.theme-ps5 .ps5-cv-prog { display: flex; flex-direction: column; gap: 44px; }
+.bp.theme-ps5 .ps5-cv-prog-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 48px; }
+.bp.theme-ps5 .ps5-cv-big { display: flex; flex-direction: column; gap: 18px; width: min(640px, 45%); }
+.bp.theme-ps5 .ps5-cv-big > b { font-size: 120px; font-weight: 300; line-height: 1; white-space: nowrap; }
+.bp.theme-ps5 .ps5-cv-bar { display: block; height: 10px; border-radius: 5px; overflow: hidden; background: rgba(255, 255, 255, .2); }
+.bp.theme-ps5 .ps5-cv-bar > i { display: block; height: 100%; border-radius: 5px; background: #fff; }
+.bp.theme-ps5 .ps5-cv-sub { font-size: 22px; color: rgba(255, 255, 255, .75); }
+.bp.theme-ps5 .ps5-cv-stats { display: flex; gap: 72px; padding-bottom: 4px; }
+.bp.theme-ps5 .ps5-cv-stats > div { display: flex; flex-direction: column; gap: 6px; }
+.bp.theme-ps5 .ps5-cv-stats dd { font-size: 40px; font-weight: 300; white-space: nowrap; }
+.bp.theme-ps5 .ps5-cv-section { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.bp.theme-ps5 .ps5-cv-section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; }
+.bp.theme-ps5 .ps5-cv-section-head > span { font-size: 18px; color: rgba(255, 255, 255, .66); }
+.bp.theme-ps5 .ps5-cv-cards { --tw: 150px; display: flex; gap: 18px; overflow: hidden; padding: 4px 0; }
+.bp.theme-ps5 .ps5-cv-chart { display: flex; justify-content: space-between; }
+.bp.theme-ps5 .ps5-cv-chart > div { width: 80px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.bp.theme-ps5 .ps5-cv-chart small { height: 22px; font-size: 17px; color: rgba(255, 255, 255, .85); white-space: nowrap; }
+.bp.theme-ps5 .ps5-cv-col { height: 110px; width: 56px; display: flex; align-items: flex-end; }
+.bp.theme-ps5 .ps5-cv-col > i { display: block; width: 100%; height: 2px; border-radius: 6px; background: rgba(255, 255, 255, .22); }
+.bp.theme-ps5 .ps5-cv-col > i.on { background: #fff; }
+.bp.theme-ps5 .ps5-cv-chart > div > span:last-child { font-size: 17px; color: rgba(255, 255, 255, .66); }
+
+/* À propos : une colonne de texte lisible de loin, les infos à droite. */
+.bp.theme-ps5 .ps5-cv-about { display: flex; justify-content: space-between; gap: 120px; }
+.bp.theme-ps5 .ps5-cv-text { flex: 0 1 860px; min-height: 0; }
+.bp.theme-ps5 .ps5-cv-text::-webkit-scrollbar, .bp.theme-ps5 .ps5-cv-config::-webkit-scrollbar, .bp.theme-ps5 .ps5-cv-panel::-webkit-scrollbar { display: none; }
+.bp.theme-ps5 .ps5-cv-genres { margin: 0 0 24px; font-size: 22px; color: rgba(255, 255, 255, .7); }
+.bp.theme-ps5 .ps5-cv-about .description { display: flex; flex-direction: column; gap: 24px; max-width: none; }
+.bp.theme-ps5 .ps5-cv-about :is(.desc-lead, .rich) { margin: 0; font-size: 26px; line-height: 1.55; color: rgba(255, 255, 255, .92); }
+.bp.theme-ps5 .ps5-cv-about .rich :is(p, li, span, div, strong, b, em, i, a, u) { font-size: inherit; }
+.bp.theme-ps5 .ps5-cv-about .rich p { margin: 0 0 24px; }
+.bp.theme-ps5 .ps5-cv-about .rich :is(h1, h2, h3, h4) { margin: 32px 0 12px; font-size: 28px; font-weight: 400; }
+.bp.theme-ps5 .ps5-cv-about .rich img { max-width: 100%; height: auto; border-radius: 10px; }
+.bp.theme-ps5 .ps5-cv-about .description > p.dim { font-size: 17px !important; color: rgba(255, 255, 255, .6); }
+.bp.theme-ps5 .ps5-cv-info { flex: 0 0 560px; display: flex; flex-direction: column; min-height: 0; }
+.bp.theme-ps5 .ps5-cv-banner { width: 100%; height: 180px; flex: none; object-fit: cover; border-radius: 14px; margin-bottom: 28px; }
+.bp.theme-ps5 .ps5-cv-info dl > div { display: flex; flex-direction: column; gap: 6px; padding: 16px 0; border-top: 1px solid rgba(255, 255, 255, .14); }
+
+/* Captures : l'image sur tout l'écran, la bande de vignettes seulement quand on change d'image. */
+.bp.theme-ps5 .ps5-cv.kind-captures { background: #000; }
+.bp.theme-ps5 .ps5-cv.kind-captures::after { background: linear-gradient(to bottom, rgba(0, 0, 0, .7), rgba(0, 0, 0, 0) 220px, rgba(0, 0, 0, 0) calc(100% - 320px), rgba(0, 0, 0, .8)); }
+.bp.theme-ps5 .ps5-cv-shots { position: absolute; inset: 0; }
+.bp.theme-ps5 .ps5-cv-shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; animation: ps5-cv-fade .25s ease both; }
+.bp.theme-ps5 .ps5-cv-count { position: absolute; z-index: 2; top: 66px; right: var(--ps5-x); font-size: 28px; font-weight: 300; }
+.bp.theme-ps5 .ps5-cv-strip {
+  position: absolute; z-index: 2; left: var(--ps5-x); right: var(--ps5-x); bottom: calc(var(--legend-h, 84px) + 34px);
+  display: flex; justify-content: safe center; gap: 12px; padding: 6px; overflow: hidden; transition: opacity .4s, transform .4s var(--ps5-ease);
+}
+.bp.theme-ps5 .ps5-cv-strip.hide { opacity: 0; transform: translateY(12px); pointer-events: none; }
+.bp.theme-ps5 .ps5-cv-strip button { flex: none; width: 150px; height: 84px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; opacity: .55; background: #000; cursor: pointer; }
+.bp.theme-ps5 .ps5-cv-strip button.on { opacity: 1; outline: 3px solid #fff; outline-offset: 3px; }
+.bp.theme-ps5 .ps5-cv-strip img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bp.theme-ps5 .ps5-cv.kind-captures .ps5-cv-empty { top: 170px; }
+
+/* Config requise : le verdict en clair, puis une ligne par composant en gros caractères. */
+.bp.theme-ps5 .ps5-cv-verdict { display: flex; gap: 28px; align-items: flex-start; margin-bottom: 44px; }
+.bp.theme-ps5 .ps5-cv-verdict h2 { margin: 0 0 10px; font-size: 44px; font-weight: 300; line-height: 1.1; }
+.bp.theme-ps5 .ps5-cv-verdict p { margin: 0; font-size: 22px; line-height: 1.5; color: rgba(255, 255, 255, .75); }
+.bp.theme-ps5 .ps5-cv-icon { flex: none; width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; box-sizing: border-box; font-size: 16px; font-weight: 500; line-height: 1; }
+.bp.theme-ps5 .ps5-cv-icon.big { width: 72px; height: 72px; font-size: 40px; }
+.bp.theme-ps5 .ps5-cv-icon.ok { background: #2fbf71; color: #06140c; }
+.bp.theme-ps5 .ps5-cv-icon.warn { background: #f5a524; color: #1a1205; }
+.bp.theme-ps5 .ps5-cv-icon.bad { background: #ff6b6b; color: #1d0505; }
+.bp.theme-ps5 .ps5-cv-icon.none { border: 1.5px solid rgba(255, 255, 255, .6); color: rgba(255, 255, 255, .75); }
+.bp.theme-ps5 .ps5-cv-req { width: 100%; border-collapse: collapse; font-size: 26px; }
+.bp.theme-ps5 .ps5-cv-req :is(th, td) { height: 82px; padding: 14px 24px 14px 0; border-top: 1px solid rgba(255, 255, 255, .14); text-align: left; vertical-align: middle; font-weight: 400; line-height: 1.3; }
+.bp.theme-ps5 .ps5-cv-req thead th { height: 44px; padding-block: 0; border-top: 0; font-size: 18px; color: rgba(255, 255, 255, .66); }
+.bp.theme-ps5 .ps5-cv-req tbody th { width: 20%; font-size: 22px; color: rgba(255, 255, 255, .75); }
+.bp.theme-ps5 .ps5-cv-state { display: inline-flex; align-items: center; gap: 10px; font-size: 22px; white-space: nowrap; }
+.bp.theme-ps5 .ps5-cv-state.none { color: rgba(255, 255, 255, .7); }
+.bp.theme-ps5 .ps5-cv-note { margin: 18px 0 0; font-size: 18px; color: rgba(255, 255, 255, .66); }
+
+/* Collections : une liste au centre, la ligne choisie en blanc. */
+.bp.theme-ps5 .ps5-cv-colls { display: flex; justify-content: center; align-items: flex-start; padding-top: 80px; box-sizing: border-box; }
+.bp.theme-ps5 .ps5-cv-panel { width: 760px; max-height: 100%; box-sizing: border-box; padding: 28px 20px 20px; border-radius: 18px; background: rgba(28, 32, 50, .92); display: flex; flex-direction: column; gap: 6px; }
+.bp.theme-ps5 .ps5-cv-panel-head { padding: 0 24px 18px; display: flex; flex-direction: column; gap: 6px; }
+.bp.theme-ps5 .ps5-cv-panel-head h2 { font-size: 30px; font-weight: 300; }
+.bp.theme-ps5 .ps5-cv-panel-head > span { font-size: 20px; color: rgba(255, 255, 255, .7); }
+.bp.theme-ps5 .ps5-cv-row { flex: none; display: flex; align-items: center; gap: 20px; min-height: 76px; padding: 0 24px; border: 0; border-radius: 12px; background: none; color: #fff; font: inherit; font-size: 26px; text-align: left; cursor: pointer; }
+.bp.theme-ps5 .ps5-cv-row.focus { background: #fff; color: #10121c; }
+.bp.theme-ps5 .ps5-cv-check { flex: none; width: 28px; height: 28px; box-sizing: border-box; border: 2px solid currentColor; border-radius: 6px; display: grid; place-items: center; }
+.bp.theme-ps5 .ps5-cv-check.on { background: #fff; border-color: #fff; color: #10121c; }
+.bp.theme-ps5 .ps5-cv-row.focus .ps5-cv-check.on { background: #10121c; border-color: #10121c; color: #fff; }
+.bp.theme-ps5 .ps5-cv-divider { flex: none; height: 1px; margin: 8px 24px; background: rgba(255, 255, 255, .14); }

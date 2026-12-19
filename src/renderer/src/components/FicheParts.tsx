@@ -50,13 +50,13 @@ export const LEVEL_TEXT: Record<Level, { label: string; short: string; cls: stri
   unknown: { label: 'Config requise trop vague pour juger', short: 'Non évaluable', cls: 'none', icon: '?' }
 }
 
-const CONFIDENCE_TEXT: Record<Confidence, string> = {
+export const CONFIDENCE_TEXT: Record<Confidence, string> = {
   high: 'Fiabilité élevée : processeur et carte graphique identifiés des deux côtés.',
   medium: 'Fiabilité moyenne : une partie des exigences est vague (nombre de cœurs, mémoire vidéo…).',
   low: 'Fiabilité faible : les exigences ne citent aucun modèle comparable.'
 }
 
-const KIND_TEXT: Record<CheckKind, string> = {
+export const KIND_TEXT: Record<CheckKind, string> = {
   gpu: 'Carte graphique',
   vram: 'Mémoire vidéo',
   cpu: 'Processeur',
@@ -98,7 +98,7 @@ export function VerdictBadge({ level }: { level: Level }) {
 }
 
 /** Ce que le PC a, pour une ligne de la Config requise. */
-function mine(label: string, hw: HardwareInfo | null, drive?: string): string {
+export function mine(label: string, hw: HardwareInfo | null, drive?: string): string {
   if (!hw) return '…'
   const kind = kindOf(label)
   if (kind === 'cpu') return hw.cpu.replace(/\s+/g, ' ').trim() + (hw.cpuCores ? ` · ${hw.cpuCores} cœurs` : '')

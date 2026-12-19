@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Game } from '@shared/types'
 import { ps5Cards } from './PadPs5'
 
-const open = { stats: vi.fn(), fiche: vi.fn(), collections: vi.fn() }
+const open = vi.fn()
 const game = (patch: Partial<Game> = {}): Game => ({ id: 'jeu', addedAt: 0, playtimeSec: 0, ...patch }) as Game
 
 describe('Thème PS5 : carte « Ta progression »', () => {
@@ -24,5 +24,16 @@ describe('Thème PS5 : carte « Ta progression »', () => {
 
   it('une Série vide ne donne pas de pourcentage', () => {
     expect(ps5Cards(game(), open, { owned: 0, total: 0 })[0].progress).toBeUndefined()
+  })
+})
+
+describe('Thème PS5 : chaque carte ouvre son propre écran', () => {
+  it('progression, présentation, captures, config requise et collections', () => {
+    open.mockClear()
+    const g = game({ fiche: { screenshots: ['a.jpg'], requirements: { minimum: [], recommended: [] }, genres: [], developers: [] } as unknown as Game['fiche'] })
+    const cards = ps5Cards(g, open)
+    expect(cards.map((c) => c.key)).toEqual(['temps', 'fiche', 'captures', 'config', 'collections'])
+    cards.forEach((c) => c.run())
+    expect(open.mock.calls.map(([k]) => k)).toEqual(['progression', 'about', 'captures', 'config', 'collections'])
   })
 })
