@@ -4,6 +4,10 @@
 
 ## Non publié
 
+## 0.9.25 — 19/12/2026
+
+Mode manette (thème PS5) : fiche des jeux de Découvrir façon boutique, vidéos dans les Captures, filtres par genre et façon de jouer, sortie audio et volume dans les Paramètres. Défilement des Cartes et changements d'onglets plus fluides, Téléchargements allégés.
+
 - Mode manette, thème PS5 : « Voir la fiche complète » du menu « … » ouvre le nouvel écran « À propos du jeu », à l’Accueil comme dans la Bibliothèque, au lieu de l’ancienne fiche à onglets.
 - Mode manette, thème PS5 : l’écran Captures montre d’abord les vidéos du jeu (bande-annonce, gameplay), lues en plein écran avec le son : A met en pause, LT / RT reculent ou avancent de 10 s, ← → passent aux images. La carte Captures indique le nombre de vidéos et d’images. Aller sur les dernières captures ne fait plus glisser tout l’écran (ce qui faisait apparaître un morceau d’écran sur la droite).
 - Mode manette, Découvrir : ↑ depuis la première rangée ouvre une barre de filtres (tout, liste de souhaits, Solo, Multijoueur, Coop, puis les genres : Action, Aventure, Course automobile…). Les façons de jouer sont relues une fois sur Steam pour les jeux déjà connus. Les avertissements de contenu de Steam (Violence, Gore…) ne comptent plus comme des genres, ici comme dans le reste de l’appli.
