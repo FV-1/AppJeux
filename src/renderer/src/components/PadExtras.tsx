@@ -364,7 +364,7 @@ export function StatsView({ games, index, onDetails }: { games: Game[]; index: n
   )
 }
 
-/* ---------------- Menu rapide (☰ / bouton PS / bouton Xbox) ---------------- */
+/* ---------------- Menu rapide (bouton PS / Xbox, ☰ maintenu) ---------------- */
 
 export interface MenuItem {
   key: string

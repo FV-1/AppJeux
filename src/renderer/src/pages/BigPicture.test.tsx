@@ -103,8 +103,57 @@ describe('Mode manette : menus, navigation et actions', () => {
     key('Enter')
     await waitFor(() => expect(api.downloadAction).toHaveBeenCalledWith('doom-transfer', 'restart'))
     await waitFor(() => expect(baseElement.querySelector('.bp-options[aria-busy]')).toBeNull())
+    // Effacer tout l'historique se confirme : un premier Y ne fait que le demander.
+    key('i')
+    await waitFor(() => expect(legend(baseElement)).toContain('Confirmer l’effacement'))
+    expect(api.downloadClearHistory).not.toHaveBeenCalled()
     key('i')
     await waitFor(() => expect(api.downloadClearHistory).toHaveBeenCalledOnce())
+  })
+
+  it('Bibliothèque : B dans la barre de filtres redescend dans la grille, un second B ramène à l’Accueil', () => {
+    const { baseElement } = open()
+    const tab = () => baseElement.querySelector('.bp-tab.on')?.textContent
+    for (let i = 0; i < 6 && tab() !== 'Bibliothèque'; i++) key('e')
+    expect(tab()).toBe('Bibliothèque')
+    key('ArrowUp')
+    expect(baseElement.querySelector('.bp-lib-chip.focus')).toBeTruthy()
+    key('Escape')
+    expect(baseElement.querySelector('.bp-lib-chip.focus')).toBeNull()
+    expect(tab()).toBe('Bibliothèque')
+    key('Escape')
+    expect(tab()).toBe('Accueil')
+  })
+
+  it('Bibliothèque : L2 / R2 hors du tri par nom passent en A → Z en le disant, sans revenir en haut', async () => {
+    const { baseElement } = open()
+    const tab = () => baseElement.querySelector('.bp-tab.on')?.textContent
+    for (let i = 0; i < 6 && tab() !== 'Bibliothèque'; i++) key('e')
+    key('s')
+    await waitFor(() => expect(legend(baseElement)).toContain('Tri : Joués récemment'))
+    key('PageDown')
+    await waitFor(() => expect(legend(baseElement)).toContain('Tri : Nom'))
+    expect(screen.getByText('Bibliothèque triée par nom pour aller de lettre en lettre')).toBeTruthy()
+  })
+
+  it('Découvrir (thème classique) : un téléchargement demande un second appui sur A', async () => {
+    const items = [{ title: 'Forza', appId: 1, genres: ['Course automobile'], modes: ['Solo'] }]
+    const { api, baseElement } = open([], {
+      discoverState: async () => ({ items, resolved: 1, detailed: 1, withSteam: 1, total: 1, busy: false }),
+      downloadSources: async () => [{ id: 'forza:0', title: 'Forza', name: 'Forza', bytes: 1024 ** 3, direct: true }]
+    }, { padTheme: 'classique' })
+    const tab = () => baseElement.querySelector('.bp-tab.on')?.textContent
+    for (let i = 0; i < 6 && tab() !== 'Découvrir'; i++) key('e')
+    await waitFor(() => expect(legend(baseElement)[0]).toBe('Télécharger'))
+    key('Enter')
+    expect(api.downloadStart).not.toHaveBeenCalled()
+    expect(legend(baseElement)[0]).toBe('Confirmer le téléchargement')
+    // Une autre touche annule la demande.
+    key('ArrowRight')
+    expect(legend(baseElement)[0]).toBe('Télécharger')
+    key('Enter')
+    key('Enter')
+    await waitFor(() => expect(api.downloadStart).toHaveBeenCalledWith('forza:0'))
   })
 
   it('sans téléchargement, pas de bouton grisé : seulement le message', async () => {
@@ -295,6 +344,27 @@ describe('Mode manette : thème PS5', () => {
     expect(baseElement.querySelector('.ps5-menu .bp-action.focus')?.textContent).toContain('Collections')
   })
 
+  it('☰ ouvre les options du jeu choisi et les referme ; le bouton PS (touche M) ouvre le centre de contrôle', () => {
+    const { baseElement } = ps5()
+    const options = () => screen.queryByRole('menu', { name: /^Options de / })
+    const cc = () => screen.queryByRole('menu', { name: 'Centre de contrôle' })
+    expect(legend(baseElement)).toEqual(['Jouer', 'Actions', 'Ajouter aux favoris', 'Menu'])
+    key('F10')
+    expect(options()).toBeTruthy()
+    expect(cc()).toBeNull()
+    key('F10')
+    expect(options()).toBeNull()
+    key('m')
+    expect(cc()).toBeTruthy()
+    key('m')
+    expect(cc()).toBeNull()
+    // Sur la tuile Bibliothèque, aucun jeu choisi : ☰ ouvre le menu rapide.
+    for (let i = 0; i < 12; i++) key('ArrowRight')
+    expect(legend(baseElement)).toEqual(['Ouvrir la Bibliothèque', 'Menu'])
+    key('F10')
+    expect(cc()).toBeTruthy()
+  })
+
   it('ouvre le centre de contrôle en bas : ← → choisit une icône, le menu Alimentation s’ouvre en liste', () => {
     const { baseElement } = ps5()
     key('m')
@@ -321,7 +391,7 @@ describe('BigPicture : tirage au sort', () => {
     const lottery = () => baseElement.querySelector('.pad-lottery')
     expect(lottery()).toBeTruthy()
     expect(baseElement.querySelector('.modal.lottery')).toBeNull()
-    await waitFor(() => expect(legend(baseElement)).toEqual(['Tirer au sort', 'Tirage', 'Couper le son', 'Fermer']))
+    await waitFor(() => expect(legend(baseElement)).toEqual(['Tirer au sort', 'Tirage', 'Fermer']))
     expect(lottery()?.querySelectorAll('.pl-item').length).toBeGreaterThan(0)
     key('Enter')
     await waitFor(() => expect(lottery()?.querySelector('.pl-result h1')).toBeTruthy())

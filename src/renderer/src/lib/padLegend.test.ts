@@ -5,18 +5,26 @@ const base: LegendState = { keyboard: false, overlay: false, fiche: null, tab: '
 const labels = (l: Partial<LegendState>) => padLegend({ ...base, ...l }).map(([, , label]) => label)
 
 describe('Légende du mode manette', () => {
-  it('Statistiques : X ouvre les détails sans proposer Jouer ni Favori', () => {
+  it('Statistiques : A ouvre les détails sans proposer Jouer ni Favori', () => {
     expect(labels({ tab: 'stats' })).toEqual(['Détails du jeu'])
+    expect(padLegend({ ...base, tab: 'stats' })[0][1]).toBe('A')
     expect(labels({ tab: 'stats', statsDetail: true })).toEqual(['Retour'])
   })
   it('Téléchargements : les commandes suivent l’état de la sélection', () => {
     expect(labels({ tab: 'downloads', downloadPrimary: 'Relancer', downloadHistory: true })).toEqual(['Relancer', 'Effacer l’historique'])
     expect(labels({ tab: 'downloads', downloadPrimary: 'Pause', downloadStop: true })).toEqual(['Pause', 'Arrêter'])
     expect(labels({ tab: 'downloads' })).toEqual([])
+    // Effacer l'historique se confirme d'un second appui.
+    expect(labels({ tab: 'downloads', downloadHistory: true, downloadHistoryConfirm: true })).toEqual(['Confirmer l’effacement'])
   })
-  it('Accueil : jouer, actions et menu, rien de plus', () => {
-    expect(labels({})).toEqual(['Jouer', 'Actions', 'Menu'])
-    expect(labels({ running: true, favorite: true })[0]).toBe('Reprendre')
+  it('Accueil : jouer, actions, favori et menu, rien de plus', () => {
+    expect(labels({})).toEqual(['Jouer', 'Actions', 'Ajouter aux favoris', 'Menu'])
+    expect(labels({ running: true, favorite: true })).toEqual(['Reprendre', 'Actions', 'Retirer des favoris', 'Menu'])
+  })
+
+  it('comme sur PS5 et Xbox : ☰ pour les actions du jeu, le bouton PS / Xbox pour le menu', () => {
+    const keys = padLegend(base).map(([, key, label]) => `${key} ${label}`)
+    expect(keys).toEqual(['A Jouer', '☰ Actions', 'X Ajouter aux favoris', 'Guide Menu'])
   })
 
   it('rien pendant la saisie au clavier virtuel, le tirage en priorité', () => {
@@ -30,7 +38,7 @@ describe('Légende du mode manette', () => {
   })
 
   it('thème PS5 : Accueil selon la partie choisie, centre de contrôle réglé avec ↑ ↓', () => {
-    expect(labels({ ps5Home: 'tiles' })).toEqual(['Jouer', 'Actions', 'Menu'])
+    expect(labels({ ps5Home: 'tiles' })).toEqual(['Jouer', 'Actions', 'Ajouter aux favoris', 'Menu'])
     expect(labels({ ps5Home: 'library' })).toEqual(['Ouvrir la Bibliothèque', 'Menu'])
     expect(labels({ ps5Home: 'cards' })).toEqual(['Valider', 'Actions', 'Retour'])
     expect(labels({ overlay: true, controlCenter: true, adjustable: true })).toEqual(['Valider', 'Régler', 'Fermer'])
@@ -38,19 +46,19 @@ describe('Légende du mode manette', () => {
   })
 
   it('Fiche : captures sur l’onglet Médias, défilement ailleurs', () => {
-    expect(labels({ fiche: { tab: 1 } })).toEqual(['Jouer', 'Actions', 'Captures', 'Retour'])
-    expect(labels({ fiche: { tab: 0 } })).toEqual(['Jouer', 'Actions', 'Retour'])
+    expect(labels({ fiche: { tab: 1 } })).toEqual(['Jouer', 'Actions', 'Ajouter aux favoris', 'Captures', 'Retour'])
+    expect(labels({ fiche: { tab: 0 } })).toEqual(['Jouer', 'Actions', 'Ajouter aux favoris', 'Retour'])
   })
 
   it('Bibliothèque : barre de filtres avec recherche à effacer, ou grille avec tri et lettres', () => {
     expect(labels({ tab: 'library', libBar: 0, libBarSearch: true, query: 'zel' })).toEqual(['Rechercher', 'Effacer la recherche', 'Tri : Nom', 'Retour'])
-    expect(labels({ tab: 'library' })).toEqual(['Jouer', 'Actions', 'Tri : Nom', 'Lettre'])
+    expect(labels({ tab: 'library' })).toEqual(['Jouer', 'Actions', 'Ajouter aux favoris', 'Tri : Nom', 'Lettre'])
   })
 
-  it('jamais plus de quatre commandes sur un écran principal, « Retour » seulement par-dessus', () => {
+  it('jamais plus de cinq commandes sur un écran principal, « Retour » seulement par-dessus', () => {
     const screens: Partial<LegendState>[] = [{}, { tab: 'library' }, { tab: 'discover', discoverPrimary: 'Télécharger' }, { tab: 'stats' }, { tab: 'options' }, { ps5Home: 'tiles' }]
     for (const l of screens) {
-      expect(labels(l).length).toBeLessThanOrEqual(4)
+      expect(labels(l).length).toBeLessThanOrEqual(5)
       expect(labels(l)).not.toContain('Retour')
       expect(labels(l)).not.toContain('Onglets')
     }
@@ -62,6 +70,8 @@ describe('Légende du mode manette', () => {
     expect(labels({ tab: 'discover', discoverPrimary: 'Voir sur Steam', discoverWished: true })).toEqual(['Voir sur Steam', 'Retirer de ma liste', 'Genres'])
     expect(labels({ tab: 'discover', discoverPrimary: 'Voir la fiche' })).toEqual(['Voir la fiche', 'Ajouter à ma liste', 'Genres'])
     expect(labels({ tab: 'discover' })).toEqual(['Genres'])
+    // Thème classique : un téléchargement se confirme d'un second appui sur A.
+    expect(labels({ tab: 'discover', discoverPrimary: 'Télécharger', discoverConfirm: true })).toEqual(['Confirmer le téléchargement', 'Ajouter à ma liste', 'Genres'])
     // Dans la barre des filtres : A applique le genre, Retour.
     expect(labels({ tab: 'discover', discoverBar: true, discoverPrimary: 'Voir la fiche' })).toEqual(['Filtrer', 'Retour'])
   })

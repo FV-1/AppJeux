@@ -36,9 +36,10 @@ const album: CardsAlbum = {
 }
 
 /** Rend l'onglet et renvoie de quoi appuyer sur les touches de la manette. */
-function setup() {
+function setup(duplicatesDust = 0) {
   const api = fakeApi({
-    cardsAlbum: async () => album,
+    cardsAlbum: async () => ({ ...album, stats: { ...album.stats, duplicatesDust } }),
+    cardsRecycle: async () => duplicatesDust,
     cardsGame: async () => ({ series: { ...hades, archived: false, progressSec: 0 }, owned: { 'hades:scene:1': { n: 1, h: 0, firstAt: 0 } }, packs: 1, dust: 0 }),
     cardsOpen: async () => ({ pack: album.packs[0], cards: [{ card: hades.cards[1], gameId: 'hades', title: 'Hades', holo: false, isNew: true }] })
   })
@@ -100,10 +101,23 @@ describe('Onglet Cartes du mode manette', () => {
     await screen.findByRole('button', { name: 'Ouvrir le Booster' })
     press('a')
     await screen.findByRole('button', { name: 'Zagreus, Épique' })
-    await waitFor(() => expect(legend()).toContain('Jeter la carte'))
+    await waitFor(() => expect(legend()).toEqual(['Carte suivante', 'Tout voir', 'Fermer']))
     press('a')
     await screen.findByText('1 nouvelle carte')
     press('b')
     await waitFor(() => expect(screen.queryByText('1 nouvelle carte')).toBeNull())
+  })
+
+  it('Create recycle les doublons seulement au second appui ; une autre touche annule', async () => {
+    const { api, press, legend } = setup(30)
+    await waitFor(() => expect(legend()).toContain('Recycler (+30)'))
+    press('select')
+    expect(api.cardsRecycle).not.toHaveBeenCalled()
+    expect(legend()).toContain('Confirmer le recyclage')
+    press('right')
+    expect(legend()).toContain('Recycler (+30)')
+    press('select')
+    press('select')
+    await waitFor(() => expect(api.cardsRecycle).toHaveBeenCalledOnce())
   })
 })

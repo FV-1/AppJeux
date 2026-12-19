@@ -46,6 +46,8 @@ export function PadCards({
   const [index, setIndex] = useState(0)
   const [cardIndex, setCardIndex] = useState(0)
   const [zoom, setZoom] = useState<{ card: CardDef; flipped: boolean } | null>(null)
+  /** View / Create appuyé une fois : le prochain appui recycle les doublons. */
+  const [recycleArmed, setRecycleArmed] = useState(false)
   const [boosterCmd, setBoosterCmd] = useState<BoosterCommand | null>(null)
   const [stage, setStage] = useState<'pack' | 'cards' | 'done'>('pack')
   const [kind, setKind] = useState<CardKind | null>(null)
@@ -94,6 +96,7 @@ export function PadCards({
 
   const handlers = useRef<(a: PadAction) => void>(() => undefined)
   handlers.current = (a) => {
+    if (a !== 'select') setRecycleArmed(false)
     if (flow.open) {
       const keys: Partial<Record<PadAction, BoosterCommand['key']>> = { a: 'primary', x: 'all', left: 'left', right: 'right', b: 'close' }
       if (keys[a]) sendBooster(keys[a]!)
@@ -122,7 +125,16 @@ export function PadCards({
     }
     if (a === 'x') return openBooster()
     if (a === 'y' && album?.daily) return void claim()
-    if (a === 'select' && stats.duplicatesDust) return void recycle()
+    if (a === 'select' && stats.duplicatesDust) {
+      // Recycler tous les doublons ne se fait pas sur un seul appui : une seconde fois pour confirmer.
+      if (!recycleArmed) {
+        play('select')
+        setRecycleArmed(true)
+        return toast(`Appuie encore pour recycler tes doublons (+${stats.duplicatesDust} de Poussière)`)
+      }
+      setRecycleArmed(false)
+      return void recycle()
+    }
     if (seriesId) {
       if (a === 'b') {
         play('back')
@@ -163,19 +175,19 @@ export function PadCards({
   }, [command])
 
   const zoomOwned = zoom ? owned[zoom.card.id] : undefined
-  const legendKey = JSON.stringify([flow.test, flow.open, stage, remaining, !!zoom, !!zoomOwned, zoom?.flipped, !!series, testMode, kinds.length > 1, album?.daily, !!stats.duplicatesDust, !!album?.packs.length])
+  const legendKey = JSON.stringify([flow.test, flow.open, stage, remaining, !!zoom, !!zoomOwned, zoom?.flipped, !!series, testMode, kinds.length > 1, album?.daily, !!stats.duplicatesDust, !!album?.packs.length, recycleArmed])
   useEffect(() => {
     const common: LegendItem[] = [
       ...(album?.packs.length ? ([['x', 'X', `Ouvrir un booster (${album.packs.length})`]] as LegendItem[]) : testMode ? ([['x', 'X', 'Booster de test']] as LegendItem[]) : []),
       ...(album?.daily ? ([['y', 'Y', 'Booster du jour']] as LegendItem[]) : []),
-      ...(stats.duplicatesDust ? ([['lr', 'View', `Recycler (+${stats.duplicatesDust})`]] as LegendItem[]) : [])
+      ...(stats.duplicatesDust ? ([['lr', 'View', recycleArmed ? 'Confirmer le recyclage' : `Recycler (+${stats.duplicatesDust})`]] as LegendItem[]) : [])
     ]
     if (flow.open)
       onLegend(
         stage === 'pack'
           ? [['a', 'A', 'Ouvrir'], ['b', 'B', 'Fermer']]
           : stage === 'cards'
-            ? [['a', 'A', 'Carte suivante'], ['lr', '← →', 'Jeter la carte'], ['x', 'X', 'Tout voir'], ['b', 'B', 'Fermer']]
+            ? [['a', 'A', 'Carte suivante'], ['x', 'X', 'Tout voir'], ['b', 'B', 'Fermer']]
             : [['a', 'A', flow.test ? 'Autre booster de test' : remaining ? `Suivant (${remaining})` : 'Terminer'], ['b', 'B', 'Fermer']]
       )
     else if (zoom)

@@ -3,7 +3,11 @@ import { useEffect, useRef, useState } from 'react'
 import { dualSensePulse, dualSenseRumble, onDualSenseStatus } from './dualsense'
 import { useAppVisible } from './visibility'
 
-export type PadAction = 'up' | 'down' | 'left' | 'right' | 'a' | 'b' | 'x' | 'y' | 'lb' | 'rb' | 'lt' | 'rt' | 'start' | 'select'
+/**
+ * `start` : appui court sur ☰ (Options / Menu), envoyé au relâchement. `menu` : menu rapide (☰ maintenu, touche M) ;
+ * le bouton PS / Xbox passe par requestGuide.
+ */
+export type PadAction = 'up' | 'down' | 'left' | 'right' | 'a' | 'b' | 'x' | 'y' | 'lb' | 'rb' | 'lt' | 'rt' | 'start' | 'select' | 'menu'
 
 const BUTTONS: Partial<Record<number, PadAction>> = {
   0: 'a',
@@ -26,6 +30,8 @@ let deadzone = 0.5
 /** Zone morte des sticks (réglage « padDeadzone »). */
 export const setDeadzone = (x: number) => (deadzone = Math.min(0.9, Math.max(0.05, x)))
 const FIRST_REPEAT_MS = 380
+/** ☰ maintenu au moins ce temps : menu rapide au lieu des actions du jeu. */
+export const HOLD_MENU_MS = 600
 const REPEAT_MS = 110
 
 /** Actions actuellement enfoncées sur toutes les manettes (boutons + stick gauche). */
@@ -87,6 +93,8 @@ export function useGamepad(onAction: (a: PadAction) => void, enabled = true, cap
     const held = new Map<PadAction, number>() // action → prochain instant de répétition
     // Une fenêtre ouverte par un appui ne reçoit pas cet appui : il doit d'abord être relâché.
     if (capture) for (const a of pressed()) held.set(a, Infinity)
+    // ☰ : appui court envoyé au relâchement (« start »), maintenu il ouvre le menu rapide (« menu »).
+    let startAt: number | null = null
     const loop = () => {
       const now = performance.now()
       const down = pressed()
@@ -95,6 +103,7 @@ export function useGamepad(onAction: (a: PadAction) => void, enabled = true, cap
         // Manette prise par une fenêtre : les boutons enfoncés pendant ce temps ne compteront qu'une fois relâchés.
         for (const a of down) if (!held.has(a)) held.set(a, Infinity)
         for (const a of [...held.keys()]) if (!down.has(a)) held.delete(a)
+        startAt = null
         frame = requestAnimationFrame(loop)
         return
       }
@@ -102,11 +111,19 @@ export function useGamepad(onAction: (a: PadAction) => void, enabled = true, cap
         const next = held.get(a)
         if (next == null) {
           held.set(a, now + FIRST_REPEAT_MS)
-          handler.current(a)
+          if (a === 'start') startAt = now
+          else handler.current(a)
         } else if (REPEATING.has(a) && now >= next) {
           held.set(a, now + REPEAT_MS)
           handler.current(a)
         }
+      }
+      if (startAt != null && down.has('start') && now - startAt >= HOLD_MENU_MS) {
+        startAt = null
+        handler.current('menu')
+      } else if (startAt != null && !down.has('start')) {
+        startAt = null
+        handler.current('start')
       }
       for (const a of [...held.keys()]) if (!down.has(a)) held.delete(a)
       frame = requestAnimationFrame(loop)
@@ -243,14 +260,15 @@ export function usePadStyle(setting: 'auto' | 'xbox' | 'ps'): PadStyle {
   return setting === 'auto' ? auto : setting
 }
 
-const PS_GLYPHS: Record<string, string> = { A: '✕', B: '○', X: '□', Y: '△', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2', View: 'Create', '☰': '☰' }
+const PS_GLYPHS: Record<string, string> = { A: '✕', B: '○', X: '□', Y: '△', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2', View: 'Create', '☰': '☰', Guide: 'PS' }
+const XBOX_GLYPHS: Record<string, string> = { Guide: 'Xbox' }
 
 /** Libellé d'un bouton (« A », « LB RB », « LT RT »…) dans le style de la manette. */
 export function glyph(label: string, style: PadStyle): string {
-  if (style === 'xbox') return label
+  const glyphs = style === 'xbox' ? XBOX_GLYPHS : PS_GLYPHS
   return label
     .split(' ')
-    .map((t) => PS_GLYPHS[t] ?? t)
+    .map((t) => glyphs[t] ?? t)
     .join(' ')
 }
 
@@ -273,7 +291,8 @@ export function keyToAction(e: KeyboardEvent): PadAction | null {
     PageDown: 'rt',
     s: 'select',
     F10: 'start',
-    m: 'start'
+    m: 'menu',
+    Home: 'menu'
   }
   return map[e.key] ?? map[e.key.toLowerCase()] ?? null
 }

@@ -33,7 +33,7 @@ export function App() {
   // Taille de l'interface selon l'écran : TV en mode manette, réglage « Taille de l'interface » en mode bureau.
   useUiZoom(bigPicture, (bigPicture ? state.settings.padUiScale : state.settings.uiScale) ?? 0)
   // Le bouton ☰ (Start) de la manette ouvre le mode manette depuis n'importe quel écran.
-  const padConnected = useGamepad((a) => a === 'start' && setBigPicture(true), !bigPicture)
+  const padConnected = useGamepad((a) => (a === 'start' || a === 'menu') && setBigPicture(true), !bigPicture)
   useEffect(() => {
     if (padConnected && !bigPicture) toast('Manette détectée : appuie sur ☰ pour passer en mode manette')
     // eslint-disable-next-line react-hooks/exhaustive-deps

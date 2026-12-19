@@ -42,8 +42,6 @@ const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2,
 
 /** Jeux tirés pendant la session, du plus récent au plus ancien. */
 const history: string[] = []
-/** Son des tics et du tirage, retenu le temps de la session. */
-let soundOn = true
 
 const ACTIONS = ['Jouer', 'Voir la fiche', 'Relancer'] as const
 
@@ -67,6 +65,8 @@ export function PadLottery({
 }) {
   const { state } = useApp()
   const theme = state.settings.padSoundTheme
+  // Tics de la roue et son du tirage : selon le réglage « Sons » du mode manette.
+  const sounds = state.settings.padSounds
   const reduceMotion = useReducedMotion()
   const pools = useMemo(() => lotteryPools(games, games, 'Toute la bibliothèque').filter((p) => p.entries.length > 0), [games])
   const [poolKey, setPoolKey] = useState(pools[0]?.key)
@@ -75,7 +75,6 @@ export function PadLottery({
   const [reel, setReel] = useState<LotteryEntry[]>([])
   const [winner, setWinner] = useState<LotteryEntry | null>(null)
   const [btn, setBtn] = useState(0)
-  const [sound, setSound] = useState(soundOn)
   const wheel = useRef<HTMLDivElement>(null)
   const items = useRef<(HTMLDivElement | null)[]>([])
   /** Place de la roue sous la flèche (fractionnaire pendant le défilement). */
@@ -175,11 +174,11 @@ export function PadLottery({
       const i = Math.round(pos.current)
       if (i !== last) {
         last = i
-        if (soundOn && t < SPIN_MS) sfx('move', true, theme)
+        if (sounds && t < SPIN_MS) sfx('move', true, theme)
       }
       if (t < SPIN_MS + SETTLE_MS) frame = requestAnimationFrame(loop)
       else {
-        if (soundOn) sfx('launch', true, theme)
+        if (sounds) sfx('launch', true, theme)
         finish(winner)
       }
     }
@@ -193,10 +192,6 @@ export function PadLottery({
     if (pools.length < 2) return
     const i = pools.findIndex((p) => p.key === pool?.key)
     setPoolKey(pools[(i + step + pools.length) % pools.length].key)
-  }
-  const toggleSound = () => {
-    soundOn = !soundOn
-    setSound(soundOn)
   }
   const act = (i: number) => {
     if (!game) return
@@ -242,9 +237,6 @@ export function PadLottery({
     } else if (k === 'lb' || k === 'rb' || k === 'left' || k === 'right') {
       if (pools.length > 1) play('tab')
       changePool(k === 'lb' || k === 'left' ? -1 : 1)
-    } else if (k === 'x') {
-      play('select')
-      toggleSound()
     } else if (k === 'b') {
       play('back')
       onClose()
@@ -264,7 +256,6 @@ export function PadLottery({
         ? [
             ['a', 'A', 'Tirer au sort'],
             ...(pools.length > 1 ? ([['lr', 'LB RB', 'Tirage']] as LegendItem[]) : []),
-            ['x', 'X', sound ? 'Couper le son' : 'Activer le son'],
             ['b', 'B', 'Fermer']
           ]
         : []

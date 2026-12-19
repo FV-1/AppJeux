@@ -1,4 +1,4 @@
-// Mode manette : menu rapide (☰, bouton PS ou Xbox) avec volume, sortie audio et alimentation.
+// Mode manette : menu rapide (bouton PS ou Xbox, ☰ maintenu) avec volume, sortie audio et alimentation.
 import { useEffect, useState } from 'react'
 import type { Game } from '@shared/types'
 import type { MenuItem } from '../components/PadExtras'

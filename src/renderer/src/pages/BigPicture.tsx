@@ -153,6 +153,10 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
   const sendStore = (key: PadAction) => setStoreCmd((c) => ({ key, n: (c?.n ?? 0) + 1 }))
   const [dlIndex, setDlIndex] = useState(0)
   const [dlConfirm, setDlConfirm] = useState<string | null>(null)
+  /** Y appuyé une fois dans les Téléchargements : le prochain Y efface l'historique. */
+  const [dlClearArmed, setDlClearArmed] = useState(false)
+  /** Thème classique de Découvrir : A appuyé une fois sur ce jeu, le prochain A lance le téléchargement. */
+  const [discArmed, setDiscArmed] = useState<number | null>(null)
   const [dlBusy, setDlBusy] = useState(false)
   const dlLock = useRef(false)
   const dlFocusId = useRef<string | undefined>(undefined)
@@ -492,7 +496,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
     if (i >= 0) setDlIndex(i)
   }, [dlTasks])
 
-  /* ---------- Menu rapide (☰, bouton PS ou Xbox) ---------- */
+  /* ---------- Menu rapide (bouton PS ou Xbox, ☰ maintenu) ---------- */
   const menuItems = usePadQuickMenu({
     menu,
     setMenu,
@@ -535,6 +539,18 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       lastInput.current = Date.now()
       // Économiseur d'écran : la première touche ne fait que le fermer.
       if (saver) return setSaver(false)
+      // Confirmations en attente (effacer l'historique, télécharger) : toute autre touche les annule.
+      if (a !== 'y') setDlClearArmed(false)
+      if (a !== 'a') setDiscArmed(null)
+      // Menu rapide : bouton PS / Xbox, ☰ maintenu ou touche M. Pas par-dessus un booster ou une carte agrandie.
+      if (a === 'menu') {
+        if (cardsModal) return
+        play(menu ? 'back' : 'select')
+        setKb(null)
+        setPanel(null)
+        setMenu(menu ? null : { index: 0, sub: 'main' })
+        return
+      }
       // Clavier virtuel
       if (kb) {
         if (a === 'up' || a === 'down' || a === 'left' || a === 'right') {
@@ -560,17 +576,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         }
         return
       }
-      // Loterie : toutes les touches lui reviennent (elle joue ses sons et annonce sa légende).
-      if (lottery) {
-        sendLottery(a)
-        return
-      }
-      // Booster ou carte agrandie ouverts dans l'onglet Cartes : toutes les touches leur reviennent.
-      if (cardsModal) {
-        sendCards(a)
-        return
-      }
-      // Menu rapide
+      // Menu rapide (par-dessus tout le reste, la loterie comprise)
       if (menu) {
         const items = menuItems
         // Centre de contrôle PS5 : les icônes se suivent de gauche à droite, la valeur se règle avec ↑ ↓.
@@ -595,10 +601,28 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         }
         return
       }
+      // Loterie : toutes les touches lui reviennent (elle joue ses sons et annonce sa légende).
+      if (lottery) {
+        sendLottery(a)
+        return
+      }
+      // Booster ou carte agrandie ouverts dans l'onglet Cartes : toutes les touches leur reviennent.
+      if (cardsModal) {
+        sendCards(a)
+        return
+      }
       if (a === 'start') {
+        // ☰ (Options) : comme sur PS5 et Xbox, les actions du jeu choisi (☰ encore les referme) ; sans jeu choisi, le menu rapide.
+        if (panel) {
+          play('back')
+          setPanel(null)
+          return
+        }
+        const onLibraryTile = ps5 && tab === 'home' && ps5Focus.zone === 'tiles' && ps5Tile >= ps5Row.length
+        const gameHere = !!game && !cardOpen && !storeOpen && !statsGame && (!!fiche || (tab === 'home' && !onLibraryTile) || (tab === 'library' && libBar == null))
         play('select')
-        setPanel(null)
-        setMenu({ index: 0, sub: 'main' })
+        if (gameHere) setPanel({ index: 0, collections: false })
+        else setMenu({ index: 0, sub: 'main' })
         return
       }
       // Panneau d'actions
@@ -688,13 +712,10 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
           play('select')
           setDiscFilter(discChips[discBar].key)
           setDiscIndex(0)
-        } else if (a === 'down') {
-          play('move')
+        } else if (a === 'down' || a === 'b') {
+          // B redescend dans la grille, comme ↓ (un second B ramène à l'Accueil).
+          play(a === 'b' ? 'back' : 'move')
           setDiscBar(null)
-        } else if (a === 'b') {
-          play('back')
-          setDiscBar(null)
-          setTab('home')
         }
         return
       }
@@ -722,8 +743,14 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
           play('select')
           const sources = sourcesOf(item)
           const single = sources.length === 1 && sources[0].direct ? sources[0] : undefined
-          if (single) void run(window.api.downloadStart(single.id), `Téléchargement de ${item.name ?? item.title} lancé`).then(() => refreshDownloads())
-          else if (sources.length) toast('Plusieurs fichiers à choisir : lance ce téléchargement depuis le mode bureau', true)
+          if (single && discArmed !== item.appId) {
+            // Un téléchargement ne part pas sur un seul appui : A une seconde fois pour confirmer.
+            setDiscArmed(item.appId)
+            toast(`Appuie encore sur ${glyph('A', style)} pour télécharger ${item.name ?? item.title}`)
+          } else if (single) {
+            setDiscArmed(null)
+            void run(window.api.downloadStart(single.id), `Téléchargement de ${item.name ?? item.title} lancé`).then(() => refreshDownloads())
+          } else if (sources.length) toast('Plusieurs fichiers à choisir : lance ce téléchargement depuis le mode bureau', true)
           else if (item.free) void run(window.api.openSteam(item.appId, 'install'), 'Steam s’ouvre pour installer le jeu')
           else void run(window.api.openSteam(item.appId, 'store'))
         } else if (a === 'b') {
@@ -748,7 +775,15 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         } else if (a === 'x' && t && canStopDownload(t)) {
           play('select'); stopDownload()
         } else if (a === 'y' && dlTasks.some(canClearDownloadHistory)) {
-          play('select'); void downloadCommand()
+          // Effacer tout l'historique : Y une seconde fois pour confirmer.
+          play('select')
+          if (dlClearArmed) {
+            setDlClearArmed(false)
+            void downloadCommand()
+          } else {
+            setDlClearArmed(true)
+            toast(`Appuie encore sur ${glyph('Y', style)} pour effacer l’historique des téléchargements`)
+          }
         } else if (a === 'b') {
           play('back')
           if (dlConfirm) setDlConfirm(null)
@@ -780,9 +815,9 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
           play('tab')
           setLibSort((x) => cycle(SORTS.map(([k]) => k), x, 1))
         } else if (a === 'b') {
+          // B redescend dans la grille (un second B ramène à l'Accueil).
           play('back')
           setLibBar(null)
-          setTab('home')
         }
         return
       }
@@ -824,7 +859,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       if (a === 'b') {
         play('back')
         if (tab !== 'home') setTab('home')
-        else toast(`Appuie sur ${glyph('☰', style)} pour le menu`)
+        else toast(`Appuie sur ${glyph('Guide', style)} (ou maintiens ${glyph('☰', style)}) pour le menu`)
         return
       }
       if (tab === 'home' && current && !ps5) {
@@ -857,26 +892,28 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
         const clamp = (i: number) => Math.max(0, Math.min(library.length - 1, i))
         const i = Math.min(libIndex, library.length - 1)
         if (a === 'lt' || a === 'rt') {
-          // Saut à la lettre précédente / suivante (tri par nom)
-          if (libSort !== 'az') {
-            setLibSort('az')
-            setLibIndex(0)
-            return
-          }
-          const here = letterOf(library[i])
-          let j = i
-          if (a === 'rt') while (j < library.length - 1 && letterOf(library[j]) === here) j++
+          // Saut à la lettre précédente / suivante. Hors du tri par nom, la liste passe d'abord en A → Z
+          // (en le disant), en partant du jeu choisi.
+          const list = libSort === 'az' ? library : [...library].sort(byName)
+          const from = Math.max(0, list.indexOf(library[i]))
+          const here = letterOf(list[from])
+          let j = from
+          if (a === 'rt') while (j < list.length - 1 && letterOf(list[j]) === here) j++
           else {
-            while (j > 0 && letterOf(library[j - 1]) === here) j--
+            while (j > 0 && letterOf(list[j - 1]) === here) j--
             if (j > 0) {
               j--
-              const prev = letterOf(library[j])
-              while (j > 0 && letterOf(library[j - 1]) === prev) j--
+              const prev = letterOf(list[j])
+              while (j > 0 && letterOf(list[j - 1]) === prev) j--
             }
+          }
+          if (libSort !== 'az') {
+            setLibSort('az')
+            toast('Bibliothèque triée par nom pour aller de lettre en lettre')
           }
           play('tab')
           setLibIndex(j)
-          setLetterFlash({ l: letterOf(library[j]), n: Date.now() })
+          setLetterFlash({ l: letterOf(list[j]), n: Date.now() })
           return
         }
         if (a === 'up' && i < cols) {
@@ -893,9 +930,11 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [saver, kb, kbSubmit, menu, menuItems, panel, panelItems, fiche, cardOpen, storeOpen, discBar, discChips, discFilter, tab, settingsCats, settingsPos, statsGame, libBar, chips, filter, query, game, launch, toggleFav, current, homeCol, rows.length, library, libIndex, libSort, cols, tops.length, toast, play, style, state.games, runningGame, lottery, discItems, discIndex, dlTasks, dlIndex, dlConfirm, s.wishlist, sourcesOf, cardsModal, tabs, ps5, ps5Focus, ps5Tile, ps5Row.length, ps5CardItems]
+    [saver, kb, kbSubmit, menu, dlClearArmed, discArmed, menuItems, panel, panelItems, fiche, cardOpen, storeOpen, discBar, discChips, discFilter, tab, settingsCats, settingsPos, statsGame, libBar, chips, filter, query, game, launch, toggleFav, current, homeCol, rows.length, library, libIndex, libSort, cols, tops.length, toast, play, style, state.games, runningGame, lottery, discItems, discIndex, dlTasks, dlIndex, dlConfirm, s.wishlist, sourcesOf, cardsModal, tabs, ps5, ps5Focus, ps5Tile, ps5Row.length, ps5CardItems]
   )
 
+  const actRef = useRef(act)
+  actRef.current = act
   const connected = useGamepad(act, !test)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -925,18 +964,15 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [act, kb, kbSubmit, test])
 
-  // Bouton PS / Xbox : ouvre ou ferme le menu rapide.
+  // Bouton PS / Xbox : ouvre ou ferme le menu rapide (comme ☰ maintenu).
   useEffect(() => {
     const onGuide = () => {
       if (!takeGuide()) return
-      lastInput.current = Date.now()
-      setSaver(false)
-      play('select')
-      setMenu((m) => (m ? null : { index: 0, sub: 'main' }))
+      actRef.current('menu')
     }
     window.addEventListener('appjeux-guide', onGuide)
     return () => window.removeEventListener('appjeux-guide', onGuide)
-  }, [play])
+  }, [])
 
   // Fin de partie : retour sur l'Accueil, le jeu en tête de « Reprendre ». Le bilan est le popup commun
   // (components/Popups.tsx), piloté à la manette.
@@ -1055,11 +1091,12 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
     settingsInside: settingsPos.open || settingsPos.choice != null,
     settingsSlider: tab === 'options' && settingsPos.choice == null && !!settingRow(settingsCats, settingsPos)?.slider,
     downloadPrimary: selectedDownload ? downloadPrimary(selectedDownload)?.label ?? (selectedDownload.gameId ? 'Jouer' : selectedDownload.status === 'completed' ? 'Afficher le fichier' : undefined) : undefined,
-    downloadStop: !!selectedDownload && canStopDownload(selectedDownload), downloadHistory: dlTasks.some(canClearDownloadHistory),
+    downloadStop: !!selectedDownload && canStopDownload(selectedDownload), downloadHistory: dlTasks.some(canClearDownloadHistory), downloadHistoryConfirm: dlClearArmed,
     ps5Home: ps5 && tab === 'home' && !fiche && state.games.length ? (ps5Focus.zone === 'tiles' && ps5Tile >= ps5Row.length ? 'library' : ps5Focus.zone) : undefined,
     controlCenter: ps5 && menu?.sub === 'main',
     discoverPrimary: discItem ? (ps5 ? 'Voir la fiche' : sourcesOf(discItem).length ? 'Télécharger' : discItem.free ? 'Installer avec Steam' : 'Voir sur Steam') : undefined,
     discoverWished: !!discItem?.appId && (s.wishlist ?? []).includes(discItem.appId),
+    discoverConfirm: !!discItem?.appId && discArmed === discItem.appId,
     discoverBar: tab === 'discover' && discBar != null
   })
   if (menu?.sub === 'main') ps5Bar.current = menuItems

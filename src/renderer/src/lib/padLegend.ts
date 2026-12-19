@@ -34,6 +34,8 @@ export interface LegendState {
   downloadPrimary?: string
   downloadStop?: boolean
   downloadHistory?: boolean
+  /** Premier appui sur Y fait : le suivant efface l'historique. */
+  downloadHistoryConfirm?: boolean
   /** Thème PS5 : partie de l'Accueil choisie (la tuile Bibliothèque à part). */
   ps5Home?: 'tiles' | 'library' | 'buttons' | 'cards'
   /** Thème PS5 : centre de contrôle (icônes choisies avec ← →, valeur réglée avec ↑ ↓). */
@@ -41,41 +43,47 @@ export interface LegendState {
   /** Découvrir : ce que fait A sur le jeu choisi (Télécharger, Installer avec Steam…), et s'il est dans la liste de souhaits. */
   discoverPrimary?: string
   discoverWished?: boolean
+  /** Thème classique : premier appui sur A fait, le suivant lance le téléchargement. */
+  discoverConfirm?: boolean
   /** Découvrir : dans la barre des filtres (genres, façons de jouer). */
   discoverBar?: boolean
 }
 
 /**
- * Légende courte : sur un écran principal, seulement ce que fait A et les une ou deux commandes utiles (les onglets se
+ * Légende courte : sur un écran principal, seulement ce que fait A et les commandes utiles (les onglets se
  * changent avec les touches affichées autour d'eux, le reste se découvre dans le menu d'actions). « Retour » n'apparaît
  * que dans ce qui s'ouvre par-dessus (Fiche, détail, catégorie des Paramètres, menus).
+ * Comme sur PS5 et Xbox : ☰ (Options) ouvre les actions du jeu choisi, le bouton PS / Xbox le menu rapide.
  */
 export function padLegend(l: LegendState): LegendItem[] {
   const adjust: LegendItem[] = l.adjustable ? [['lr', '← →', 'Régler']] : []
   const back: LegendItem = ['b', 'B', 'Retour']
   const play: LegendItem = ['a', 'A', l.running ? 'Reprendre' : 'Jouer']
-  const actions: LegendItem = ['y', 'Y', 'Actions']
-  const menu: LegendItem = ['start', '☰', 'Menu']
+  const actions: LegendItem = ['start', '☰', 'Actions']
+  const fav: LegendItem = ['x', 'X', l.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris']
+  const menu: LegendItem = ['lr', 'Guide', 'Menu']
   if (l.keyboard) return []
   if (l.cardScreen && !l.overlay) return l.cardScreen
   if (l.cards && !l.overlay) return l.cards
   if (l.overlay && l.controlCenter) return [['a', 'A', 'Valider'], ...(l.adjustable ? ([['lr', '↑ ↓', 'Régler']] as LegendItem[]) : []), ['b', 'B', 'Fermer']]
   if (l.overlay) return [['a', 'A', 'Valider'], ...adjust, ...(l.renamable ? ([['x', 'X', 'Renommer']] as LegendItem[]) : []), back]
-  if (l.fiche) return [play, actions, ...(l.fiche.tab === 1 ? ([['lr', '← →', 'Captures']] as LegendItem[]) : []), back]
+  if (l.fiche) return [play, actions, fav, ...(l.fiche.tab === 1 ? ([['lr', '← →', 'Captures']] as LegendItem[]) : []), back]
   if (l.statsDetail) return [back]
   if (l.tab === 'discover' && l.discoverBar) return [['a', 'A', 'Filtrer'], back]
   if (l.tab === 'discover')
     return [
-      ...(l.discoverPrimary ? ([['a', 'A', l.discoverPrimary], ['y', 'Y', l.discoverWished ? 'Retirer de ma liste' : 'Ajouter à ma liste']] as LegendItem[]) : []),
+      ...(l.discoverPrimary
+        ? ([['a', 'A', l.discoverConfirm ? 'Confirmer le téléchargement' : l.discoverPrimary], ['y', 'Y', l.discoverWished ? 'Retirer de ma liste' : 'Ajouter à ma liste']] as LegendItem[])
+        : []),
       ['lr', '↑', 'Genres']
     ]
   if (l.tab === 'downloads')
     return [
       ...(l.downloadPrimary ? [['a', 'A', l.downloadPrimary] as LegendItem] : []),
       ...(l.downloadStop ? [['x', 'X', 'Arrêter'] as LegendItem] : []),
-      ...(l.downloadHistory ? [['y', 'Y', 'Effacer l’historique'] as LegendItem] : [])
+      ...(l.downloadHistory ? [['y', 'Y', l.downloadHistoryConfirm ? 'Confirmer l’effacement' : 'Effacer l’historique'] as LegendItem] : [])
     ]
-  if (l.tab === 'stats') return [['x', 'X', 'Détails du jeu']]
+  if (l.tab === 'stats') return [['a', 'A', 'Détails du jeu']]
   if (l.tab === 'options')
     return [
       ...(l.settingsAction ? [['a', 'A', l.settingsAction] as LegendItem] : []),
@@ -91,6 +99,6 @@ export function padLegend(l: LegendState): LegendItem[] {
       ['lr', 'View', `Tri : ${l.sortLabel}`],
       back
     ]
-  if (l.tab === 'library') return [play, actions, ['lr', 'View', `Tri : ${l.sortLabel}`], ['lr', 'LT RT', 'Lettre']]
-  return [play, actions, menu]
+  if (l.tab === 'library') return [play, actions, fav, ['lr', 'View', `Tri : ${l.sortLabel}`], ['lr', 'LT RT', 'Lettre']]
+  return [play, actions, fav, menu]
 }
