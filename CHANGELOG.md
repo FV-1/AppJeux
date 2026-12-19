@@ -4,6 +4,8 @@
 
 ## Non publié
 
+- Statistiques en couleur : le calendrier, les barres « Par mois » et celles des « Plus joués » reprennent la couleur d'accentuation choisie dans les Paramètres (en dégradé pour le calendrier) au lieu du gris de la 0.9.22. Les puces sélectionnées (année des Statistiques, filtres, statut d'un jeu) gardent un texte blanc : avec un accent clair (vert, jaune…), il devenait sombre et illisible depuis la 0.9.22.
+
 ## 0.9.22 — 19/12/2026
 
 Interface plus fine : quatre graisses et six tailles de texte, contrôles et jaquettes aux mêmes mesures, rose réservé à l'action principale, rangées et pages allégées, logos sombres détachés de leur bannière et icônes plus légères. Le mode manette ne change pas.

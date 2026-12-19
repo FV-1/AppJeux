@@ -157,7 +157,7 @@ button.lib-th:hover { color: var(--text); }
 .status-picker { display: flex; flex-wrap: wrap; gap: 6px; }
 .status-chip { height: 32px; padding: 0 12px; border-radius: var(--r-pill); border: 1px solid var(--line2); background: var(--panel2); color: var(--muted); font-size: 13px; font-weight: 500; }
 .status-chip:hover { color: var(--text); }
-.status-chip.on { font-weight: 600; color: var(--on-accent); border-color: var(--accent); background: var(--accent-soft); }
+.status-chip.on { font-weight: 600; color: var(--white); border-color: var(--accent); background: var(--accent-soft); }
 .status-chip.on.auto { border-style: dashed; }
 .status-chip.on.st-finished, .status-chip.on.st-completed { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 18%, var(--bg)); }
 .status-chip.on.st-dropped { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 16%, var(--bg)); }

@@ -181,7 +181,7 @@ select.input { padding: 0 10px; font-weight: 400; }
 .toggle:checked::after { left: 21px; }
 .chip { height: 32px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--line2); background: var(--panel2); color: var(--muted); font-size: 13px; font-weight: 500; }
 .chip:hover { color: var(--text); }
-.chip.on { background: var(--accent-soft); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+.chip.on { background: var(--accent-soft); color: var(--white); border-color: var(--accent); font-weight: 600; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-l); padding: 24px; display: flex; flex-direction: column; gap: 14px; }
 .row { display: flex; align-items: center; gap: 12px; }
 .wrap { flex-wrap: wrap; }
