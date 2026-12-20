@@ -4,6 +4,10 @@
 
 ## Non publié
 
+## 0.9.30 — 21/12/2026
+
+Version de test : la mise à jour est trouvée, téléchargée et installée depuis GitHub.
+
 ## 0.9.29 — 20/12/2026
 
 Mises à jour automatiques depuis GitHub : AppJeux détecte seul les nouvelles versions publiées sur GitHub, télécharge l'installateur, le vérifie et l'installe.
