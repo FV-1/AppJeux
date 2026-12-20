@@ -537,9 +537,12 @@ export interface HardwareInfo {
 
 export interface UpdateStatus {
   current: string
-  available?: { version: string; notes: string; date: string; file: string }
+  /** `source` : dossier de publication local ou release GitHub (installateur téléchargé à l'installation). */
+  available?: { version: string; notes: string; date: string; file: string; source?: 'folder' | 'github' }
   checkedAt?: number
   error?: string
+  /** Téléchargement de l'installateur depuis GitHub en cours : pourcentage (0 à 100). */
+  downloading?: number
 }
 
 /** Un regroupement de Jeux choisi par l'utilisateur. */

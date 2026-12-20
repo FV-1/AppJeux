@@ -8,6 +8,7 @@ export function UpdateBanner() {
   const [dismissed, setDismissed] = useState<string | null>(null)
   const [installing, setInstalling] = useState(false)
   const next = state.update.available
+  const downloading = state.update.downloading
   if (!next || dismissed === next.version) return null
   return (
     <div className="update-banner fade-in" role="status">
@@ -25,7 +26,7 @@ export function UpdateBanner() {
       </button>
       <button
         className="btn btn-sm btn-primary"
-        disabled={installing || !!state.running}
+        disabled={installing || downloading !== undefined || !!state.running}
         title={state.running ? 'Attends la fin de la Session de jeu' : undefined}
         onClick={async () => {
           setInstalling(true)
@@ -33,7 +34,7 @@ export function UpdateBanner() {
           setInstalling(false)
         }}
       >
-        {installing ? 'Installation…' : 'Installer et redémarrer'}
+        {downloading !== undefined ? `Téléchargement… ${downloading} %` : installing ? 'Installation…' : next.source === 'github' ? 'Télécharger et installer' : 'Installer et redémarrer'}
       </button>
     </div>
   )

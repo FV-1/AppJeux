@@ -4,6 +4,12 @@
 
 ## Non publié
 
+## 0.9.29 — 20/12/2026
+
+Mises à jour automatiques depuis GitHub : AppJeux détecte seul les nouvelles versions publiées sur GitHub, télécharge l'installateur, le vérifie et l'installe.
+
+- Mises à jour : AppJeux détecte tout seul les nouvelles versions publiées sur GitHub (releases du dépôt), en plus du dossier de publication local. Vérification au démarrage, toutes les 15 minutes et au retour sur l’appli (GitHub au plus toutes les 10 minutes, sauf « Vérifier maintenant »). « Télécharger et installer » récupère l’installateur, affiche la progression, vérifie sa taille et son empreinte SHA-256, puis l’installe. Aucun réglage à faire : le dépôt est public.
+
 ## 0.9.28 — 19/12/2026
 
 Mode manette : boutons plus naturels. ☰ ouvre les actions du jeu (menu rapide sur le bouton PS ou ☰ maintenu), second appui pour les actions définitives, favoris dans la légende, ○ dans les filtres revient à la liste.

@@ -13,7 +13,7 @@ import type { AppState, AskOptions, DownloadTask, Game, PopupEvent, Settings } f
 import { ControllerCompat, systemDeps, type CompatLease } from './controllerCompat'
 import { fetchBuffer, imageLightOf, vividColor, type ImageLight } from './coverTheme'
 import { captureChromiumNetwork } from './debugElectron'
-import { captureConsole, captureNodeNetwork, debugLog } from './debugLog'
+import { captureConsole, captureNodeNetwork, debugFetch, debugLog } from './debugLog'
 import { DebugService } from './debugService'
 import { Discover } from './discover'
 import { importCompletedDownload, stopExtractions } from './downloadImport'
@@ -35,6 +35,7 @@ import { readRiotSessions } from './riotPlaytime'
 import { launchRiotGame, riotClientPath, riotLaunchTarget, systemRiotDeps, type RiotTarget } from './riotLaunch'
 import { restoredFrom } from './store'
 import { Updater } from './updater'
+import { GITHUB_REPO } from './updates'
 import { VirusTotal } from './virusTotal'
 import { virusTotalConfigured, virusTotalKey } from './virusTotalKey'
 import { listProcesses, setFastProcessList } from './windows'
@@ -833,14 +834,18 @@ app.whenReady().then(() => {
     win?.webContents.send('pad-guide')
   })
   createTray()
-  updater = new Updater(() => library.settings.updatesFolder, () => {
-    broadcast()
-    const version = updater.status.available?.version
-    if (version && version !== announcedVersion) {
-      announcedVersion = version
-      popup({ kind: 'update', version })
-    }
-  })
+  updater = new Updater(
+    () => library.settings.updatesFolder,
+    () => {
+      broadcast()
+      const version = updater.status.available?.version
+      if (version && version !== announcedVersion) {
+        announcedVersion = version
+        popup({ kind: 'update', version })
+      }
+    },
+    { repo: GITHUB_REPO, fetch: (url, init) => debugFetch(url, init, 'Mises à jour') }
+  )
   updater.start()
   // Retour sur AppJeux : la fiche de version est relue (au plus une fois par minute).
   // Parties Riot jouées hors d'AppJeux : au démarrage, au retour sur AppJeux et toutes les 10 minutes (il reste

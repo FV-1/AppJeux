@@ -31,6 +31,19 @@ export function Updates() {
           <b>Nouveautés :</b> {u.available.notes}
         </p>
       )}
+      {u.available && (
+        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+          {u.available.source === 'github' ? 'Trouvée sur GitHub : l’installateur sera téléchargé puis vérifié avant l’installation.' : 'Trouvée dans le dossier de publication.'}
+        </p>
+      )}
+      {u.downloading !== undefined && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span className="muted" style={{ fontSize: 13 }}>Téléchargement de l’installateur… {u.downloading} %</span>
+          <div className="bar">
+            <i style={{ width: `${u.downloading}%` }} />
+          </div>
+        </div>
+      )}
       <div className="row wrap">
         <button
           className="btn"
@@ -45,14 +58,16 @@ export function Updates() {
           <Icon name="refresh" size={16} className={checking ? 'spin' : ''} /> Vérifier maintenant
         </button>
         {u.available && (
-          <button className="btn btn-primary" disabled={!!state.running} onClick={() => run(window.api.installUpdate())}>
-            Installer la version {u.available.version} et redémarrer
+          <button className="btn btn-primary" disabled={!!state.running || u.downloading !== undefined} onClick={() => run(window.api.installUpdate())}>
+            {u.available.source === 'github' ? 'Télécharger' : 'Installer'} la version {u.available.version} et redémarrer
           </button>
         )}
       </div>
       <details className="settings-more">
         <summary>Options avancées</summary>
-        <p>AppJeux vérifie au démarrage puis toutes les 6 heures.</p>
+        <p>
+          AppJeux vérifie au démarrage, toutes les 15 minutes et quand tu reviens sur l’appli : le dossier de publication (une version publiée est vue en quelques secondes) et les releases GitHub (au plus toutes les 10 minutes, sauf « Vérifier maintenant »).
+        </p>
         <label className="field">
           Dossier de publication des mises à jour
           <span className="field-row">

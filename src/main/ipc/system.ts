@@ -17,7 +17,9 @@ export const systemHandlers = (ctx: MainContext) =>
       const patch = unmaskPatch(rest)
       debugLog.protect(patch.igdbClientSecret || '', patch.steamGridDbKey || '', patch.igdbClientId || '', patch.steamApiKey || '')
       const steamChanged = (patch.steamApiKey !== undefined && patch.steamApiKey !== ctx.library.settings.steamApiKey) || (patch.steamId !== undefined && patch.steamId !== ctx.library.settings.steamId)
+      const updatesChanged = patch.updatesFolder !== undefined && patch.updatesFolder !== ctx.library.settings.updatesFolder
       ctx.library.updateSettings(patch)
+      if (updatesChanged) void ctx.updater.check({ manual: true })
       if (steamChanged) void ctx.steamLibrary.refresh(true).catch(() => undefined)
       if (patch.autoStart !== undefined || patch.padStartup !== undefined) ctx.applyLoginItem(ctx.library.settings)
       if (patch.overlayHotkey !== undefined) ctx.applyOverlayHotkey()
@@ -57,7 +59,7 @@ export const systemHandlers = (ctx: MainContext) =>
       execFile('shutdown.exe', [kind === 'restart' ? '/r' : '/s', '/t', '0'], { windowsHide: true })
     },
     hardware: (freshDisks?: boolean) => hardware(freshDisks === true),
-    checkUpdates: () => ctx.updater.check(),
+    checkUpdates: () => ctx.updater.check({ manual: true }),
     installUpdate: async () => {
       // Quitter arrête les transferts (ceux de MEGA ne reprennent pas) et les extractions en cours.
       if (ctx.downloads.hasActive()) {
