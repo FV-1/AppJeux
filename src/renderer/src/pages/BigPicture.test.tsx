@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DownloadTask } from '@shared/types'
 import { appState, fakeApi, game, renderWithApp } from '../test/render'
@@ -8,6 +8,8 @@ import { BigPicture } from './BigPicture'
 beforeEach(() => { Element.prototype.scrollIntoView = vi.fn(); Element.prototype.scrollBy = vi.fn(); vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} }) })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 const key = (value: string) => fireEvent.keyDown(window, { key: value })
+/** Laisse React finir le rendu et rebrancher l'écouteur clavier (effet) avant un appui : sinon la touche peut se perdre sur une machine lente. */
+const settle = () => act(async () => {})
 const games = () => [
   game('doom', { customName: 'DOOM', playtimeSec: 7200, lastPlayedAt: Date.now(), sessions: [{ start: Date.now() - 3600_000, end: Date.now() }], fiche: { controller: 'full' } }),
   game('mario', { customName: 'Super Mario Odyssey', emulation: { system: 'switch', emulatorId: 'eden', file: 'C:\\Switch\\mario.nsp', format: 'nsp' } })
@@ -100,13 +102,16 @@ describe('Mode manette : menus, navigation et actions', () => {
     // Les commandes sont dans la légende seulement : plus de pastilles Jouer / Effacer l'historique en double.
     await waitFor(() => expect(legend(baseElement)).toEqual(['Relancer', 'Effacer l’historique']))
     expect(screen.queryByRole('button', { name: 'Effacer l’historique' })).toBeNull()
+    await settle()
     key('Enter')
     await waitFor(() => expect(api.downloadAction).toHaveBeenCalledWith('doom-transfer', 'restart'))
     await waitFor(() => expect(baseElement.querySelector('.bp-options[aria-busy]')).toBeNull())
+    await settle()
     // Effacer tout l'historique se confirme : un premier Y ne fait que le demander.
     key('i')
     await waitFor(() => expect(legend(baseElement)).toContain('Confirmer l’effacement'))
     expect(api.downloadClearHistory).not.toHaveBeenCalled()
+    await settle()
     key('i')
     await waitFor(() => expect(api.downloadClearHistory).toHaveBeenCalledOnce())
   })
@@ -145,13 +150,17 @@ describe('Mode manette : menus, navigation et actions', () => {
     const tab = () => baseElement.querySelector('.bp-tab.on')?.textContent
     for (let i = 0; i < 6 && tab() !== 'Découvrir'; i++) key('e')
     await waitFor(() => expect(legend(baseElement)[0]).toBe('Télécharger'))
+    await settle()
     key('Enter')
+    await waitFor(() => expect(legend(baseElement)[0]).toBe('Confirmer le téléchargement'))
     expect(api.downloadStart).not.toHaveBeenCalled()
-    expect(legend(baseElement)[0]).toBe('Confirmer le téléchargement')
     // Une autre touche annule la demande.
+    await settle()
     key('ArrowRight')
-    expect(legend(baseElement)[0]).toBe('Télécharger')
+    await waitFor(() => expect(legend(baseElement)[0]).toBe('Télécharger'))
+    await settle()
     key('Enter')
+    await settle()
     key('Enter')
     await waitFor(() => expect(api.downloadStart).toHaveBeenCalledWith('forza:0'))
   })
