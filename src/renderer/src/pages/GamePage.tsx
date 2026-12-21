@@ -23,6 +23,7 @@ import { useDescription } from '../lib/description'
 import { confirmAction } from '../components/Dialog'
 import { normalizeGenres } from '@shared/genres'
 import { GameDownloadProgress } from '../components/GameDownloadProgress'
+import { GameSavesTab } from '../components/GameSaves'
 
 /** Chemin Windows qui ne se coupe qu'après un « \ » quand il passe à la ligne. */
 function PathText({ path }: { path: string }) {
@@ -45,11 +46,12 @@ const VISUALS: [VisualKind, string][] = [
   ['logo', 'Logo']
 ]
 
-type Tab = 'pres' | 'med' | 'cfg' | 'set'
+type Tab = 'pres' | 'med' | 'cfg' | 'sav' | 'set'
 const TABS: [Tab, string][] = [
   ['pres', 'Présentation'],
   ['med', 'Médias'],
   ['cfg', 'Config requise'],
+  ['sav', 'Sauvegardes'],
   ['set', 'Réglages']
 ]
 
@@ -119,6 +121,7 @@ export function GamePage({ id }: { id: string }) {
           {tab === 'pres' && <Presentation game={g} trailer={trailers?.[0]} mediaCount={mediaCount} onMedia={() => setTab('med')} />}
           {tab === 'med' && <Medias game={g} trailers={trailers} />}
           {tab === 'cfg' && <Config game={g} />}
+          {tab === 'sav' && <GameSavesTab game={g} />}
           {tab === 'set' && <Reglages game={g} />}
         </div>
       </div>

@@ -7,6 +7,7 @@ import { discoverHandlers } from './discover'
 import { emulationHandlers } from './emulation'
 import { downloadsHandlers } from './downloads'
 import { gamesHandlers } from './games'
+import { savesHandlers } from './saves'
 import { systemHandlers } from './system'
 
 export type { MainContext } from './context'
@@ -24,7 +25,8 @@ export function registerIpc(ctx: MainContext, trusted: (url: string) => boolean)
     ...systemHandlers(ctx),
     ...discoverHandlers(ctx),
     ...emulationHandlers(ctx),
-    ...cardsHandlers(ctx)
+    ...cardsHandlers(ctx),
+    ...savesHandlers(ctx)
   }
   // Seule la page d'AppJeux peut appeler l'API (pas une page externe, ex. la fenêtre GoFile).
   for (const [name, fn] of Object.entries(handlers)) {

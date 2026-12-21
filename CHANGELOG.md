@@ -4,6 +4,10 @@
 
 ## Non publié
 
+- Sauvegarde des parties : les fichiers de sauvegarde de tes jeux sont copiés dans un dossier à part après chaque partie, au démarrage et toutes les 6 heures, seulement quand ils ont changé (5 versions gardées par jeu, réglable).
+  - Emplacements trouvés tout seuls : Unreal Engine (AppData\Local\<projet>\Saved\SaveGames), Unity (AppData\LocalLow et le registre), émulateurs Steam des jeux hors plateforme (GSE, Goldberg, CODEX, EMPRESS, OnlineFix…), Steam Cloud, dossiers au nom du jeu (Documents, My Games, Saved Games, AppData), dossier « Saves » du jeu, et sauvegardes d’Eden pour les jeux Switch. Journaux, caches, mods et vidéos sont laissés de côté.
+  - Nouvel onglet « Sauvegardes » dans la fiche d’un jeu : emplacements (ouvrir, retirer, ajouter un dossier), copies gardées, « Sauvegarder » et « Restaurer » (la partie actuelle est copiée avant).
+  - Paramètres › Général › Sauvegardes des parties : activation, dossier des copies (un autre disque ou un dossier Google Drive / OneDrive les protège d’une panne), nombre de versions, « Tout sauvegarder ».
 - Grands écrans (2560 × 1440, ultra-larges) : les pages ne s’étirent plus sur toute la largeur. Elles restent centrées à la largeur d’une fenêtre de 1920 px, avec la même mise en page (en 1920, rien ne change). Sur la fiche d’un jeu, la bannière garde son image plein cadre et son contenu s’aligne sur les onglets et la présentation. Plus de grand vide entre la présentation et la colonne de droite, ni de Paramètres collés à gauche avec la moitié de l’écran vide.
 - Petites fenêtres (1280 × 720, 960 × 640, moitié d’écran) :
   - la bannière de l’Accueil suit la hauteur de la fenêtre (de 320 à 480 px) : « Joués récemment » reste visible sans défiler ;

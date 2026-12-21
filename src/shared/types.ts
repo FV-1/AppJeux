@@ -348,6 +348,10 @@ export interface Game {
   missing?: boolean
   /** Compatibilité manette choisie pour ce jeu (absente : automatique). */
   controllerMode?: ControllerMode
+  /** Dossiers de sauvegarde ajoutés à la main (Sauvegarde des parties). */
+  saveFolders?: string[]
+  /** Emplacements trouvés tout seuls que l'utilisateur a retirés de la Sauvegarde des parties. */
+  saveIgnored?: string[]
 }
 
 export type GameStatus = 'todo' | 'playing' | 'finished' | 'completed' | 'dropped'
@@ -366,6 +370,61 @@ export function statusOf(g: Pick<Game, 'status' | 'finished' | 'playtimeSec'>): 
 }
 
 /** Temps moyens pour finir un jeu (IGDB) : en ligne droite, normalement, à 100 %. */
+/** Comment un emplacement de sauvegarde a été trouvé. */
+export type SaveRootHow = 'unreal' | 'unity' | 'crack' | 'steam' | 'name' | 'install' | 'switch' | 'manual'
+export const SAVE_HOW_TEXT: Record<SaveRootHow, string> = {
+  unreal: 'Unreal Engine',
+  unity: 'Unity',
+  crack: 'Émulateur Steam',
+  steam: 'Steam',
+  name: 'Dossier du jeu',
+  install: "Dossier d'installation",
+  switch: 'Eden',
+  manual: 'Ajouté à la main'
+}
+/** Un emplacement de sauvegarde d'un jeu : dossier, ou clé du registre (HKCU\…) pour les jeux Unity qui y rangent leurs données. */
+export interface SaveRoot {
+  path: string
+  kind: 'folder' | 'registry'
+  how: SaveRootHow
+}
+export interface SaveRootInfo extends SaveRoot {
+  files: number
+  bytes: number
+  /** Plus de 1 Go ou de 20 000 fichiers : pas sauvegardé (sans doute pas que des sauvegardes). */
+  tooBig?: boolean
+}
+/** Pourquoi une version a été faite : fin de partie, passage automatique, bouton, ou juste avant une restauration. */
+export type SaveReason = 'session' | 'auto' | 'manual' | 'before-restore'
+export const SAVE_REASON_TEXT: Record<SaveReason, string> = { session: 'Fin de partie', auto: 'Automatique', manual: 'À la demande', 'before-restore': 'Avant restauration' }
+/** Une copie des sauvegardes d'un jeu, à un moment donné. */
+export interface SaveVersion {
+  /** Nom du dossier de la version (date et heure). */
+  id: string
+  at: number
+  reason: SaveReason
+  files: number
+  bytes: number
+}
+export interface GameSavesInfo {
+  roots: SaveRootInfo[]
+  /** Emplacements trouvés tout seuls mais retirés par l'utilisateur. */
+  ignored: SaveRoot[]
+  versions: SaveVersion[]
+}
+export interface SaveBackupResult {
+  /** saved : nouvelle version ; unchanged : rien n'a changé depuis la dernière ; none : aucune sauvegarde trouvée ; running : jeu en cours. */
+  status: 'saved' | 'unchanged' | 'none' | 'running'
+  version?: SaveVersion
+}
+export interface SavesSummary {
+  folder: string
+  games: number
+  versions: number
+  bytes: number
+  lastAt?: number
+}
+
 export interface TimeToBeat {
   hastily?: number
   normally?: number
@@ -483,6 +542,12 @@ export interface Settings {
   cardsTestMode?: boolean
   /** Sons de l'ouverture des Boosters (absent : activés). */
   cardsSounds?: boolean
+  /** Sauvegarde des parties après chaque partie et au démarrage (absent : activée). */
+  savesBackup?: boolean
+  /** Dossier des copies des sauvegardes de parties ; vide = « sauvegardes-parties » dans le dossier de données. */
+  savesFolder?: string
+  /** Versions gardées par jeu (absent : 5). */
+  savesKeep?: number
 }
 
 export type OverlayPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
@@ -638,7 +703,7 @@ export interface AppState {
 }
 
 export type GamePatch = Partial<
-  Pick<Game, 'customName' | 'exe' | 'args' | 'cwd' | 'runAsAdmin' | 'watchProcess' | 'actions' | 'favorite' | 'folder' | 'collectionIds' | 'notes' | 'finished' | 'controllerMode' | 'rating'>
+  Pick<Game, 'customName' | 'exe' | 'args' | 'cwd' | 'runAsAdmin' | 'watchProcess' | 'actions' | 'favorite' | 'folder' | 'collectionIds' | 'notes' | 'finished' | 'controllerMode' | 'rating' | 'saveFolders' | 'saveIgnored'>
 > & { fiche?: Partial<Fiche>; status?: GameStatus | null }
 
 /** Un jeu de l'onglet Découvrir, rapproché de sa page Steam officielle. */
@@ -825,6 +890,22 @@ export interface Api {
   power(kind: 'sleep' | 'restart' | 'shutdown'): Promise<void>
   /** Cherche (ou relit) la durée pour finir d'un jeu sur IGDB. */
   gameTimeToBeat(id: string): Promise<TimeToBeat | null>
+  /** Sauvegarde des parties d'un jeu : emplacements trouvés (avec leur taille) et versions gardées. */
+  gameSaves(id: string): Promise<GameSavesInfo>
+  /** Copie tout de suite les sauvegardes d'un jeu (rien si elles n'ont pas changé). */
+  gameSavesBackup(id: string): Promise<SaveBackupResult>
+  /** Remet une version en place, après avoir copié les sauvegardes actuelles. */
+  gameSavesRestore(id: string, version: string): Promise<{ files: number }>
+  /** Choisit un dossier de sauvegarde à ajouter à un jeu ; faux si annulé. */
+  gameSavesAddFolder(id: string): Promise<boolean>
+  /** Ouvre dans l'Explorateur le dossier des copies d'un jeu (ou d'une de ses versions), ou un emplacement d'origine. */
+  gameSavesOpen(id: string, target?: { version?: string; path?: string }): Promise<void>
+  savesSummary(): Promise<SavesSummary>
+  /** Sauvegarde tous les jeux maintenant ; renvoie le nombre de nouvelles versions. */
+  savesBackupAll(): Promise<{ saved: number; unchanged: number; none: number; failed: number }>
+  /** Choisit le dossier des copies ; faux si annulé. */
+  savesChooseFolder(): Promise<boolean>
+  savesOpenFolder(): Promise<void>
   /** Prise en charge des manettes d'un jeu (lue sur Steam au besoin), ou null si inconnue. */
   gameController(id: string): Promise<ControllerSupport | null>
   /** Manettes et outils de compatibilité détectés (`force` : relecture immédiate). */

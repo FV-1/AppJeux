@@ -14,6 +14,7 @@ import { EmulationFolders, EmulationOptions, Emulators } from '../components/set
 import { Updates } from '../components/settings/UpdatesSettings'
 import { Keys } from '../components/settings/KeysSettings'
 import { BackupSettings, PlaytimeSettings } from '../components/settings/PlaytimeBackup'
+import { SavesSettings } from '../components/GameSaves'
 
 const ACCENTS = [
   ['Violet', '#6B4EFF'],
@@ -33,7 +34,7 @@ const TABS = [
   ['manette', 'Manette', 'gamepad', 'Vibrations, sons, sticks et mode manette'],
   ['overlay', 'Overlay', 'list', 'Statistiques et FPS par-dessus le jeu, façon RivaTuner'],
   ['cles', 'Clés API', 'external', 'IGDB, SteamGridDB et Steam pour des fiches plus complètes'],
-  ['general', 'Général', 'sliders', 'Démarrage, temps de jeu, cartes à collectionner, mises à jour et diagnostic']
+  ['general', 'Général', 'sliders', 'Démarrage, temps de jeu, cartes à collectionner, sauvegardes, mises à jour et diagnostic']
 ] as const
 type Tab = (typeof TABS)[number][0]
 
@@ -43,7 +44,7 @@ const SECTION_TAB: Record<string, Tab> = {
   emulation: 'emulation', emulateurs: 'emulation',
   telechargements: 'telechargements', virustotal: 'telechargements',
   apparence: 'apparence', manette: 'manette', cles: 'cles',
-  comportement: 'general', tempsdejeu: 'general', cartes: 'general', sauvegardes: 'general', overlay: 'overlay', fps: 'overlay', maj: 'general', developpeur: 'general'
+  comportement: 'general', tempsdejeu: 'general', cartes: 'general', sauvegardes: 'general', parties: 'general', overlay: 'overlay', fps: 'overlay', maj: 'general', developpeur: 'general'
 }
 
 export function Settings({ section }: { section?: string }) {
@@ -386,6 +387,10 @@ export function Settings({ section }: { section?: string }) {
 
           <section className="card" data-tab="general" ref={(e) => void (refs.current.sauvegardes = e)} style={{ gap: 0 }}>
             <BackupSettings />
+          </section>
+
+          <section className="card" data-tab="general" ref={(e) => void (refs.current.parties = e)} style={{ gap: 0 }}>
+            <SavesSettings />
           </section>
 
           <section className="card" data-tab="general" ref={(e) => void (refs.current.maj = e)}>

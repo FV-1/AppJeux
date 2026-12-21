@@ -221,6 +221,7 @@ Essais manuels conseillés : USB puis Bluetooth, jeu Steam, jeu hors Steam en mo
 | **Note** | Sur 5, utilisée par les filtres, le tri et le tirage au sort |
 | **Collections automatiques** | Depuis des filtres : **… › Créer une collection automatique** |
 | **Liste de souhaits** | Le cœur d'un jeu PC dans Découvrir |
+| **Sauvegarde des parties** | Fichiers de sauvegarde de chaque jeu copiés dans `sauvegardes-parties` (ou le dossier choisi) après chaque partie, 2 min après le démarrage puis toutes les 6 h, seulement s'ils ont changé ; 5 versions gardées par défaut. Onglet **Sauvegardes** de la fiche : emplacements trouvés, ajout d'un dossier, restauration (la partie actuelle est copiée avant). Réglages dans **Paramètres › Général › Sauvegardes des parties**. |
 | **Sauvegardes** | `bibliotheque.precedente.json` à chaque enregistrement + une copie par jour dans `sauvegardes` (7 gardées). Restauration automatique si le fichier est abîmé. Export / import dans **Paramètres › Général › Sauvegardes**. |
 
 **Bibliothèque** : recherche, Tous / PC / Switch, filtres en sections repliables (genres, collections, statut, favoris…), vues Grille, Liste et Bannières. Le menu **…** regroupe Sélectionner, Au hasard, Rescanner et Gérer les dossiers.

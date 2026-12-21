@@ -74,6 +74,7 @@ Steam, Epic, Riot, un `.exe` posé dans `D:\Jeux`, un jeu Switch qui tourne sous
 | 🧭 | **Découvrir** | Catalogue PC et Switch avec filtres Grandes licences, AAA, exclusivités, tri et recherche mémorisés. |
 | ⬇️ | **Téléchargements** | Pause / reprise, extraction automatique, rangement propre, ajout direct à la bibliothèque. |
 | 🛡️ | **VirusTotal** | Vérification SHA-256 des archives avant extraction, avec ta propre clé. |
+| 🎮 | **Sauvegarde des parties** | Fichiers de sauvegarde des jeux (Unreal, Unity, Steam, émulateurs, Switch) copiés après chaque partie, versions gardées, restauration en un clic. |
 | 💾 | **Sauvegardes auto** | Copie précédente + une copie par jour (7 gardées), restauration automatique si le fichier est abîmé. |
 | 🔄 | **Mises à jour intégrées** | Détectées sur GitHub, vérifiées (SHA-256) et installées en silence. |
 | 🔬 | **Espace Debug** | Explorateur de données, console SQL en lecture seule, inspecteur d'images, réseau et journal. |

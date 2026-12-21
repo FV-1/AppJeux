@@ -7,6 +7,7 @@ import type { EmulationManager } from '../emulation/manager'
 import type { Discover } from '../discover'
 import type { Downloads } from '../downloads'
 import type { Library } from '../library'
+import type { SaveService } from '../gameSaves'
 import type { Overlay } from '../overlay'
 import type { SteamLibrary } from '../steamLibrary'
 import type { Updater } from '../updater'
@@ -32,6 +33,7 @@ export interface MainContext {
   readonly overlay: Overlay
   readonly compat: ControllerCompat
   readonly emulation: EmulationManager
+  readonly saves: SaveService
   readonly startInPadMode: boolean
   fullState(): AppState
   askUser(o: AskOptions): Promise<number>

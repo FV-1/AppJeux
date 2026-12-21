@@ -110,6 +110,10 @@ _Avoid_: Prérequis, specs, configuration système
 L'estimation « Recommandée / Minimum / Insuffisant / Non évaluable » obtenue en comparant la Config requise au matériel du PC.
 _Avoid_: Score, benchmark, test de config
 
+**Sauvegarde des parties**:
+La copie, dans un dossier à part, des fichiers où un Jeu enregistre la progression du joueur ; chaque copie est une Version, gardée tant qu'elle fait partie des plus récentes.
+_Avoid_: Backup, cloud, sauvegarde (seul, réservé aux copies de la bibliothèque d'AppJeux)
+
 **Poids**:
 La taille réelle qu'occupe le Dossier d'installation d'un Jeu sur le disque.
 _Avoid_: Taille, espace disque (réservé à l'espace requis annoncé dans la Config requise)

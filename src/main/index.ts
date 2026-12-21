@@ -7,7 +7,7 @@ import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, net, Not
 import { execFile } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { basename, join, normalize, sep } from 'node:path'
+import { basename, dirname, join, normalize, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { AppState, AskOptions, DownloadTask, Game, PopupEvent, Settings } from '@shared/types'
 import { ControllerCompat, systemDeps, type CompatLease } from './controllerCompat'
@@ -25,6 +25,8 @@ import { registerIpc, type MainContext } from './ipc'
 import { launchExe, SessionTracker } from './launcher'
 import { LaunchTransition } from './launchTransition'
 import { Library } from './library'
+import { SaveService, windowsRegistry, type SaveEnv } from './gameSaves'
+import { steamInstallPath } from './platforms'
 import { CardsService } from './cardsService'
 import { Overlay } from './overlay'
 import { downloadPopupEvent, systemNotice } from './popups'
@@ -68,6 +70,7 @@ let compatLease: CompatLease | null = null
 let overlay: Overlay
 let launchTransition: LaunchTransition
 let emulation: EmulationManager
+let saves: SaveService
 /** Session du jeu émulé en cours (émulateur lancé par AppJeux), null pour un jeu PC. */
 let emuSession: EmuSession | null = null
 /** Raccourci global de l'overlay actuellement enregistré auprès de Windows. */
@@ -553,10 +556,33 @@ function finishSession(game: Game, startedAt: number, endedAt: number, seen: boo
   // Aucun programme du jeu vu (plantage au démarrage, UAC refusé…) : pas de Session ni de temps de jeu.
   // Partie plus courte que la durée minimale : pas comptée non plus, et pas de bilan.
   const counted = library.sessionEnded(game.id, startedAt, seen ? endedAt : startedAt)
+  // Sauvegarde des parties : quelques secondes après la fermeture, le temps que le jeu finisse d'écrire.
+  if (seen && library.settings.savesBackup !== false) setTimeout(() => void saves.backup(game.id, 'session').catch((err) => debugLog.event('warn', 'Sauvegardes', `Sauvegarde de fin de partie impossible`, String(err))), 8000)
   overlay.hide()
   if (!seen || library.settings.restoreAfterSession || padMode) showWindow()
   if (seen && counted) win?.webContents.send('session-ended', { gameId: game.id, sec: Math.round((endedAt - shownStart) / 1000) })
   else if (!seen) popup({ kind: 'game-not-started', gameId: game.id })
+}
+
+/** Dossier d'installation de Steam, lu une fois dans le registre (sauvegardes Steam Cloud). */
+let steamPathRead: Promise<string | undefined> | null = null
+
+/** Emplacements où les jeux rangent leurs sauvegardes sur ce PC. */
+async function saveEnv(): Promise<SaveEnv> {
+  const home = app.getPath('home')
+  steamPathRead ??= steamInstallPath().catch(() => undefined)
+  const eden = library.settings.emulation.emulators.eden
+  return {
+    documents: app.getPath('documents'),
+    savedGames: join(home, 'Saved Games'),
+    appData: app.getPath('appData'),
+    localAppData: process.env['LOCALAPPDATA'] || join(home, 'AppData', 'Local'),
+    localLow: join(home, 'AppData', 'LocalLow'),
+    publicDocuments: join(process.env['PUBLIC'] || 'C:\\Users\\Public', 'Documents'),
+    steamPath: await steamPathRead,
+    // Eden installé normalement, ou portable (dossier « user » à côté de son exécutable).
+    edenDirs: [join(app.getPath('appData'), 'eden'), ...(eden ? [join(dirname(eden), 'user')] : [])]
+  }
 }
 
 /** Dernière relecture des journaux Riot : au plus une toutes les 5 minutes. */
@@ -694,6 +720,7 @@ const ctx: MainContext = {
   get overlay() { return overlay },
   get compat() { return compat },
   get emulation() { return emulation },
+  get saves() { return saves },
   startInPadMode,
   fullState,
   askUser,
@@ -755,6 +782,13 @@ app.whenReady().then(() => {
   void pruneThumbs()
   library = new Library()
   cards = new CardsService(library)
+  saves = new SaveService({
+    library,
+    env: saveEnv,
+    defaultFolder: join(app.getPath('userData'), 'sauvegardes-parties'),
+    reg: windowsRegistry,
+    log: (level, message, detail) => debugLog.event(level, 'Sauvegardes', message, detail)
+  })
   debugLog.protect(library.settings.igdbClientSecret, library.settings.steamGridDbKey, library.settings.igdbClientId, library.settings.steamApiKey)
   steamLibrary = new SteamLibrary(() => library.settings, broadcast)
   // Jeux Steam possédés : affichés depuis le fichier, puis relus en arrière-plan s'ils datent.
@@ -863,6 +897,13 @@ app.whenReady().then(() => {
     .detectMissing()
     .then(() => (library.settings.emulation.scanOnStart && library.settings.emulation.folders.length ? emuScan() : undefined))
     .catch((err) => debugLog.event('warn', 'Émulation', 'Détection ou Scan au démarrage impossible', String(err)))
+  // Sauvegarde des parties : 2 min après le démarrage (jeux joués hors d'AppJeux), puis toutes les 6 h.
+  const backupAll = () => {
+    if (library.settings.savesBackup === false) return
+    void saves.backupAll('auto').catch((err) => debugLog.event('warn', 'Sauvegardes', 'Passage automatique impossible', String(err)))
+  }
+  setTimeout(backupAll, 120_000)
+  setInterval(backupAll, 6 * 3600_000)
   // Durées pour finir manquantes, en arrière-plan.
   setTimeout(() => void library.fillTimeToBeat().catch(() => undefined), 20_000)
   // Modes de jeu et thèmes des Fiches qui ne les ont pas (filtres de la Bibliothèque).

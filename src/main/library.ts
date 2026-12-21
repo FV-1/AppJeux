@@ -392,6 +392,7 @@ export class Library {
     const g = this.game(id)
     if (patch.controllerMode !== undefined && !CONTROLLER_MODES.includes(patch.controllerMode)) throw new Error('Mode de manette inconnu')
     if (patch.rating != null && !(Number.isInteger(patch.rating) && patch.rating >= 0 && patch.rating <= 5)) throw new Error('Note invalide')
+    for (const list of [patch.saveFolders, patch.saveIgnored]) if (list !== undefined && !(Array.isArray(list) && list.every((p) => typeof p === 'string' && p.length > 2))) throw new Error('Dossiers de sauvegarde invalides')
     const { fiche, status, ...rest } = patch
     Object.assign(g, rest)
     if (rest.rating === 0) g.rating = undefined

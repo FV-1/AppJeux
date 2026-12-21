@@ -31,6 +31,13 @@ export function size(bytes?: number): string {
 
 const rtf = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' })
 
+/** Taille d'un petit fichier ou dossier : Ko sous 1 Mo (une sauvegarde pèse souvent quelques Ko), puis Mo et Go. */
+export function fileSize(bytes: number): string {
+  if (bytes < 1024 ** 2) return `${Math.max(bytes ? 1 : 0, Math.round(bytes / 1024))} Ko`
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(bytes < 10 * 1024 ** 2 ? 1 : 0).replace('.', ',')} Mo`
+  return `${(bytes / 1024 ** 3).toFixed(1).replace('.', ',')} Go`
+}
+
 export function ago(ts?: number): string {
   if (!ts) return 'Jamais'
   const s = (ts - Date.now()) / 1000

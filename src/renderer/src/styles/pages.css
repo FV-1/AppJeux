@@ -260,6 +260,15 @@ button.kpi:hover { background: var(--panel2); border-color: var(--line2); }
 .settings-more summary:hover { color: var(--text); }
 .settings-more p, .settings-more ol, .settings-more .field { margin: 8px 0 0; line-height: 1.6; }
 .folder-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--hairline); }
+/* Sauvegardes des parties (onglet Sauvegardes d'un jeu) */
+.saves-row { gap: 12px; padding: 12px 0; flex-wrap: nowrap; }
+.saves-row .path { font-size: 14px; }
+.saves-row.is-off { opacity: .6; }
+.saves-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.saves-text .dim { font-size: 13px; }
+.saves-versions { display: flex; flex-direction: column; }
+.saves-versions > .row { padding-bottom: 6px; }
+.saves-version { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--hairline); }
 .folder-ico { width: 40px; height: 40px; border-radius: var(--r-m); background: var(--panel3); display: grid; place-items: center; flex: none; color: var(--soft); }
 .swatch { width: 32px; height: 32px; border-radius: 50%; border: 3px solid transparent; }
 .swatch.on { border-color: var(--bg); box-shadow: 0 0 0 2px var(--accent); }
