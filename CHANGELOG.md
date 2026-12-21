@@ -4,6 +4,10 @@
 
 ## Non publié
 
+## 0.9.37 — 21/12/2026
+
+Mode lampe torche sur les jeux d'horreur, et la ville de ton disque dur dans les Statistiques.
+
 - Mode lampe torche : la fiche d'un jeu d'horreur (thème Horreur d'IGDB) est plongée dans le noir et ta souris sert de lampe. La batterie se vide en 1 min 30 environ, le faisceau rétrécit et grésille quand elle faiblit ; « Recharger » la remplit. Deux yeux guettent dans le noir et s'enfuient quand la lumière les touche, et un message n'est lisible qu'à la lampe.
   - « Allumer la lumière » rend la fiche normale jusqu'à la prochaine visite. Réglage dans Paramètres › Apparence (activé par défaut). Sans animations quand Windows demande de les réduire : pas de grésillement, la batterie ne se vide pas.
 - La ville de ton disque dur, en bas des Statistiques : chaque jeu installé devient un immeuble en 3D, d'autant plus haut qu'il pèse lourd (1 étage pour 2 Go), avec sa jaquette sur le toit. Les fenêtres s'allument selon ta dernière partie ; un jeu jamais lancé reste éteint, toit gris. Le plus haut immeuble porte un feu rouge clignotant.
