@@ -4,6 +4,10 @@
 
 ## Non publié
 
+## 0.9.32 — 21/12/2026
+
+Version de test : la mise à jour est trouvée, téléchargée et installée depuis GitHub (publication GitHub plus fiable).
+
 ## 0.9.31 — 21/12/2026
 
 Version de test : la mise à jour est trouvée, téléchargée et installée depuis GitHub (tests du mode manette plus fiables).

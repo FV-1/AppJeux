@@ -47,6 +47,11 @@ jobs:
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
       - run: npm ci
+      # Electron 44 ne télécharge plus son binaire à l'installation mais au premier chargement du module : sans cette
+      # étape, plusieurs fichiers de tests le téléchargent en même temps et l'un d'eux échoue au hasard.
+      - name: Binaire Electron
+        shell: bash
+        run: node node_modules/electron/install.js || node node_modules/electron/install.js
       - run: npm run check
 
       - name: Installateur Windows
