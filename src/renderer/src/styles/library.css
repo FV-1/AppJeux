@@ -114,7 +114,7 @@ button.lib-th:hover { color: var(--text); }
 .lib-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .lib-toolbar > .select { width: 200px; flex: none; }
 .lib-toolbar-end { display: flex; align-items: center; gap: 10px; margin-left: auto; }
-.lib-search { flex: 1 1 230px; min-width: 180px; height: 40px; padding: 0 10px 0 14px; border-radius: var(--r-m); background: var(--panel2); border: 1px solid var(--control-line); color: var(--muted); }
+.lib-search { flex: 1 1 140px; min-width: 140px; height: 40px; padding: 0 10px 0 14px; border-radius: var(--r-m); background: var(--panel2); border: 1px solid var(--control-line); color: var(--muted); }
 .lib-search:focus-within { border-color: var(--accent); }
 .lib-search input { flex: 1; width: 0; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text); }
 .search-clear { width: 26px; height: 26px; border: 0; border-radius: var(--r-s); display: grid; place-items: center; background: transparent; color: var(--muted); }
@@ -138,6 +138,10 @@ button.lib-th:hover { color: var(--text); }
   .library-page .lib-search, .discover-page .lib-search { flex-basis: 100%; }
   .lib-toolbar, .lib-toolbar-end { gap: 8px; }
 }
+/* Barre latérale dépliée : 172 px de moins pour le contenu, les mêmes replis viennent plus tôt (sinon les boutons
+   de vue et « … » partent seuls sur une 2ᵉ ligne). */
+@media (max-width: 1499px) { .body:has(> .sidebar:not(.collapsed)) .lib-toolbar .select-prefix { display: none; } }
+@media (max-width: 1260px) { .body:has(> .sidebar:not(.collapsed)) :is(.library-page, .discover-page) .lib-search { flex-basis: 100%; } }
 @media (max-width: 900px) {
   .library-page .lib-toolbar > .seg { flex-basis: 100%; justify-content: flex-start; }
   .library-page .lib-toolbar > .select { width: 180px; }

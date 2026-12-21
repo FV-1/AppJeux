@@ -4,6 +4,14 @@
 
 ## Non publié
 
+- Grands écrans (2560 × 1440, ultra-larges) : les pages ne s’étirent plus sur toute la largeur. Elles restent centrées à la largeur d’une fenêtre de 1920 px, avec la même mise en page (en 1920, rien ne change). Sur la fiche d’un jeu, la bannière garde son image plein cadre et son contenu s’aligne sur les onglets et la présentation. Plus de grand vide entre la présentation et la colonne de droite, ni de Paramètres collés à gauche avec la moitié de l’écran vide.
+- Petites fenêtres (1280 × 720, 960 × 640, moitié d’écran) :
+  - la bannière de l’Accueil suit la hauteur de la fenêtre (de 320 à 480 px) : « Joués récemment » reste visible sans défiler ;
+  - la bannière de la fiche d’un jeu est moins haute sur un écran bas, et sous 1100 px de large le bloc Temps de jeu passe en bandeau sur trois colonnes (temps de jeu · statut et note · plateforme et poids) au lieu d’une colonne haute : les onglets restent visibles ;
+  - barre d’outils de la Bibliothèque et de Découvrir sur une seule ligne avec la barre latérale dépliée (les boutons d’affichage et « … » ne partent plus seuls sur une 2ᵉ ligne).
+- Paramètres : le champ de recherche reste collé à 12 px du haut sur une bande de la couleur du fond, le texte qui défile disparaît net au-dessus.
+- Téléchargements : petits textes des détails à 12 px au lieu de 10,8 px.
+
 ## 0.9.34 — 21/12/2026
 
 Clés API facultatives pour tout le monde : sans clé à soi, AppJeux passe par son relais pour IGDB, SteamGridDB et la liste des jeux Steam.

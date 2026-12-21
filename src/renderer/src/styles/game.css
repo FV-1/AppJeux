@@ -15,7 +15,7 @@
 .fiche-hero { position: relative; height: 560px; overflow: hidden; flex: none; background: linear-gradient(135deg, hsl(var(--h) 40% 22%), hsl(calc(var(--h) + 60) 50% 8%)); }
 .fiche-hero .hero-img { object-position: center 25%; }
 .fiche-hero .fade { position: absolute; inset: 0; background: linear-gradient(0deg, var(--bg) 0%, rgb(from var(--bg) r g b / .55) 38%, rgb(from var(--bg) r g b / 0) 70%), linear-gradient(90deg, rgb(from var(--bg) r g b / .8) 0%, rgb(from var(--bg) r g b / 0) 60%); }
-.fiche-hero .back { position: absolute; top: 22px; left: 36px; z-index: 4; } /* au-dessus du bloc du titre, qui peut monter jusque-là */
+.fiche-hero .back { position: absolute; top: 22px; left: var(--gutter); z-index: 4; } /* au-dessus du bloc du titre, qui peut monter jusque-là */
 .fiche-hero .in { position: absolute; left: 36px; right: 36px; bottom: 34px; display: flex; flex-direction: column; gap: 22px; }
 .stats { display: flex; flex-wrap: wrap; gap: 14px 40px; margin: 0; }
 .menu { position: absolute; left: 0; bottom: 58px; width: 300px; padding: 6px; border-radius: var(--r-m); background: var(--popover); border: 1px solid var(--line2); box-shadow: var(--shadow-pop); display: flex; flex-direction: column; z-index: 10; max-height: min(340px, 60vh); overflow-y: auto; }
@@ -24,7 +24,7 @@
 .menu .mono { font-size: 13px; color: var(--muted); }
 .menu hr { border: 0; height: 1px; background: var(--line2); margin: 4px 6px; }
 /* Même marge à gauche que les pages en liste (.page, 36 px) : le contenu ne se décale plus en ouvrant une fiche. */
-.fiche-body { padding: 0 36px 64px; display: flex; flex-direction: column; gap: 28px; }
+.fiche-body { padding: 0 var(--gutter) 64px; display: flex; flex-direction: column; gap: 28px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); }
 .tab { height: 48px; padding: 0 18px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-size: 14px; font-weight: 500; }
 .tab:hover { color: var(--text); }
@@ -90,7 +90,7 @@
 .hero-video.skip { transition-duration: .2s; }
 
 /* Pause de la vidéo de fond, en haut à droite de la bannière (WCAG 2.2.2). */
-.hero-video-toggle { position: absolute; top: 24px; right: 24px; z-index: 3; width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+.hero-video-toggle { position: absolute; top: 24px; right: max(24px, calc((100% - var(--page-max)) / 2 + 24px)); z-index: 3; width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
 
 /* ---------- Graphique du temps de jeu ---------- */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -217,7 +217,7 @@
 /* ---------- Fiche : panneau d'infos, durée pour finir, notes ---------- */
 /* La bannière grandit avec son contenu (fenêtre étroite ou basse) au lieu de le faire passer sous le bouton Retour. */
 .fiche-hero { height: auto; min-height: clamp(380px, 46vh, 470px); display: flex; flex-direction: column; justify-content: flex-end; }
-.fiche-hero .in { position: relative; left: auto; right: auto; bottom: auto; padding: 88px 36px 34px; }
+.fiche-hero .in { position: relative; left: auto; right: auto; bottom: auto; padding: 88px var(--gutter) 34px; }
 @media (max-height: 760px) { .fiche-hero .logo { max-height: 100px; } .fiche-hero .in { gap: 16px; } }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 36px; align-items: start; }
 .aside { max-width: none; position: sticky; top: 16px; }
@@ -237,10 +237,12 @@
 @media (max-width: 1100px) { .split { grid-template-columns: 1fr; } .aside { position: static; } }
 
 /* ---------- Fiche d'un jeu installé : bannière « cinéma » ---------- */
-.fiche-hero.cine { min-height: clamp(460px, 64vh, 620px); }
+/* Hauteur suivant la fenêtre : en 1280 × 720 ou 960 × 640, les onglets restent visibles sans défiler. */
+.fiche-hero.cine { min-height: clamp(400px, 60vh, 620px); }
 .fiche-hero.cine .fade { background: linear-gradient(0deg, var(--bg) 0%, rgb(from var(--bg) r g b / .72) 30%, rgb(from var(--bg) r g b / 0) 62%), linear-gradient(90deg, rgb(from var(--bg) r g b / .85) 0%, rgb(from var(--bg) r g b / .35) 45%, rgb(from var(--bg) r g b / 0) 70%); }
-.fiche-hero.cine .back { top: 24px; left: 36px; }
-.fiche-hero.cine .in { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 40px; padding: 96px 36px 40px; }
+.fiche-hero.cine .back { top: 24px; left: var(--gutter); }
+.fiche-hero.cine .in { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 40px; padding: 96px var(--gutter) 40px; }
+@media (max-height: 760px) { .fiche-hero.cine .in { padding-top: 80px; padding-bottom: 28px; } }
 .hero-pill { height: 40px; padding: 0 16px 0 12px; border-radius: var(--r-pill); border-color: rgb(from var(--white) r g b / .14); background: rgb(from var(--bg) r g b / .45); backdrop-filter: blur(14px); font-size: 14px; }
 .hero-pill:hover:not(:disabled) { background: rgb(from var(--bg) r g b / .7); }
 .hero-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; max-width: 640px; }
@@ -275,8 +277,15 @@
 .hero-progress dt { font-size: 13px; font-weight: 500; color: var(--muted); }
 .hero-progress dd { margin: 0; font-size: 14px; font-weight: 600; }
 @media (max-width: 1100px) {
-  .fiche-hero.cine .in { flex-direction: column; align-items: stretch; gap: 24px; }
-  .hero-progress { width: auto; max-width: 520px; }
+  .fiche-hero.cine .in { flex-direction: column; align-items: stretch; gap: 20px; }
+  /* Fenêtre étroite : le bloc passe sous le titre en bandeau (temps de jeu · statut et note · plateforme et poids)
+     au lieu d'une colonne haute qui repoussait les onglets hors de l'écran. */
+  .hero-progress { width: auto; max-width: none; display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; align-items: center; column-gap: 32px; row-gap: 6px; padding: 16px 20px; }
+  .hero-progress > * { grid-column: 1; }
+  .hero-progress > hr { display: none; }
+  .hero-progress > .status-picker { grid-column: 2; grid-row: 1 / span 2; max-width: 460px; }
+  .hero-progress > .stars { grid-column: 2; grid-row: 3; }
+  .hero-progress > dl { grid-column: 3; grid-row: 1 / span 3; grid-template-columns: max-content; gap: 10px; }
 }
 
 /* Onglets en pastilles et colonnes de la Présentation. */

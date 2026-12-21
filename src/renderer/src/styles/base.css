@@ -61,6 +61,11 @@
   --shadow-modal: 0 40px 80px rgba(0, 0, 0, .6);
   /* Largeur des jaquettes, la même partout (grilles et rangées) ; Paramètres › Affichage la règle (140, 168 ou 210 px). */
   --cover-min: 168px;
+  /* Largeur des pages (marges de 36 px comprises) : celle d'une fenêtre de 1920 px. Plus large (2560, ultra-large), la
+     page reste centrée à cette largeur au lieu de s'étirer ; les bannières plein cadre gardent leur image sur toute la
+     largeur. --gutter : marge latérale qui aligne le contenu d'un bloc plein cadre (bannière, corps de fiche) sur elle. */
+  --page-max: 1832px;
+  --gutter: max(36px, calc((100% - var(--page-max)) / 2 + 36px));
   --display: 'Sora', sans-serif;
   --body: 'Manrope', sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, monospace;
@@ -124,8 +129,9 @@ kbd { font-family: var(--body); font-size: 12px; font-weight: 500; color: var(--
 
 /* Place de la barre de défilement toujours réservée : le bord droit ne saute plus entre une page courte et une longue. */
 .main { flex: 1; min-width: 0; overflow-y: auto; position: relative; scrollbar-gutter: stable; }
-.page { padding: 30px 36px 64px; display: flex; flex-direction: column; gap: 26px; }
-.page-narrow { max-width: 1180px; }
+.page { padding: 30px 36px 64px; display: flex; flex-direction: column; gap: 26px; max-width: var(--page-max); margin-inline: auto; }
+/* Pages de réglages : même bord gauche que les autres pages (le titre ne saute pas), contenu limité à 1180 px. */
+.page-narrow > * { max-width: 1180px; }
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .page-head h1 { margin: 0; font-family: var(--display); font-size: 28px; font-weight: 600; letter-spacing: -0.8px; }
 .sub { font-size: 14px; color: var(--muted); margin-top: 6px; }
