@@ -4,6 +4,10 @@
 
 ## Non publié
 
+## 0.9.35 — 21/12/2026
+
+Sauvegarde des parties : copie automatique des sauvegardes de tes jeux après chaque partie, versions gardées et restauration en un clic. Grands écrans : pages centrées ; petites fenêtres mieux ajustées.
+
 - Sauvegarde des parties : les fichiers de sauvegarde de tes jeux sont copiés dans un dossier à part après chaque partie, au démarrage et toutes les 6 heures, seulement quand ils ont changé (5 versions gardées par jeu, réglable).
   - Emplacements trouvés tout seuls : Unreal Engine (AppData\Local\<projet>\Saved\SaveGames), Unity (AppData\LocalLow et le registre), émulateurs Steam des jeux hors plateforme (GSE, Goldberg, CODEX, EMPRESS, OnlineFix…), Steam Cloud, dossiers au nom du jeu (Documents, My Games, Saved Games, AppData), dossier « Saves » du jeu, et sauvegardes d’Eden pour les jeux Switch. Journaux, caches, mods et vidéos sont laissés de côté.
   - Nouvel onglet « Sauvegardes » dans la fiche d’un jeu : emplacements (ouvrir, retirer, ajouter un dossier), copies gardées, « Sauvegarder » et « Restaurer » (la partie actuelle est copiée avant).
