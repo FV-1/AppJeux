@@ -1,7 +1,7 @@
 {
   "name": "appjeux",
   "productName": "AppJeux",
-  "version": "0.9.35",
+  "version": "0.9.36",
   "description": "Launcher personnel qui centralise les jeux installés sur le PC",
   "author": "Victor Falchun",
   "private": true,

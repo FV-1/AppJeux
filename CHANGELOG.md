@@ -4,6 +4,10 @@
 
 ## Non publié
 
+## 0.9.36 — 21/12/2026
+
+Ambiance aux couleurs du jeu : le fond de l'Accueil et des fiches prend la couleur de la jaquette, comme sur PS5.
+
 - Ambiance aux couleurs du jeu : le fond de l'Accueil et de la fiche d'un jeu prend la couleur de sa jaquette, comme sur PS5 (la même que pour la barre lumineuse de la DualSense). Sur l'Accueil, elle suit la jaquette survolée et revient au jeu mis en avant. Réglage dans Paramètres › Apparence : Désactivée, Légère (par défaut) ou Marquée.
   - La force s'adapte à la couleur : un vert ou un jaune vifs sont atténués pour garder le texte lisible, un violet ou un bleu profonds renforcés pour rester visibles.
   - Jaquette animée ou presque grise : la couleur est prise sur la bannière. La barre lumineuse de la DualSense en profite aussi (elle restait à la couleur d'accent).
