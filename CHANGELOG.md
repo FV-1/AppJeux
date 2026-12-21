@@ -4,6 +4,10 @@
 
 ## Non publié
 
+## 0.9.33 — 21/12/2026
+
+Nouveau logo : icône de l'appli, installateur et interface.
+
 - Nouveau logo (une étagère de jeux, le dernier penché à la couleur d’accent avec le triangle « Jouer ») : icône de l’appli, de la barre des tâches et des raccourcis, installateur et désinstallateur (icône et bandeau des pages d’accueil et de fin), barre latérale, écran de bienvenue, mode manette et écran de lancement des jeux.
 
 ## 0.9.32 — 21/12/2026
