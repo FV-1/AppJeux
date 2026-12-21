@@ -4,12 +4,13 @@ import type { Game } from '@shared/types'
 import { useApp } from '../lib/app'
 import { playtime } from '../lib/format'
 import { finishTotal, isEndless, remaining } from '../lib/finish'
+import { hasIgdb } from '@shared/relay'
 
 /** `progress` : barre d'avancement sous les durées (inutile quand la bannière l'affiche déjà). */
 export function TimeToBeatCard({ game: g, progress = true }: { game: Game; progress?: boolean }) {
   const { state, go } = useApp()
   const [busy, setBusy] = useState(false)
-  const hasKey = !!(state.settings.igdbClientId && state.settings.igdbClientSecret)
+  const hasKey = hasIgdb(state.settings)
   useEffect(() => {
     if (!hasKey || g.ttbCheckedAt) return
     setBusy(true)

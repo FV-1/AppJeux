@@ -1,0 +1,9 @@
+# Relais AppJeux (Cloudflare Worker, plan gratuit). Déploiement : voir README.md de ce dossier.
+name = "appjeux-relais"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+# Aucune requête journalisée.
+[observability]
+enabled = false

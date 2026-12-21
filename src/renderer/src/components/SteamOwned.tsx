@@ -4,6 +4,7 @@ import { useApp } from '../lib/app'
 import { ago, hue, playtime } from '../lib/format'
 import { Cover, PlatformIcon } from './common'
 import { Icon } from './Icon'
+import { hasSteamApi } from '@shared/relay'
 
 const STEAM_CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
 const art = (g: SteamOwnedGame) => ({
@@ -36,7 +37,7 @@ export function SteamOwnedSection({ term, view }: { term: string; view: Settings
     [steam.games, installed, term]
   )
 
-  if (!state.settings.steamApiKey)
+  if (!hasSteamApi(state.settings))
     return (
       <div className="card steam-owned-hint">
         <PlatformIcon platform="steam" />

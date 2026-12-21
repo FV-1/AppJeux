@@ -4,6 +4,12 @@
 
 ## Non publié
 
+## 0.9.34 — 21/12/2026
+
+Clés API facultatives pour tout le monde : sans clé à soi, AppJeux passe par son relais pour IGDB, SteamGridDB et la liste des jeux Steam.
+
+- Clés API facultatives pour tout le monde : sans clé à soi, AppJeux passe par son relais (un petit serveur qui garde les clés) pour IGDB, SteamGridDB et la liste des jeux Steam possédés. Les clés ne sont jamais dans l'appli ; une clé personnelle passe toujours avant le relais.
+
 ## 0.9.33 — 21/12/2026
 
 Nouveau logo : icône de l'appli, installateur et interface.

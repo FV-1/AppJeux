@@ -2,6 +2,7 @@
 import { shell } from 'electron'
 import { testKeys } from '../sources'
 import type { Handlers, MainContext } from './context'
+import { hasSteamApi } from '@shared/relay'
 
 export const discoverHandlers = (ctx: MainContext) =>
   ({
@@ -12,7 +13,7 @@ export const discoverHandlers = (ctx: MainContext) =>
     testKeys: async () => {
       const [keys, steam] = await Promise.all([
         testKeys(ctx.library.settings),
-        ctx.library.settings.steamApiKey ? ctx.steamLibrary.refresh(true).then(() => true, () => false) : Promise.resolve(null)
+        hasSteamApi(ctx.library.settings) ? ctx.steamLibrary.refresh(true).then(() => true, () => false) : Promise.resolve(null)
       ])
       return { ...keys, steam }
     },

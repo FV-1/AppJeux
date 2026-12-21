@@ -14,6 +14,7 @@ import { DownloadSize, DownloadHeroButton } from '../components/Downloads'
 import { SwitchDescription } from '../components/SwitchDescription'
 import { GameDownloadProgress } from '../components/GameDownloadProgress'
 import { DeviceIcon } from '../components/DeviceIcon'
+import { hasIgdb as igdbAvailable } from '@shared/relay'
 
 type Tab = 'pres' | 'med' | 'cfg'
 const TABS: [Tab, string][] = [
@@ -409,7 +410,7 @@ const scoreColor = (n: number) => (n >= 75 ? 'var(--ok)' : n >= 50 ? 'var(--warn
 
 function Presentation({ d }: { d: DiscoverDetails }) {
   const { state, run, go } = useApp()
-  const hasIgdb = !!(state.settings.igdbClientId && state.settings.igdbClientSecret)
+  const hasIgdb = igdbAvailable(state.settings)
   const item = (label: string, value?: string) =>
     value ? (
       <div className="item">

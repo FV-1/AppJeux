@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../lib/app'
 import { Icon } from './Icon'
+import { hasSgdb } from '@shared/relay'
 
 const COLORS: [string, string][] = [
   ['Rouge', '#e5383b'],
@@ -86,7 +87,7 @@ export function CoverThemePicker() {
               </div>
             </div>
           )}
-          {!state.settings.steamGridDbKey && (
+          {!hasSgdb(state.settings) && (
             <span className="dim" style={{ fontSize: 13 }}>
               Sans clé SteamGridDB, seules les jaquettes actuelles sont disponibles.{' '}
               <a href="#" onClick={(e) => (e.preventDefault(), setOpen(false), go({ page: 'settings', section: 'cles' }))}>

@@ -11,6 +11,7 @@ import { sanitizeHtml } from './sanitize'
 import { playModes } from '@shared/genres'
 import { debugFetch } from './debugLog'
 import { htmlToText, igdbLookup, isGeneratedSteamCover, sgdbArt, steamArt, steamTrailersFrom, type SteamArt, type SteamMovie } from './sources'
+import { hasIgdb, hasSgdb } from '@shared/relay'
 
 const UA = { 'User-Agent': 'AppJeux/0.1 (launcher personnel)' }
 const STORE = 'https://store.steampowered.com/api'
@@ -156,7 +157,7 @@ export class Discover {
     }
     const s = this.settings()
     for (const item of todo) {
-      if (!item.cover && s.steamGridDbKey) item.cover = (await sgdbArt(s, item.name ?? item.title, item.appId).catch(() => ({ cover: undefined }))).cover
+      if (!item.cover && hasSgdb(s)) item.cover = (await sgdbArt(s, item.name ?? item.title, item.appId).catch(() => ({ cover: undefined }))).cover
       if (!item.cover) item.cover = portraits.get(item)
       item.artChecked = true
     }
@@ -207,7 +208,7 @@ export class Discover {
 
   private hasOtherSources(): boolean {
     const s = this.settings()
-    return !!(s.igdbClientId && s.igdbClientSecret) || !!s.steamGridDbKey
+    return hasIgdb(s) || hasSgdb(s)
   }
 
   /** À chercher sur Steam, ou absent de Steam mais pas encore cherché ailleurs. */

@@ -16,3 +16,6 @@ telechargements.json
 *.key
 *.p12
 *.pfx
+
+# Fichiers locaux de Wrangler (relais Cloudflare)
+.wrangler/

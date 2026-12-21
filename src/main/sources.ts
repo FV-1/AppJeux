@@ -3,6 +3,7 @@ import type { ControllerSupport, EmuSystem, TimeToBeat, Fiche, MatchResult, Sgdb
 import { sameGame, similarity, steamRequirements, titleVariants } from './naming'
 import { sanitizeHtml } from './sanitize'
 import { debugFetch } from './debugLog'
+import { hasIgdb, hasSgdb, ownIgdb, relay } from '@shared/relay'
 
 const UA = { 'User-Agent': 'AppJeux/0.1 (launcher personnel)' }
 const STEAM_CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
@@ -220,15 +221,12 @@ const IGDB_FIELDS =
   'external_games.uid,external_games.category,external_games.external_game_source;'
 
 async function igdbQuery(s: Settings, body: string): Promise<IgdbGame[]> {
-  const token = await igdbAuth(s)
-  return getJson<IgdbGame[]>('https://api.igdb.com/v4/games', {
-    method: 'POST',
-    headers: { 'Client-ID': s.igdbClientId, Authorization: `Bearer ${token}`, 'Content-Type': 'text/plain' },
-    body
-  })
+  return igdbPost<IgdbGame[]>(s, 'games', body)
 }
 
+/** Requête IGDB : avec les clés personnelles si elles sont renseignées, sinon par le relais AppJeux. */
 async function igdbPost<T>(s: Settings, endpoint: string, body: string): Promise<T> {
+  if (!ownIgdb(s) && relay.url) return getJson<T>(`${relay.url}/igdb/${endpoint}`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body })
   const token = await igdbAuth(s)
   return getJson<T>(`https://api.igdb.com/v4/${endpoint}`, {
     method: 'POST',
@@ -464,8 +462,10 @@ async function igdbSearch(s: Settings, term: string, platforms?: number[]): Prom
 
 async function sgdb<T>(s: Settings, path: string): Promise<T | null> {
   try {
-    const r = await getJson<{ success: boolean; data: T }>(`https://www.steamgriddb.com/api/v2${path}`, {
-      headers: { Authorization: `Bearer ${s.steamGridDbKey}` }
+    // Clé personnelle si elle est renseignée, sinon le relais AppJeux.
+    const own = !!s.steamGridDbKey || !relay.url
+    const r = await getJson<{ success: boolean; data: T }>(own ? `https://www.steamgriddb.com/api/v2${path}` : `${relay.url}/sgdb${path}`, {
+      headers: own ? { Authorization: `Bearer ${s.steamGridDbKey}` } : {}
     })
     return r.success ? r.data : null
   } catch {
@@ -502,7 +502,7 @@ const SGDB_PATHS: Record<VisualKind, (id: number, types: string) => string> = {
 
 /** Tous les visuels proposés par la communauté SteamGridDB pour un jeu. */
 export async function sgdbAssets(s: Settings, kind: VisualKind, title: string, steamAppId?: number, animated = false): Promise<SgdbImage[]> {
-  if (!s.steamGridDbKey) throw new Error('Ajoute ta clé SteamGridDB dans Paramètres › Clés API')
+  if (!hasSgdb(s)) throw new Error('Ajoute ta clé SteamGridDB dans Paramètres › Clés API')
   const gameId = await sgdbGameId(s, title, steamAppId)
   if (!gameId) return []
   const items = (await sgdb<SgdbAsset[]>(s, SGDB_PATHS[kind](gameId, animated ? 'animated' : 'static'))) ?? []
@@ -615,15 +615,13 @@ function igdbInfoOf(g: IgdbFull): IgdbInfo {
   }
 }
 
-/** Jaquette, bannière et logo SteamGridDB d'un jeu, par son nom (vide si pas de clé). */
+/** Jaquette, bannière et logo SteamGridDB d'un jeu, par son nom (vide sans clé ni relais). */
 export async function sgdbArt(s: Settings, title: string, steamAppId?: number): Promise<{ cover?: string; hero?: string; logo?: string }> {
-  if (!s.steamGridDbKey) return {}
+  if (!hasSgdb(s)) return {}
   return sgdbImages(s, title, steamAppId).catch(() => ({}))
 }
 
 /* ---------------- API publique ---------------- */
-
-const hasIgdb = (s: Settings) => !!(s.igdbClientId && s.igdbClientSecret)
 
 /** Plateformes IGDB de chaque système émulé (130 : Nintendo Switch). */
 export const IGDB_PLATFORMS: Record<EmuSystem, number[]> = { switch: [130] }
@@ -681,7 +679,7 @@ export async function buildFiche(s: Settings, match: MatchResult): Promise<{ fic
   }
   const images: ImageSources = { cover: [], hero: [], logo: [] }
 
-  if (s.steamGridDbKey) {
+  if (hasSgdb(s)) {
     const g = await sgdbImages(s, match.title, steamAppId)
     if (g.cover) images.cover.push(g.cover)
     if (g.hero) images.hero.push(g.hero)
@@ -734,8 +732,9 @@ export async function buildFiche(s: Settings, match: MatchResult): Promise<{ fic
   return { fiche, images }
 }
 
+/** Teste les clés personnelles (pas le relais) : null pour une clé non renseignée. */
 export async function testKeys(s: Settings) {
-  const igdb = hasIgdb(s)
+  const igdb = ownIgdb(s)
     ? await igdbSearch(s, 'Elden Ring').then(() => true, () => false)
     : null
   const steamGridDb = s.steamGridDbKey

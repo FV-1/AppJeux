@@ -3,6 +3,7 @@ import { useState, type ChangeEvent, type FocusEvent } from 'react'
 import { useApp } from '../../lib/app'
 import { ago } from '../../lib/format'
 import { SECRET_MASK } from '@shared/secrets'
+import { relay } from '@shared/relay'
 
 /** Clé enregistrée : affichée masquée (le processus principal ne la renvoie pas) ; la saisie remplace le masque. */
 const keyInput = (set: (v: string) => void) => ({
@@ -33,7 +34,9 @@ export function Keys({ compact = false }: { compact?: boolean }) {
         </h2>
       )}
       <p className="muted" style={{ margin: 0, lineHeight: 1.6 }}>
-        Facultatives : sans clé, les fiches viennent de Steam. Ces clés gratuites ajoutent les jeux absents de Steam, de plus beaux visuels et tes jeux Steam non installés.
+        {relay.url
+          ? 'Facultatives : sans clé, AppJeux passe par son relais pour IGDB, SteamGridDB et tes jeux Steam non installés. Une clé à toi passe avant le relais.'
+          : 'Facultatives : sans clé, les fiches viennent de Steam. Ces clés gratuites ajoutent les jeux absents de Steam, de plus beaux visuels et tes jeux Steam non installés.'}
       </p>
       <div className="key-block">
       <div className="row between">

@@ -16,6 +16,7 @@ import { API_KEY_FIELDS, maskSecrets, unmaskPatch } from '@shared/secrets'
 import { fromRaw, loadData, saveData, saveNow, serialize, type PersistedData } from './store'
 import type { CardsData } from '@shared/cards'
 import { cardsSummary, newCardsData, pauseCards, reconcileCards, resumeCards } from './cards'
+import { hasSgdb } from '@shared/relay'
 
 /** Dossiers courants dans une bibliothèque qui ne sont pas des jeux : on ne leur cherche pas de Fiche. */
 const NOT_A_GAME = /^(_.*|redist|commonredist|redistributables?|mods?|saves?|sauvegardes?|backups?|tools?|outils|utils?|crack|patch(es)?|updates?|dlcs?)$/i
@@ -351,7 +352,7 @@ export class Library {
       const path = original ? localPathOf(original) : null
       const own = path && existsSync(path) ? samplesOf(await readFile(path)) : null
       if (own) covers.push({ url: '', samples: own })
-      const alternatives = this.settings.steamGridDbKey
+      const alternatives = hasSgdb(this.settings)
         ? (await sgdbAssets(this.settings, 'cover', f.title, f.steamAppId).catch(() => [])).filter((a) => !a.height || a.height > a.width!).slice(0, 30)
         : []
       for (let i = 0; i < alternatives.length; i += 6) {
@@ -918,7 +919,7 @@ export class Library {
    * vérifiée qu'une fois (`portraitCheckedFor`) ; une jaquette choisie plus tard le sera à son tour.
    */
   async fillPortraitCovers(): Promise<number> {
-    if (this.portraitBusy || !this.settings.steamGridDbKey) return 0
+    if (this.portraitBusy || !hasSgdb(this.settings)) return 0
     this.portraitBusy = true
     let fixed = 0
     try {

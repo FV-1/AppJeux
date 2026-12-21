@@ -7,6 +7,7 @@ import type { DiscoverDetails, DiscoverItem, Settings, Trailer, VisualKind, Sgdb
 import { igdbLookup, igdbById, searchMatches, sgdbAssets, sgdbArt, steamTrailers, steamAboutHtml, type IgdbInfo } from './sources'
 import { setRemoteImage } from './images'
 import { nxDetails, nxItems, nxEntries, nxTitle } from './nxCatalogue'
+import { hasIgdb, hasSgdb } from '@shared/relay'
 
 type Art = Awaited<ReturnType<typeof sgdbArt>>
 type Cached = { checkedAt: number; info: IgdbInfo | null; art?: Art; artCheckedAt?: number; movies?: Trailer[]; moviesCheckedAt?: number; manualIgdbId?: number; customArt?: Art; presentationHtml?: string; presentationCheckedAt?: number }
@@ -64,8 +65,8 @@ export class NxMetadata {
     const saved = this.cache.get(title)
     const settings = this.settings()
     const stale = (at?: number) => !at || Date.now() - at >= TTL
-    const needInfo = !!(settings.igdbClientId && settings.igdbClientSecret) && stale(saved?.checkedAt)
-    const needArt = !!settings.steamGridDbKey && stale(saved?.artCheckedAt)
+    const needInfo = hasIgdb(settings) && stale(saved?.checkedAt)
+    const needArt = hasSgdb(settings) && stale(saved?.artCheckedAt)
     const needMovies = !!saved?.info?.steamAppId && stale(saved?.moviesCheckedAt)
     const needPresentation = fetchPresentation && !!saved?.info?.steamAppId && stale(saved?.presentationCheckedAt)
     if (Date.now() < this.retryAfter || (!needInfo && !needArt && !needMovies && !needPresentation)) return detailsOf(base, saved)
@@ -145,7 +146,7 @@ export class NxMetadata {
     this.base(title)
     if (typeof query !== 'string' || !query.trim() || query.length > 200) throw new Error('Recherche invalide')
     const s = this.settings()
-    if (!s.igdbClientId || !s.igdbClientSecret) throw new Error('Ajoute tes clés IGDB dans Paramètres › Clés API')
+    if (!hasIgdb(s)) throw new Error('Ajoute tes clés IGDB dans Paramètres › Clés API')
     return this.editing.search(s, query.trim(), { igdbPlatforms: [130] })
   }
   rematch(title: string, id: number): Promise<DiscoverDetails> {
@@ -189,7 +190,7 @@ export class NxMetadata {
   }
   async fill(): Promise<void> {
     const s = this.settings()
-    if (this.running || (!(s.igdbClientId && s.igdbClientSecret) && !s.steamGridDbKey)) return
+    if (this.running || (!hasIgdb(s) && !hasSgdb(s))) return
     this.running = true
     try { for (const item of nxItems) { if (Date.now() < this.retryAfter) break; await this.get(item.title, false) } }
     finally { this.running = false }

@@ -1,6 +1,7 @@
 // Bibliothèque Steam complète (jeux possédés, installés ou non), lue avec l'API Web Steam et la clé de
 // l'utilisateur. Gardée dans un fichier pour s'afficher dès le démarrage, relue au plus toutes les 6 h.
 import { app } from 'electron'
+import { hasSteamApi, relay } from '@shared/relay'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Settings, SteamLibrary as SteamLibraryState, SteamOwnedGame } from '@shared/types'
@@ -50,7 +51,7 @@ export class SteamLibrary {
 
   private async fetch(): Promise<number> {
     const s = this.settings()
-    if (!s.steamApiKey) {
+    if (!hasSteamApi(s)) {
       this.state = { games: [] }
       this.onChange()
       return 0
@@ -60,7 +61,10 @@ export class SteamLibrary {
     try {
       const steamId = s.steamId.trim() || (await this.localSteamId())
       if (!steamId) throw new Error('Compte Steam introuvable sur ce PC : indique ton SteamID64 dans Paramètres › Clés API')
-      const url = `https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${encodeURIComponent(s.steamApiKey)}&steamid=${steamId}&include_appinfo=1&include_played_free_games=1&format=json`
+      // Clé personnelle si elle est renseignée, sinon le relais AppJeux (la clé reste sur le serveur).
+      const url = s.steamApiKey
+        ? `https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${encodeURIComponent(s.steamApiKey)}&steamid=${steamId}&include_appinfo=1&include_played_free_games=1&format=json`
+        : `${relay.url}/steam/owned?steamid=${encodeURIComponent(steamId)}`
       const res = await debugFetch(url, { signal: AbortSignal.timeout(20_000) }, 'Steam (bibliothèque)')
       if (res.status === 401 || res.status === 403) throw new Error('Clé Steam refusée')
       if (!res.ok) throw new Error(`Steam : ${res.status}`)
