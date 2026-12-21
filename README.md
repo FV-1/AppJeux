@@ -64,18 +64,18 @@ Steam, Epic, Riot, un `.exe` posé dans `D:\Jeux`, un jeu Switch qui tourne sous
 | | Fonction | En bref |
 | :-: | --- | --- |
 | 📚 | **Bibliothèque unifiée** | Scan des dossiers, jeux Steam et hors plateforme, jeux Switch émulés. Grille, liste ou bannières. |
-| 🖼️ | **Fiches soignées** | Jaquettes toujours verticales, fonds, logos et vidéos via Steam, IGDB et SteamGridDB, présentation en français reprise de Wikipédia si besoin. Tout est mis en cache localement. |
+| 🖼️ | **Fiches soignées** | Jaquettes, fonds, logos et vidéos (Steam, IGDB, SteamGridDB), textes en français via Wikipédia. |
 | 🚀 | **Lancement en douceur** | Animation plein écran qui attend une vraie fenêtre de jeu stable avant de s'effacer. |
 | ⏱️ | **Temps de jeu fiable** | Sessions suivies, veille et inactivité exclues, total Steam repris s'il est plus grand. |
-| 📊 | **Statistiques** | Calendrier depuis ta première partie, heures et jours de jeu, répartition par plateforme ou genre, records, jeu de l'année. |
+| 📊 | **Statistiques** | Calendrier, heures et jours de jeu, répartition par plateforme ou genre, records. |
 | 🃏 | **Cartes à collectionner** | Des boosters gagnés en jouant, des séries tirées des wikis de tes jeux, avec raretés et progression. |
 | 🗂️ | **Statuts, notes, collections** | À jouer → 100 %, notes sur 5, collections automatiques à partir de filtres. |
-| 🎮 | **Mode manette** | Thème façon PS5 avec écrans plein cadre, fiches de Découvrir façon boutique, tirage au sort en roue, sortie audio et volume, compatibilité DualSense par jeu (natif, DS4Windows, Steam Input). |
+| 🎮 | **Mode manette** | Thème façon PS5, tirage au sort en roue, compatibilité DualSense par jeu. |
 | 🧭 | **Découvrir** | Catalogue PC et Switch avec filtres Grandes licences, AAA, exclusivités, tri et recherche mémorisés. |
 | ⬇️ | **Téléchargements** | Pause / reprise, extraction automatique, rangement propre, ajout direct à la bibliothèque. |
 | 🛡️ | **VirusTotal** | Vérification SHA-256 des archives avant extraction, avec ta propre clé. |
 | 💾 | **Sauvegardes auto** | Copie précédente + une copie par jour (7 gardées), restauration automatique si le fichier est abîmé. |
-| 🔄 | **Mises à jour intégrées** | Nouvelles versions détectées sur GitHub (au démarrage et toutes les 15 min), installateur vérifié (taille + SHA-256) puis installé en silence. |
+| 🔄 | **Mises à jour intégrées** | Détectées sur GitHub, vérifiées (SHA-256) et installées en silence. |
 | 🔬 | **Espace Debug** | Explorateur de données, console SQL en lecture seule, inspecteur d'images, réseau et journal. |
 
 ## 🧠 Comment ça marche
@@ -193,7 +193,7 @@ Dans **Paramètres › Clés API** :
 | **SteamGridDB** | Jaquettes verticales, fonds et logos de meilleure qualité |
 | **VirusTotal** | Vérification des archives avant extraction (clé chiffrée par Windows) |
 
-Toutes ces clés sont **facultatives** : sans clé à toi, AppJeux passe par son relais (un petit serveur qui garde les clés) pour IGDB, SteamGridDB et la liste de tes jeux Steam. Les clés ne sont jamais embarquées dans l'appli, et une clé personnelle passe toujours avant le relais. Seule la vérification VirusTotal demande ta propre clé.
+Toutes ces clés sont **facultatives** : sans clé à toi, AppJeux passe par son relais pour IGDB, SteamGridDB et Steam. Seul VirusTotal demande ta propre clé.
 
 ## 🛠️ Développer
 
