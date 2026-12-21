@@ -287,6 +287,23 @@ export function Settings({ section }: { section?: string }) {
               </span>
               <CoverThemePicker />
             </div>
+            <div className="check-row" style={{ cursor: 'default' }}>
+              <span>
+                Ambiance aux couleurs du jeu
+                <small>Le fond de l'Accueil et des fiches prend la couleur de la jaquette, comme sur PS5.</small>
+              </span>
+              <Select
+                ariaLabel="Ambiance aux couleurs du jeu"
+                width={180}
+                value={s.ambiance ?? 'light'}
+                onChange={(v) => set({ ambiance: v })}
+                options={[
+                  { value: 'off', label: 'Désactivée' },
+                  { value: 'light', label: 'Légère' },
+                  { value: 'strong', label: 'Marquée' }
+                ]}
+              />
+            </div>
             <h3 className="sub-sec">Affichage</h3>
             <div className="check-row" style={{ cursor: 'default' }}>
               <span>

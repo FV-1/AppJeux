@@ -486,6 +486,8 @@ export interface Settings {
   padUiScale: number
   /** Bande-annonce muette en fond de la bannière des pages de jeu. */
   heroVideo: boolean
+  /** Ambiance aux couleurs du jeu : la couleur de la jaquette en voile derrière l'Accueil et les fiches. */
+  ambiance: 'off' | 'light' | 'strong'
   /** Teinte appliquée aux jaquettes (couleur hexadécimale), ou null pour les jaquettes d'origine. */
   coverTheme: string | null
   /** Visuels enregistrés avant la réduction automatique des images : déjà réduits une fois pour toutes. */

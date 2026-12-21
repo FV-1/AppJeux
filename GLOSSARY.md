@@ -102,6 +102,10 @@ _Avoid_: Matching, identification, scraping
 L'image verticale qui représente un Jeu dans la grille de la Bibliothèque.
 _Avoid_: Cover, vignette, poster
 
+**Ambiance**:
+La couleur vive de la Jaquette d'un Jeu, posée en voile léger derrière l'Accueil et sa fiche.
+_Avoid_: Thème, teinte (réservé à la Teinte des jaquettes, qui change d'image)
+
 **Config requise**:
 Les caractéristiques matérielles minimales et recommandées annoncées par l'éditeur pour un Jeu.
 _Avoid_: Prérequis, specs, configuration système

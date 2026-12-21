@@ -129,6 +129,13 @@ kbd { font-family: var(--body); font-size: 12px; font-weight: 500; color: var(--
 
 /* Place de la barre de défilement toujours réservée : le bord droit ne saute plus entre une page courte et une longue. */
 .main { flex: 1; min-width: 0; overflow-y: auto; position: relative; scrollbar-gutter: stable; }
+/* Ambiance aux couleurs du jeu (Paramètres › Apparence) : voile de la couleur de la jaquette en haut de l'Accueil et
+   des fiches. Haut de 100 % de la zone visible (pas plus : il agrandirait la zone de défilement des pages courtes),
+   il défile avec la page. Les pages qui l'utilisent sont positionnées pour passer devant lui. */
+.ambiance { position: absolute; top: 0; left: 0; right: 0; height: 100%; pointer-events: none; opacity: 0; mask-image: radial-gradient(120% 90% at 35% 0%, #000 0%, rgb(0 0 0 / .55) 50%, transparent 100%); transition: background-color .8s ease, opacity .6s ease; }
+.home-page, .fiche-page { position: relative; }
+/* Cartes légèrement transparentes : elles prennent un peu de la teinte (sans ambiance, même couleur qu'avant à l'œil). */
+.home-page .card, .fiche-page .card { background: rgb(from var(--panel) r g b / .82); }
 .page { padding: 30px 36px 64px; display: flex; flex-direction: column; gap: 26px; max-width: var(--page-max); margin-inline: auto; }
 /* Pages de réglages : même bord gauche que les autres pages (le titre ne saute pas), contenu limité à 1180 px. */
 .page-narrow > * { max-width: 1180px; }

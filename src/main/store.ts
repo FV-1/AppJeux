@@ -48,6 +48,7 @@ export const DEFAULT_SETTINGS: Settings = {
   uiScale: 0,
   padUiScale: 0,
   heroVideo: true,
+  ambiance: 'light',
   coverTheme: null,
   minSessionSec: 60,
   idlePauseMin: 0,

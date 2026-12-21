@@ -220,15 +220,22 @@ async function stopEmulated(session: EmuSession): Promise<number> {
 }
 
 const colorCache = new Map<string, [number, number, number] | null>()
+/** Couleur vive d'un jeu (barre lumineuse de la DualSense, ambiance aux couleurs du jeu) : celle de la jaquette, ou de
+ * son image fixe si elle est animée ; à défaut (image presque grise, format non lu comme le WebP), celle de la bannière. */
 async function coverColor(id: string): Promise<[number, number, number] | null> {
-  const url = library.game(id).fiche?.cover
-  if (!url) return null
-  if (colorCache.has(url)) return colorCache.get(url)!
-  const local = localPathOf(url)
-  const buf = local ? await readFile(local).catch(() => null) : await fetchBuffer(url)
-  const c = buf ? vividColor(buf) : null
-  colorCache.set(url, c)
-  return c
+  const f = library.game(id).fiche
+  const urls = [f?.animated?.cover ? f.posters?.cover : f?.cover, f?.animated?.hero ? f.posters?.hero : f?.hero]
+  for (const url of urls) {
+    if (!url) continue
+    if (!colorCache.has(url)) {
+      const local = localPathOf(url)
+      const buf = local ? await readFile(local).catch(() => null) : await fetchBuffer(url)
+      colorCache.set(url, buf ? vividColor(buf) : null)
+    }
+    const c = colorCache.get(url)
+    if (c) return c
+  }
+  return null
 }
 
 /** Clarté des images (logos sombres, visuels presque noirs), gardée pendant la session. Images locales ou https seulement ;

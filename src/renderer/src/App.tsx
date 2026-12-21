@@ -4,6 +4,7 @@ import { requestGuide, setDeadzone, useGamepad } from './lib/gamepad'
 import { onPsButton } from './lib/dualsense'
 import { Sidebar, TitleBar } from './components/Chrome'
 import { UpdateBanner } from './components/UpdateBanner'
+import { Ambiance } from './components/Ambiance'
 import { DialogHost } from './components/Dialog'
 import { PopupHost } from './components/Popups'
 import { Home } from './pages/Home'
@@ -84,6 +85,7 @@ export function App() {
           <>
             <Sidebar />
             <main className="main">
+              <Ambiance />
               <UpdateBanner />
               <Suspense fallback={null}>
                 {route.page === 'home' && <Home />}

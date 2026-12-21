@@ -10,6 +10,7 @@ import { LEVEL_TEXT, RequirementsTable, usePcVerdict } from '../components/Fiche
 import { HeroVideo, MediaSection } from '../components/Media'
 import { SgdbPicker } from '../components/SgdbPicker'
 import { useApp } from '../lib/app'
+import { useAmbiance } from '../lib/ambiance'
 import { ago, displayName, hue, playtime, size, sourceName } from '../lib/format'
 import { Logo, MatchPicker, PlayButton } from '../components/common'
 import { Icon } from '../components/Icon'
@@ -58,6 +59,7 @@ const TABS: [Tab, string][] = [
 export function GamePage({ id }: { id: string }) {
   const { game, go, run } = useApp()
   const g = game(id)
+  useAmbiance(g && !g.missing ? g.id : undefined)
   const [tab, setTab] = useState<Tab>('pres')
   const [trailers, setTrailers] = useState<Trailer[] | null>(null)
   useEffect(() => {
@@ -98,7 +100,7 @@ export function GamePage({ id }: { id: string }) {
     )
   const mediaCount = shotsOf(g).length + (trailers?.length ?? 0)
   return (
-    <div>
+    <div className="fiche-page">
       <Hero game={g} trailer={trailers?.[0]} />
       <div className="fiche-body">
         <GameDownloadProgress title={g.emulation ? `${displayName(g)} · Nintendo Switch` : displayName(g)} aliases={g.fiche?.title ? [g.emulation ? `${g.fiche.title} · Nintendo Switch` : g.fiche.title] : []} gameId={g.id} />

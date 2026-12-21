@@ -10,6 +10,7 @@ import { GameTile, Logo, PlayButton } from '../components/common'
 import { Icon } from '../components/Icon'
 import { ScrollRow, SeeAll } from '../components/ScrollRow'
 import { heroOf, useBrightHero, useHero } from '../lib/visual'
+import { useAmbianceFocus } from '../lib/ambiance'
 import { bannerLine } from '../lib/description'
 
 export function Home() {
@@ -24,6 +25,7 @@ export function Home() {
   const never = useMemo(() => games.filter((g) => !g.playtimeSec && !g.missing).sort((a, b) => b.addedAt - a.addedAt), [games])
   const recentlyAdded = useMemo(() => [...games].sort((a, b) => b.addedAt - a.addedAt).slice(0, 14), [games])
   const heroSrc = useHero(featured, true)
+  const ambiance = useAmbianceFocus(featured?.id)
 
   if (!featured)
     return (
@@ -50,7 +52,7 @@ export function Home() {
     )
 
   return (
-    <div className="page">
+    <div className="page home-page" {...ambiance}>
       <section className="hero fade-in" aria-label={displayName(featured)} style={{ ['--h' as string]: hue(displayName(featured)) }}>
         {heroSrc && <img decoding="async" className="hero-img" src={heroSrc} alt="" />}
         <div className="hero-fade" />
@@ -179,7 +181,7 @@ function RecentCap({ game: g }: { game: Game }) {
   const { go } = useApp()
   const img = useBrightHero(g)
   return (
-    <button className="cap" onClick={() => go({ page: 'game', id: g.id })}>
+    <button className="cap" data-id={g.id} onClick={() => go({ page: 'game', id: g.id })}>
       <div className="cap-img" style={{ ['--h' as string]: hue(displayName(g)) }}>
         {img && <img decoding="async" src={img} alt="" loading="lazy" />}
       </div>
@@ -208,7 +210,7 @@ function DailyPick({ games, finish, never }: { games: Game[]; finish: Game[]; ne
   const img = heroOf(g)
   const reason = g.playtimeSec ? `Tu l'as commencé · ${remainingText(g)}` : `Jamais lancé · ajouté ${ago(g.addedAt).toLowerCase()}`
   return (
-    <section className="daily fade-in" key={g.id} style={{ ['--h' as string]: hue(displayName(g)) }}>
+    <section className="daily fade-in" key={g.id} data-id={g.id} style={{ ['--h' as string]: hue(displayName(g)) }}>
       {img && <img decoding="async" className="daily-img" src={img} alt="" />}
       <div className="daily-fade" />
       <div className="daily-in">

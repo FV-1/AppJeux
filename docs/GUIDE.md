@@ -226,6 +226,13 @@ Essais manuels conseillés : USB puis Bluetooth, jeu Steam, jeu hors Steam en mo
 
 **Bibliothèque** : recherche, Tous / PC / Switch, filtres en sections repliables (genres, collections, statut, favoris…), vues Grille, Liste et Bannières. Le menu **…** regroupe Sélectionner, Au hasard, Rescanner et Gérer les dossiers.
 
+## Ambiance aux couleurs du jeu
+
+- Couleur : `coverColor` (processus principal) prend la teinte vive dominante de la jaquette, ou de son image fixe si elle est animée, sinon de la bannière. La même sert à la barre lumineuse de la DualSense.
+- Calque unique `components/Ambiance.tsx` en haut de la zone principale. La fiche dit quel jeu elle montre avec `useAmbiance(id)`, l'Accueil avec `useAmbianceFocus(id)` (jaquette survolée ou choisie au clavier après 300 ms, retour au jeu mis en avant 800 ms après).
+- Opacité (`ambianceOpacity`, `lib/ambiance.ts`) : 16 % (Légère) ou 30 % (Marquée) pour un bleu moyen, corrigée par la luminance de la couleur. Réglage : **Paramètres › Apparence › Ambiance aux couleurs du jeu**.
+- La bannière de la fiche s'efface par un masque, pas par un dégradé vers la couleur du fond : la teinte passe dessous sans raccord visible.
+
 ## Debug
 
 Accès : **Paramètres › Développeur › Ouvrir**. Fonctionne aussi dans l'appli installée, sans DevTools.
