@@ -7,6 +7,7 @@ import { useApp } from '../lib/app'
 import { capitalize, displayName, playtime, sourceName } from '../lib/format'
 import { visual } from '../lib/visual'
 import { Cover } from '../components/common'
+import { DiskCity } from '../components/DiskCity'
 
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 const MONTH_NAMES = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
@@ -466,6 +467,8 @@ export function Stats() {
           </section>
         </>
       )}
+
+      <DiskCity />
     </div>
   )
 }

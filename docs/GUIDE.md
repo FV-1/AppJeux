@@ -233,6 +233,20 @@ Essais manuels conseillés : USB puis Bluetooth, jeu Steam, jeu hors Steam en mo
 - Opacité (`ambianceOpacity`, `lib/ambiance.ts`) : 16 % (Légère) ou 30 % (Marquée) pour un bleu moyen, corrigée par la luminance de la couleur. Réglage : **Paramètres › Apparence › Ambiance aux couleurs du jeu**.
 - La bannière de la fiche s'efface par un masque, pas par un dégradé vers la couleur du fond : la teinte passe dessous sans raccord visible.
 
+## Mode lampe torche
+
+- `components/Torch.tsx`, posé en tête de la fiche. Actif si le réglage `horrorTorch` n'est pas coupé et que la Fiche a le thème « Horreur » (`isHorror`, `lib/torch.ts`).
+- Calques en `position: fixed` sur la partie visible de `.main` (mesurée au montage et au redimensionnement) : noir avec un trou en dégradé radial à la position de la souris, grésillement, yeux, message. Ils laissent passer les clics ; seuls les boutons de la lampe en prennent.
+- Batterie : −1 toutes les 900 ms, rayon `torchRadius` (280 px pleine, 0 vide). Les yeux (`EYE_SPOTS`) se cachent quand le faisceau les touche et reviennent 2,2 s plus tard hors de sa portée (`nextSpot`).
+- « Allumer la lumière » ne vaut que pour la visite en cours. Réglage : **Paramètres › Apparence › Mode lampe torche sur les jeux d'horreur**.
+
+## Ville du disque dur
+
+- `components/DiskCity.tsx`, en bas des Statistiques ; calcul dans `lib/city.ts` (`cityLayout`, `lightOf`, `cityLine`).
+- Jeux installés avec une taille, du plus gros au plus petit, sur une grille presque carrée. Hauteur : 4,4 px par Go, ramenée pour que le plus gros fasse au plus 280 px ; 1 étage affiché pour 2 Go. La ville entière est réduite au-delà de 4 colonnes (`scale3d`), les étiquettes sont contre-tournées et contre-réduites pour rester face à l'écran.
+- Immeuble : 4 murs et un toit en CSS 3D (`.city-wall`, `.city-roof`), hauteur dans `--h`, fenêtres en dégradés répétés, couleur selon `lightOf` (0 jamais lancé → 1 joué ces 2 derniers jours).
+- « Démolir » = la désinstallation habituelle (`uninstallGame`, avec confirmation). L'immeuble ne s'écroule qu'une fois le jeu sorti de la liste (fantôme gardé 1,3 s pour l'animation).
+
 ## Debug
 
 Accès : **Paramètres › Développeur › Ouvrir**. Fonctionne aussi dans l'appli installée, sans DevTools.

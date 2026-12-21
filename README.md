@@ -66,6 +66,8 @@ Steam, Epic, Riot, un `.exe` posé dans `D:\Jeux`, un jeu Switch qui tourne sous
 | 📚 | **Bibliothèque unifiée** | Scan des dossiers, jeux Steam et hors plateforme, jeux Switch émulés. Grille, liste ou bannières. |
 | 🖼️ | **Fiches soignées** | Jaquettes, fonds, logos et vidéos (Steam, IGDB, SteamGridDB), textes en français via Wikipédia. |
 | 🎨 | **Ambiance aux couleurs du jeu** | Fond de l'Accueil et des fiches teinté de la couleur de la jaquette, comme sur PS5. |
+| 🔦 | **Mode lampe torche** | Fiche des jeux d'horreur dans le noir : la souris sert de lampe, avec batterie et yeux qui fuient la lumière. |
+| 🏙️ | **Ville du disque dur** | Dans les Statistiques, chaque jeu installé est un immeuble 3D haut comme son poids, éclairé si tu y joues. |
 | 🚀 | **Lancement en douceur** | Animation plein écran qui attend une vraie fenêtre de jeu stable avant de s'effacer. |
 | ⏱️ | **Temps de jeu fiable** | Sessions suivies, veille et inactivité exclues, total Steam repris s'il est plus grand. |
 | 📊 | **Statistiques** | Calendrier, heures et jours de jeu, répartition par plateforme ou genre, records. |

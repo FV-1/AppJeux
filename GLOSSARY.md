@@ -106,6 +106,14 @@ _Avoid_: Cover, vignette, poster
 La couleur vive de la Jaquette d'un Jeu, posée en voile léger derrière l'Accueil et sa fiche.
 _Avoid_: Thème, teinte (réservé à la Teinte des jaquettes, qui change d'image)
 
+**Lampe torche**:
+Le mode où la fiche d'un Jeu d'horreur est dans le noir et la souris l'éclaire, avec une batterie qui se vide.
+_Avoid_: Mode horreur, mode sombre (le thème de l'appli est déjà sombre)
+
+**Ville du disque dur**:
+La vue des Statistiques où chaque Jeu installé est un immeuble, haut comme sa taille sur le disque et éclairé selon sa dernière partie.
+_Avoid_: Carte du disque, graphique 3D
+
 **Config requise**:
 Les caractéristiques matérielles minimales et recommandées annoncées par l'éditeur pour un Jeu.
 _Avoid_: Prérequis, specs, configuration système

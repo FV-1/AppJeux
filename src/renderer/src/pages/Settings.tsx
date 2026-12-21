@@ -334,6 +334,13 @@ export function Settings({ section }: { section?: string }) {
               </span>
               <input type="checkbox" className="toggle" checked={s.heroVideo} onChange={(e) => set({ heroVideo: e.target.checked })} />
             </label>
+            <label className="check-row">
+              <span>
+                Mode lampe torche sur les jeux d'horreur
+                <small>La fiche d'un jeu d'horreur est dans le noir : ta souris est la lampe. « Allumer la lumière » l'éclaire jusqu'à la prochaine visite.</small>
+              </span>
+              <input type="checkbox" className="toggle" checked={s.horrorTorch !== false} onChange={(e) => set({ horrorTorch: e.target.checked })} />
+            </label>
           </section>
 
           {/* ---------- Manette ---------- */}

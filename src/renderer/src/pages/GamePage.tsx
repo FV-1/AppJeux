@@ -25,6 +25,7 @@ import { confirmAction } from '../components/Dialog'
 import { normalizeGenres } from '@shared/genres'
 import { GameDownloadProgress } from '../components/GameDownloadProgress'
 import { GameSavesTab } from '../components/GameSaves'
+import { Torch } from '../components/Torch'
 
 /** Chemin Windows qui ne se coupe qu'après un « \ » quand il passe à la ligne. */
 function PathText({ path }: { path: string }) {
@@ -101,6 +102,7 @@ export function GamePage({ id }: { id: string }) {
   const mediaCount = shotsOf(g).length + (trailers?.length ?? 0)
   return (
     <div className="fiche-page">
+      <Torch game={g} />
       <Hero game={g} trailer={trailers?.[0]} />
       <div className="fiche-body">
         <GameDownloadProgress title={g.emulation ? `${displayName(g)} · Nintendo Switch` : displayName(g)} aliases={g.fiche?.title ? [g.emulation ? `${g.fiche.title} · Nintendo Switch` : g.fiche.title] : []} gameId={g.id} />

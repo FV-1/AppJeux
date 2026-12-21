@@ -488,6 +488,8 @@ export interface Settings {
   heroVideo: boolean
   /** Ambiance aux couleurs du jeu : la couleur de la jaquette en voile derrière l'Accueil et les fiches. */
   ambiance: 'off' | 'light' | 'strong'
+  /** Mode lampe torche : la fiche d'un jeu d'horreur est dans le noir et la souris l'éclaire. */
+  horrorTorch: boolean
   /** Teinte appliquée aux jaquettes (couleur hexadécimale), ou null pour les jaquettes d'origine. */
   coverTheme: string | null
   /** Visuels enregistrés avant la réduction automatique des images : déjà réduits une fois pour toutes. */

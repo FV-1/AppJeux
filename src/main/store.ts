@@ -49,6 +49,7 @@ export const DEFAULT_SETTINGS: Settings = {
   padUiScale: 0,
   heroVideo: true,
   ambiance: 'light',
+  horrorTorch: true,
   coverTheme: null,
   minSessionSec: 60,
   idlePauseMin: 0,

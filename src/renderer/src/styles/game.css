@@ -247,6 +247,29 @@
 .fiche-hero.cine::before, .fiche-hero.cine .hero-img, .fiche-hero.cine .hero-video, .fiche-hero.cine .fade { mask-image: linear-gradient(0deg, transparent 0%, rgb(0 0 0 / .28) 30%, #000 62%); }
 .fiche-hero.cine .fade { background: linear-gradient(90deg, rgb(from var(--bg) r g b / .85) 0%, rgb(from var(--bg) r g b / .35) 45%, rgb(from var(--bg) r g b / 0) 70%); }
 .fiche-hero.cine .back { top: 24px; left: var(--gutter); }
+
+/* ---------- Mode lampe torche (fiches des jeux d'horreur) ----------
+   Calques fixes sur la partie visible de la zone principale ; seuls les boutons de la lampe prennent les clics. */
+.torch { position: fixed; z-index: 35; pointer-events: none; overflow: hidden; }
+.torch > * { position: absolute; }
+.torch-dark, .torch-flicker { inset: 0; }
+.torch-flicker { background: #020305; opacity: 0; animation: torch-flicker 6s linear infinite; }
+.torch-flicker.hard { animation-duration: .9s; }
+@keyframes torch-flicker { 0%, 37%, 39.5%, 42%, 100% { opacity: 0; } 38% { opacity: .6; } 40.5% { opacity: .4; } }
+.torch-note { left: 7%; bottom: 14%; font: 700 38px/1 'Segoe Print', 'Comic Sans MS', cursive; color: #b3261e; transform: rotate(-6deg); white-space: nowrap; }
+.torch-eyes { display: flex; gap: 16px; transition: opacity .25s ease; }
+.torch-eyes.gone { opacity: 0; }
+.torch-eyes i { width: 16px; height: 6px; border-radius: 50%; background: #efe6b8; box-shadow: 0 0 10px 2px rgb(239 230 184 / .5); animation: torch-blink 3.8s ease-in-out infinite; }
+@keyframes torch-blink { 0%, 91%, 97%, 100% { transform: scaleY(1); } 94% { transform: scaleY(.1); } }
+.torch-hud { right: 20px; bottom: 20px; pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: var(--r-m); background: rgb(11 13 18 / .85); border: 1px solid rgb(255 255 255 / .1); }
+.torch-battery { position: relative; width: 34px; height: 16px; box-sizing: border-box; border: 2px solid var(--soft); border-radius: 4px; padding: 2px; }
+.torch-battery::after { content: ''; position: absolute; right: -5px; top: 3px; width: 3px; height: 6px; border-radius: 0 2px 2px 0; background: var(--soft); }
+.torch-battery i { display: block; height: 100%; border-radius: 1px; background: var(--soft); }
+.torch-battery i.low { background: #ef4444; }
+.torch-level { font-weight: 600; font-variant-numeric: tabular-nums; min-width: 42px; }
+.torch-dead { left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 14px; pointer-events: auto; }
+.torch-dead b { font-family: var(--display); font-size: 20px; color: var(--soft); }
+@media (prefers-reduced-motion: reduce) { .torch-flicker, .torch-eyes i { animation: none; } }
 .fiche-hero.cine .in { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 40px; padding: 96px var(--gutter) 40px; }
 @media (max-height: 760px) { .fiche-hero.cine .in { padding-top: 80px; padding-bottom: 28px; } }
 .hero-pill { height: 40px; padding: 0 16px 0 12px; border-radius: var(--r-pill); border-color: rgb(from var(--white) r g b / .14); background: rgb(from var(--bg) r g b / .45); backdrop-filter: blur(14px); font-size: 14px; }
