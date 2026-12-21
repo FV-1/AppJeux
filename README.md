@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.9.20-7c5cff?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.9.34-7c5cff?style=flat-square">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white">
   <img alt="Electron" src="https://img.shields.io/badge/Electron-44-47848F?style=flat-square&logo=electron&logoColor=white">
   <img alt="React" src="https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white">
@@ -64,18 +64,18 @@ Steam, Epic, Riot, un `.exe` posé dans `D:\Jeux`, un jeu Switch qui tourne sous
 | | Fonction | En bref |
 | :-: | --- | --- |
 | 📚 | **Bibliothèque unifiée** | Scan des dossiers, jeux Steam et hors plateforme, jeux Switch émulés. Grille, liste ou bannières. |
-| 🖼️ | **Fiches soignées** | Jaquettes, fonds, logos et vidéos via Steam, IGDB et SteamGridDB, mis en cache localement. |
+| 🖼️ | **Fiches soignées** | Jaquettes, fonds, logos et vidéos (Steam, IGDB, SteamGridDB), textes en français via Wikipédia. |
 | 🚀 | **Lancement en douceur** | Animation plein écran qui attend une vraie fenêtre de jeu stable avant de s'effacer. |
 | ⏱️ | **Temps de jeu fiable** | Sessions suivies, veille et inactivité exclues, total Steam repris s'il est plus grand. |
-| 📊 | **Statistiques** | Calendrier jour par jour, séries, moyenne, record, jeu de l'année. |
+| 📊 | **Statistiques** | Calendrier, heures et jours de jeu, répartition par plateforme ou genre, records. |
 | 🃏 | **Cartes à collectionner** | Des boosters gagnés en jouant, des séries tirées des wikis de tes jeux, avec raretés et progression. |
 | 🗂️ | **Statuts, notes, collections** | À jouer → 100 %, notes sur 5, collections automatiques à partir de filtres. |
-| 🎮 | **Mode manette** | Navigation LB/RB, A/B/X/Y, thème façon PS5, compatibilité DualSense par jeu (natif, DS4Windows, Steam Input). |
+| 🎮 | **Mode manette** | Thème façon PS5, tirage au sort en roue, compatibilité DualSense par jeu. |
 | 🧭 | **Découvrir** | Catalogue PC et Switch avec filtres Grandes licences, AAA, exclusivités, tri et recherche mémorisés. |
 | ⬇️ | **Téléchargements** | Pause / reprise, extraction automatique, rangement propre, ajout direct à la bibliothèque. |
 | 🛡️ | **VirusTotal** | Vérification SHA-256 des archives avant extraction, avec ta propre clé. |
 | 💾 | **Sauvegardes auto** | Copie précédente + une copie par jour (7 gardées), restauration automatique si le fichier est abîmé. |
-| 🔄 | **Mises à jour intégrées** | Nouvelle version détectée en quelques secondes, « Installer et redémarrer » en silence. |
+| 🔄 | **Mises à jour intégrées** | Détectées sur GitHub, vérifiées (SHA-256) et installées en silence. |
 | 🔬 | **Espace Debug** | Explorateur de données, console SQL en lecture seule, inspecteur d'images, réseau et journal. |
 
 ## 🧠 Comment ça marche
@@ -107,6 +107,7 @@ flowchart LR
     subgraph EXT["🌐 Services & outils"]
         direction TB
         API[(Steam · IGDB<br/>SteamGridDB)]
+        RELAY[(Relais AppJeux<br/>clés côté serveur)]
         VT[(VirusTotal)]
         WIN[[PowerShell<br/>Windows]]
         DS4[[DS4Windows<br/>HidHide]]
@@ -116,6 +117,8 @@ flowchart LR
 
     UI <-- IPC via preload --> MAIN
     S --> API
+    S -. sans clé perso .-> RELAY
+    RELAY --> API
     D --> VT
     LA --> WIN
     C --> DS4
@@ -190,7 +193,7 @@ Dans **Paramètres › Clés API** :
 | **SteamGridDB** | Jaquettes verticales, fonds et logos de meilleure qualité |
 | **VirusTotal** | Vérification des archives avant extraction (clé chiffrée par Windows) |
 
-Sans clé, tout fonctionne quand même — simplement avec moins de visuels.
+Toutes ces clés sont **facultatives** : sans clé à toi, AppJeux passe par son relais pour IGDB, SteamGridDB et Steam. Seul VirusTotal demande ta propre clé.
 
 ## 🛠️ Développer
 
@@ -209,8 +212,8 @@ npm run clean      # nettoie out/ et garde les deux derniers installateurs
 ### Publier une mise à jour
 
 ```sh
-npm run release -- "Nouveautés de la version"          # 0.9.20 → 0.9.21
-npm run release -- "Nouveautés de la version" minor    # 0.9.20 → 0.10.0
+npm run release -- "Nouveautés de la version"          # 0.9.34 → 0.9.35
+npm run release -- "Nouveautés de la version" minor    # 0.9.34 → 0.10.0
 ```
 
 ```mermaid
@@ -222,6 +225,7 @@ flowchart LR
     C --> G[Commit + tag vX.Y.Z<br/>poussés sur GitHub]
     G --> H[⚙️ Workflow Release<br/>check + build Windows]
     H --> I([📦 Release GitHub<br/>notes du CHANGELOG])
+    I -. surveillé par l'appli .-> E
 ```
 
 > ✅ Le workflow **Vérifications** lance TypeScript et les tests à chaque push sur `main` et sur chaque pull request. `APPJEUX_NO_GITHUB=1` garde une publication purement locale.
