@@ -3,6 +3,7 @@ import { useApp, type Route } from '../lib/app'
 import { displayName, playtime, size } from '../lib/format'
 import { refreshDisks, useHardware } from './FicheParts'
 import { Icon, type IconName } from './Icon'
+import logo from '../assets/logo.svg'
 import { collectionGames, matchesSearch } from '../lib/libraryFacets'
 import { visual } from '../lib/visual'
 import { Cover } from './common'
@@ -258,9 +259,7 @@ export function Sidebar() {
     <nav className={'sidebar' + (collapsed ? ' collapsed' : '')} aria-label="Navigation principale">
       <div className="brand-row">
         <button className="brand" onClick={() => go({ page: 'home' })} title="Accueil">
-          <span className="brand-mark">
-            <Icon name="play" size={14} />
-          </span>
+          <img className="brand-mark" src={logo} alt="" draggable={false} />
           <span className="brand-name">AppJeux</span>
         </button>
         {/* Fenêtre étroite : repliée d'office, le bouton n'aurait pas d'effet. */}

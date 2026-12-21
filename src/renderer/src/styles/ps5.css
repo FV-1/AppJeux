@@ -260,7 +260,9 @@
 .ps5-cc-card small { font-size: 19px; color: rgba(242, 244, 248, .6); }
 .ps5-cc-card.game { flex-direction: row; align-items: center; gap: 18px; }
 .ps5-cc-card.game .cover { width: 72px; border-radius: 10px; }
-.ps5-cc-card.game > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ps5-cc-card.game > div, .ps5-cc-card.brand > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ps5-cc-card.brand { flex-direction: row; align-items: center; gap: 14px; }
+.ps5-cc-card.brand img { width: 80px; height: 80px; flex: none; }
 .ps5-cc-card.game .mono { font-size: 22px; font-variant-numeric: tabular-nums; color: rgba(242, 244, 248, .8); }
 .ps5-cc-card.value b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ps5-cc-meter { display: block; height: 8px; margin: 6px 0 2px; border-radius: 99px; background: rgba(255, 255, 255, .18); overflow: hidden; }

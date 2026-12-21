@@ -15,7 +15,8 @@
     "test": "vitest run",
     "check": "npm run typecheck && npm test",
     "dist": "electron-vite build && electron-builder --win",
-    "release": "node scripts/release.mjs"
+    "release": "node scripts/release.mjs",
+    "icons": "node scripts/make-icon.mjs"
   },
   "build": {
     "appId": "fr.appjeux.launcher",
@@ -26,16 +27,21 @@
     },
     "files": [
       "out/**/*",
-      "resources/**/*"
+      "resources/**/*",
+      "!resources/installer/**"
     ],
     "win": {
       "target": "nsis",
-      "icon": "resources/icon.png"
+      "icon": "resources/icon.ico"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "AppJeux"
+      "shortcutName": "AppJeux",
+      "installerIcon": "resources/icon.ico",
+      "uninstallerIcon": "resources/icon.ico",
+      "installerSidebar": "resources/installer/sidebar.bmp",
+      "uninstallerSidebar": "resources/installer/sidebar.bmp"
     }
   },
   "dependencies": {
@@ -48,6 +54,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.5",

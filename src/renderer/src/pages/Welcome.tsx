@@ -1,5 +1,6 @@
 import { useApp } from '../lib/app'
 import { Icon } from '../components/Icon'
+import logo from '../assets/logo.svg'
 import { Keys } from '../components/settings/KeysSettings'
 
 export function Welcome() {
@@ -8,9 +9,7 @@ export function Welcome() {
   return (
     <div className="main">
       <div className="welcome fade-in">
-        <span className="brand-mark" style={{ width: 52, height: 52, borderRadius: 15 }}>
-          <Icon name="play" size={22} />
-        </span>
+        <img className="brand-mark" src={logo} alt="" draggable={false} style={{ width: 72, height: 72 }} />
         <h1>Bienvenue dans AppJeux</h1>
         <p className="muted" style={{ margin: 0, fontSize: 16, lineHeight: 1.6 }}>
           Tous tes jeux installés, réunis au même endroit avec leur jaquette, leur présentation, leur config requise et ton temps de jeu.

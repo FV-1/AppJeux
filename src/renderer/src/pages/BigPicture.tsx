@@ -12,6 +12,7 @@ import { HeroVideo } from '../components/Media'
 import { useAppVisible } from '../lib/visibility'
 import { uninstallGame, uninstallHow } from '../lib/uninstall'
 import { Icon } from '../components/Icon'
+import logo from '../assets/logo.svg'
 import { BatteryBadge, KB_ROWS, kbMove, PadBtn, PadTest, QuickMenu, Screensaver, StatsView, topGames, usePadBattery, VirtualKeyboard } from '../components/PadExtras'
 import { PadDiscoverGrid, PadDownloads, useDiscoverSources, usePadDiscover, type PadDiscoverFilter } from '../components/PadTabs'
 import { Ps5StoreScreen } from '../components/Ps5StoreScreen'
@@ -1109,9 +1110,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
 
       <header className="bp-top">
         <span className="bp-brand">
-          <span className="brand-mark">
-            <Icon name="play" size={14} />
-          </span>
+          <img className="brand-mark" src={logo} alt="" draggable={false} />
           AppJeux
         </span>
         <nav className="bp-tabs" aria-label="Onglets">

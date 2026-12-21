@@ -8,6 +8,7 @@ import type { Ps5Focus } from '../lib/ps5Home'
 import { useSettled, useVisual, visual } from '../lib/visual'
 import { Cover } from './common'
 import { Icon, type IconName } from './Icon'
+import appLogo from '../assets/logo.svg'
 import { BatteryBadge, type Battery, type MenuItem } from './PadExtras'
 import type { PanelItem } from './PadViews'
 import type { Ps5CardKind } from './Ps5CardScreen'
@@ -326,9 +327,12 @@ export function Ps5ControlCenter({
               </div>
             </div>
           ) : (
-            <div className="ps5-cc-card">
-              <span className="ps5-card-label">AppJeux</span>
-              <b>Mode manette</b>
+            <div className="ps5-cc-card brand">
+              <img src={appLogo} alt="" draggable={false} />
+              <div>
+                <span className="ps5-card-label">AppJeux</span>
+                <b>Mode manette</b>
+              </div>
             </div>
           )}
           {sub === 'power' ? (
