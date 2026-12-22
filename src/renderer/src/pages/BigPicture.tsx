@@ -5,6 +5,7 @@ import { CONTROLLER_MODE_LABELS, CONTROLLER_MODES, PLATFORM_NAMES, SYSTEM_NAMES,
 import { useApp } from '../lib/app'
 import { heroOf, useHero, useSettled } from '../lib/visual'
 import { displayName } from '../lib/format'
+import { smartFilter } from '../lib/search'
 import { glyph, haptic, keyToAction, takeGuide, useGamepad, usePadStyle, type PadAction } from '../lib/gamepad'
 import { dualSenseLight, dualSenseStop, dualSenseTrigger } from '../lib/dualsense'
 import { sfx, type Sfx } from '../lib/sfx'
@@ -18,7 +19,7 @@ import { PadDiscoverGrid, PadDownloads, useDiscoverSources, usePadDiscover, type
 import { Ps5StoreScreen } from '../components/Ps5StoreScreen'
 import { PadLottery, type PadLotteryCommand } from '../components/PadLottery'
 import { collectionGames } from '../lib/libraryFacets'
-import { GRID_W, GRID_ROW, norm, letterOf, LibraryGrid, ActionPanel, FicheView, type PanelItem, type Chip } from '../components/PadViews'
+import { GRID_W, GRID_ROW, letterOf, LibraryGrid, ActionPanel, FicheView, type PanelItem, type Chip } from '../components/PadViews'
 import { PadHome, type PadRow } from '../components/PadHome'
 import { padSettings, PadSettingsView } from '../components/PadOptions'
 import { SETTINGS_START, settingRow, settingsAction, settingsInput, type SettingsPos } from '../lib/padSettings'
@@ -138,8 +139,7 @@ export function BigPicture({ onExit }: { onExit: () => void }) {
       if (filter.startsWith('c:')) return !!inCollection.get(filter.slice(2))?.has(g.id)
       return true
     }
-    const q = norm(liveQuery.trim())
-    return state.games.filter((g) => keep(g) && (!q || norm(displayName(g)).includes(q))).sort(by[libSort])
+    return smartFilter(state.games, liveQuery, (g) => [displayName(g), g.fiche?.title]).filter(keep).sort(by[libSort])
   }, [state.games, libSort, filter, liveQuery, inCollection])
 
   /* ---------- Découvrir et Téléchargements ---------- */

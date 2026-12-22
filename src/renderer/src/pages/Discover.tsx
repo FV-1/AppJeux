@@ -13,6 +13,7 @@ import { Lottery, type LotteryEntry } from '../components/Lottery'
 import { toggleWish } from '../lib/wishlist'
 import { DeviceIcon } from '../components/DeviceIcon'
 import { ScrollRow } from '../components/ScrollRow'
+import { smartFilter } from '../lib/search'
 
 const STEAM_CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
 const PAGE = 60
@@ -58,8 +59,7 @@ function Catalogue({ d, platform, onPlatform }: { d: DiscoverState; platform: Pl
   const owned = useMemo(() => new Set(app.games.filter(g => !g.emulation).map(g => g.fiche?.steamAppId).filter(Boolean)), [app.games])
   const hw = useHardware()
   const list = useMemo(() => {
-    const term = q.trim().toLocaleLowerCase('fr')
-    const list = items.filter(i => (!term || `${i.name ?? ''} ${i.title}`.toLocaleLowerCase('fr').includes(term)) && passes(i, facets, sel) && matchesDiscoverFilter(i, filter, wishlist))
+    const list = smartFilter(items, q, i => [i.name, i.title]).filter(i => passes(i, facets, sel) && matchesDiscoverFilter(i, filter, wishlist))
     const az = (a: DiscoverItem, b: DiscoverItem) => (a.name ?? a.title).localeCompare(b.name ?? b.title, 'fr')
     return list.sort((a, b) => sort === 'major' ? Number(isMajorDiscover(b)) - Number(isMajorDiscover(a)) || az(a, b) : sort === 'za' ? az(b, a) : az(a, b))
   }, [items, q, facets, sel, filter, wishlist, sort])

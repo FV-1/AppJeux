@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { Settings, SteamOwnedGame } from '@shared/types'
 import { useApp } from '../lib/app'
 import { ago, hue, playtime } from '../lib/format'
+import { smartFilter } from '../lib/search'
 import { Cover, PlatformIcon } from './common'
 import { Icon } from './Icon'
 import { hasSteamApi } from '@shared/relay'
@@ -33,7 +34,7 @@ export function SteamOwnedSection({ term, view }: { term: string; view: Settings
     return ids
   }, [state.games])
   const list = useMemo(
-    () => steam.games.filter((g) => !installed.has(g.appId) && (!term || g.name.toLowerCase().includes(term))),
+    () => smartFilter(steam.games.filter((g) => !installed.has(g.appId)), term, (g) => [g.name]),
     [steam.games, installed, term]
   )
 

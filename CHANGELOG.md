@@ -4,6 +4,12 @@
 
 ## Non publié
 
+## 0.9.39 — 22/12/2026
+
+Recherche intelligente partout : acronymes, chiffres romains, mots collés et fautes de frappe.
+
+- Recherche intelligente partout (Ctrl + K, Bibliothèque, Découvrir, jeux Steam non installés, collections, mode manette) : sigles (« gta5 », « rdr2 », « cod bo3 », « botw »), chiffres romains ou non, mots collés, accents oubliés et fautes de frappe (« valornt », « holow knigt »). Les noms approchants n'apparaissent que si rien ne correspond vraiment.
+
 ## 0.9.38 — 22/12/2026
 
 Page Cartes refaite avec une barre de progression par série, Espace disque en mosaïque, recherche Ctrl + K étendue à Découvrir et à Steam, zoom dans la ville du disque dur et Paramètres allégés.

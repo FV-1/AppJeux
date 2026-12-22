@@ -35,5 +35,11 @@ describe('Recherche rapide', () => {
   it('trouve aussi les jeux Steam non installés', () => {
     expect(quickSearch('portal', src)[0].route).toEqual({ page: 'steamGame', appId: 620, title: 'Portal 2' })
   })
+  it('sigles et fautes de frappe, toutes sources confondues', () => {
+    expect(titles('hk')).toEqual(['Hollow Knight'])
+    expect(titles('protal')).toEqual(['Portal 2'])
+    expect(titles('holow nkight')).toEqual(['Hollow Knight'])
+    expect(titles('hadse')).toEqual(['Hades II'])
+  })
   it('rien sans texte', () => expect(titles('  ')).toEqual([]))
 })

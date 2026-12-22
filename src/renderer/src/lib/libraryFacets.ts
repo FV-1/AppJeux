@@ -4,6 +4,7 @@ import { normalizeGenres } from '@shared/genres'
 import { SYSTEM_LABELS, systemLabel } from '@shared/emulation'
 import { passes, type Facet, type Selection } from '../components/Filters'
 import { displayName } from './format'
+import { matchesText, smartFilter } from './search'
 import { STATUS_ORDER } from '../components/GameStatus'
 
 const GB = 1024 ** 3
@@ -48,23 +49,22 @@ export const FACETS: Facet<Game>[] = [
 /** Familles qui n'existent pas pour les jeux Steam non installés (sans Fiche locale). */
 export const LOCAL_FACETS = ['genre', 'collection', 'mode', 'theme', 'status', 'rating', 'state', 'size', 'last']
 
-/** Le jeu correspond à la recherche : nom, genres, développeurs, éditeurs, collections et notes. */
+/** Le jeu correspond à la recherche : nom (sigles compris), genres, développeurs, éditeurs, collections et notes. */
 export function matchesSearch(g: Game, term: string, collections: Collection[]): boolean {
-  if (!term) return true
+  if (!term.trim()) return true
   const f = g.fiche
   const names = (g.collectionIds ?? []).map((id) => collections.find((c) => c.id === id)?.name ?? '')
-  const hay = [displayName(g), f?.title, g.emulation ? systemLabel(g) : '', ...(f?.genres ?? []), ...(f?.developers ?? []), ...(f?.publishers ?? []), ...names, g.notes].filter(Boolean).join('\n').toLowerCase()
-  return term
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((w) => hay.includes(w))
+  const text = [g.emulation ? systemLabel(g) : '', ...(f?.genres ?? []), ...(f?.developers ?? []), ...(f?.publishers ?? []), ...names, g.notes].filter(Boolean).join('\n')
+  return matchesText([displayName(g), f?.title], text, term)
 }
+
+/** Jeux qui correspondent à la recherche ; à défaut, ceux dont le nom lui ressemble (fautes de frappe). */
+export const searchGames = (games: Game[], term: string, collections: Collection[]): Game[] =>
+  smartFilter(games, term, (g) => [displayName(g), g.fiche?.title], (g) => matchesSearch(g, term, collections))
 
 /** Jeux d'une Collection : ceux qui la portent, ou ceux qui passent ses règles pour une collection automatique. */
 export function collectionGames(c: Collection, games: Game[], collections: Collection[]): Game[] {
   if (!c.rules) return games.filter((g) => g.collectionIds?.includes(c.id))
   const sel = c.rules.sel as Selection
-  const q = (c.rules.q ?? '').trim().toLowerCase()
-  return games.filter((g) => passes(g, FACETS, sel) && matchesSearch(g, q, collections))
+  return searchGames(games, c.rules.q ?? '', collections).filter((g) => passes(g, FACETS, sel))
 }

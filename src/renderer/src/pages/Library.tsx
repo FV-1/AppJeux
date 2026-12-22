@@ -14,7 +14,7 @@ import { AzRail, BannerView, firstOfLetter, letterOf, ListView, type Sort } from
 import { CollectionGamesPicker } from '../components/CollectionMenu'
 import { SteamOwnedSection } from '../components/SteamOwned'
 import { confirmAction } from '../components/Dialog'
-import { FACETS, LOCAL_FACETS, matchesSearch } from '../lib/libraryFacets'
+import { FACETS, LOCAL_FACETS, searchGames } from '../lib/libraryFacets'
 import { STATUS_ORDER } from '../components/GameStatus'
 import { removeWithUndo } from '../lib/remove'
 import { AddEmulatedGame } from '../components/AddEmulatedGame'
@@ -70,7 +70,7 @@ export function Library({ query, collectionId, preset }: { query?: string; colle
 
   // La frappe reste fluide : la grille filtrée suit dès que le navigateur a le temps.
   const term = useDeferredValue(q).trim().toLowerCase()
-  const searched = useMemo(() => games.filter((g) => matchesSearch(g, term, state.collections)), [games, term, state.collections])
+  const searched = useMemo(() => searchGames(games, term, state.collections), [games, term, state.collections])
   const popupFacets = useMemo(() => FACETS.filter(f => f.key !== 'system').map(f => f.key === 'collection' ? { ...f, valueLabel: (id: string) => state.collections.find(c => c.id === id)?.name ?? 'Collection supprimée' } : f), [state.collections])
   const filterItems = useMemo(() => searched.filter(g => passes(g, FACETS.filter(f => f.key === 'system'), sel)), [searched, sel])
 

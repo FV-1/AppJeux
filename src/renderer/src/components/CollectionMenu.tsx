@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import type { Game } from '@shared/types'
 import { useApp } from '../lib/app'
 import { displayName } from '../lib/format'
+import { smartFilter } from '../lib/search'
 import { visual } from '../lib/visual'
 import { Cover } from './common'
 import { Icon } from './Icon'
@@ -90,10 +91,9 @@ export function CollectionGamesPicker({ collectionId, onClose }: { collectionId:
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [onClose])
-  const term = q.trim().toLowerCase()
   const games = useMemo(
-    () => [...state.games].sort((a, b) => displayName(a).localeCompare(displayName(b), 'fr')).filter((g) => !term || displayName(g).toLowerCase().includes(term)),
-    [state.games, term]
+    () => smartFilter([...state.games].sort((a, b) => displayName(a).localeCompare(displayName(b), 'fr')), q, (g) => [displayName(g)]),
+    [state.games, q]
   )
   const count = state.games.filter((g) => g.collectionIds?.includes(collectionId)).length
   const toggle = (g: Game) => {

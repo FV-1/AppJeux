@@ -51,7 +51,7 @@ export interface Chip {
   label: string
 }
 
-export const norm = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+const norm = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 export const letterOf = (g: Game) => {
   const c = norm(displayName(g)).charAt(0).toUpperCase()
   return /[A-Z]/.test(c) ? c : '#'
