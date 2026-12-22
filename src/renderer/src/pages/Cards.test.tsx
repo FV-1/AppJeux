@@ -80,15 +80,26 @@ describe('Onglet Cartes', () => {
     expect(screen.queryByText('MODE TEST')).toBeNull()
   })
 
-  it('album : complétion, Poussière, doublons et Booster du jour', async () => {
+  it('album : avancement, Poussière ; doublons et Booster du jour pris en charge tout seuls', async () => {
     const api = fakeApi({ cardsAlbum: async () => album() })
     renderWithApp(<CardsPage />, appState({ games: [game('hades')] }))
     expect(await screen.findByText('1 / 3 cartes', { exact: false })).toBeTruthy()
     expect(screen.getByText(/12 Poussière/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Recycler les doublons (+10)' }))
-    expect(api.cardsRecycle).toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Booster du jour' }))
-    expect(api.cardsClaimDaily).toHaveBeenCalled()
+    expect(screen.getByRole('progressbar', { name: 'Hades' }).getAttribute('aria-valuenow')).toBe('1')
+    expect(screen.getByText('33 %')).toBeTruthy()
+    expect(api.cardsRecycle).toHaveBeenCalledOnce()
+    expect(api.cardsClaimDaily).toHaveBeenCalledOnce()
+    fireEvent.click(screen.getByRole('button', { name: /^Complètes/ }))
+    expect(screen.getByText('Aucune série complète pour le moment.')).toBeTruthy()
+  })
+
+  it('sans booster : temps de jeu avant le prochain ; rien à recycler ni à récupérer', async () => {
+    const a = album({ packs: [], daily: false })
+    const api = fakeApi({ cardsAlbum: async () => ({ ...a, stats: { ...a.stats, duplicatesDust: 0 } }) })
+    renderWithApp(<CardsPage />, appState({ games: [game('hades')] }))
+    expect(await screen.findByText('Prochain booster dans 35 min de Hades')).toBeTruthy()
+    expect(api.cardsRecycle).not.toHaveBeenCalled()
+    expect(api.cardsClaimDaily).not.toHaveBeenCalled()
   })
 
   it('Série : cartes manquantes en silhouette, filtres possédées et familles', async () => {
@@ -111,7 +122,7 @@ describe('Onglet Cartes', () => {
       cardsOpen: async () => ({ pack: { id: 'p1', gameId: 'hades', reason: 'playtime', at: 0 }, cards: [drawn(1, true), drawn(0)] })
     })
     renderWithApp(<CardsPage />, appState({ games: [game('hades')] }))
-    fireEvent.click(await screen.findByRole('button', { name: /Ouvrir un booster/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ouvrir' }))
     expect(api.cardsOpen).toHaveBeenCalledWith('p1')
     fireEvent.click(await screen.findByRole('button', { name: 'Ouvrir le Booster' }))
     // La commune d'abord, retournée seule.

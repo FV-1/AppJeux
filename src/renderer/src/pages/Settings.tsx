@@ -25,16 +25,16 @@ const ACCENTS = [
   ['Rose', '#BE185D']
 ]
 
-/** Onglets des Paramètres : un seul est affiché à la fois (la recherche, elle, parcourt tout). */
+/** Onglets des Paramètres (identifiant, nom, icône) : un seul est affiché à la fois (la recherche, elle, parcourt tout). */
 const TABS = [
-  ['bibliotheque', 'Bibliothèque', 'grid', 'Dossiers scannés, Plateformes et dossiers ignorés'],
-  ['emulation', 'Émulation', 'gamepad', 'Émulateurs (Eden), dossiers de jeux Nintendo Switch et lancement'],
-  ['telechargements', 'Téléchargements', 'download', 'Dossier des jeux téléchargés et vérification VirusTotal'],
-  ['apparence', 'Apparence', 'image', 'Couleurs, jaquettes et taille de l’interface'],
-  ['manette', 'Manette', 'gamepad', 'Vibrations, sons, sticks et mode manette'],
-  ['overlay', 'Overlay', 'list', 'Statistiques et FPS par-dessus le jeu, façon RivaTuner'],
-  ['cles', 'Clés API', 'external', 'IGDB, SteamGridDB et Steam pour des fiches plus complètes'],
-  ['general', 'Général', 'sliders', 'Démarrage, temps de jeu, cartes à collectionner, sauvegardes, mises à jour et diagnostic']
+  ['bibliotheque', 'Bibliothèque', 'grid'],
+  ['emulation', 'Émulation', 'gamepad'],
+  ['telechargements', 'Téléchargements', 'download'],
+  ['apparence', 'Apparence', 'image'],
+  ['manette', 'Manette', 'gamepad'],
+  ['overlay', 'Overlay', 'list'],
+  ['cles', 'Clés API', 'external'],
+  ['general', 'Général', 'sliders']
 ] as const
 type Tab = (typeof TABS)[number][0]
 
@@ -116,7 +116,6 @@ export function Settings({ section }: { section?: string }) {
     setFind('')
     document.querySelector('.main')?.scrollTo({ top: 0 })
   }
-  const info = TABS.find(([id]) => id === tab)!
 
   return (
     <div className="page page-narrow">
@@ -135,16 +134,13 @@ export function Settings({ section }: { section?: string }) {
         <div ref={body} style={{ flex: '999 1 480px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 20 }}>
           <label className="settings-find">
             <Icon name="search" size={17} />
-            <input aria-label="Rechercher un réglage" placeholder="Rechercher un réglage (vibration, IGDB, démarrage…)" value={find} onChange={(e) => setFind(e.target.value)} />
+            <input aria-label="Rechercher un réglage" placeholder="Rechercher un réglage" value={find} onChange={(e) => setFind(e.target.value)} />
             {find && (
               <button className="btn btn-sm btn-icon" aria-label="Effacer" onClick={() => setFind('')}>
                 <Icon name="x" size={14} />
               </button>
             )}
           </label>
-          <p className="muted" style={{ margin: '-6px 0 0 4px', fontSize: 13 }}>
-            {find ? 'Résultats dans tous les onglets' : info[3]}
-          </p>
           {none && <p className="muted">Aucun réglage ne correspond à « {find} ».</p>}
 
           {/* ---------- Bibliothèque ---------- */}
@@ -153,7 +149,7 @@ export function Settings({ section }: { section?: string }) {
               Dossiers de bibliothèque
             </h2>
             <p className="muted" style={{ margin: 0 }}>
-              Chaque sous-dossier est proposé comme un jeu à valider.
+              Chaque sous-dossier est proposé comme un jeu à valider. Les Plateformes cochées plus bas sont relues en même temps.
             </p>
             <div>
               {s.libraryFolders.map((f) => {
@@ -181,28 +177,21 @@ export function Settings({ section }: { section?: string }) {
               <button className="btn btn-primary" onClick={() => run(window.api.addLibraryFolder())}>
                 <Icon name="plus" size={16} /> Ajouter un dossier
               </button>
-              <button className="btn" disabled={state.scanning || !s.libraryFolders.length} onClick={() => run(window.api.scan())}>
+              <button className="btn" disabled={state.scanning} onClick={() => run(window.api.scan())}>
                 <Icon name="refresh" size={16} className={state.scanning ? 'spin' : ''} /> {state.scanning ? 'Scan en cours…' : 'Rescanner'}
               </button>
-              <button className="btn" onClick={() => run(window.api.addGameManually())}>
-                Ajouter un jeu manuellement
-              </button>
             </div>
-            <details className="settings-more">
-              <summary>En savoir plus</summary>
-              <p>Les jeux rangés un niveau plus bas (ex. D:\Jeux\Ubisoft\…) demandent d'ajouter ce sous-dossier lui-même.</p>
-            </details>
           </section>
 
           <section className="card" data-tab="bibliotheque" ref={(e) => void (refs.current.plateformes = e)} style={{ gap: 0 }}>
             <Platforms />
           </section>
 
-          <section className="card" data-tab="bibliotheque" ref={(e) => void (refs.current.ignores = e)} style={{ gap: 0 }}>
-            <h2 className="card-title" style={{ marginBottom: 10 }}>
+          {s.ignored.length > 0 && <section className="card" data-tab="bibliotheque" ref={(e) => void (refs.current.ignores = e)} style={{ gap: 0 }}>
+            <h2 className="card-title" style={{ marginBottom: 6 }}>
               Dossiers ignorés
             </h2>
-            {!s.ignored.length && <p className="muted" style={{ margin: 0 }}>Aucun dossier ignoré.</p>}
+            <p className="muted" style={{ margin: '0 0 10px' }}>Jeux refusés ou retirés de la Bibliothèque : les scans ne les proposent plus.</p>
             {s.ignored.map((p) => (
               <div key={p} className="folder-row">
                 <span className="mono grow selectable" style={{ wordBreak: 'break-all' }}>
@@ -221,7 +210,7 @@ export function Settings({ section }: { section?: string }) {
                 </button>
               </div>
             ))}
-          </section>
+          </section>}
 
           {/* ---------- Émulation ---------- */}
           <section className="card" data-tab="emulation" ref={(e) => void (refs.current.emulation = e)} style={{ gap: 0 }}>
@@ -283,14 +272,14 @@ export function Settings({ section }: { section?: string }) {
             <div className="check-row" style={{ cursor: 'default' }}>
               <span>
                 Teinte des jaquettes
-                <small>Pour chaque jeu, la jaquette la plus proche d'une couleur.</small>
+                <small>Choisit pour chaque jeu la jaquette la plus proche d'une couleur.</small>
               </span>
               <CoverThemePicker />
             </div>
             <div className="check-row" style={{ cursor: 'default' }}>
               <span>
                 Ambiance aux couleurs du jeu
-                <small>Le fond de l'Accueil et des fiches prend la couleur de la jaquette, comme sur PS5.</small>
+                <small>Teinte le fond de l'Accueil et des fiches.</small>
               </span>
               <Select
                 ariaLabel="Ambiance aux couleurs du jeu"
@@ -308,7 +297,7 @@ export function Settings({ section }: { section?: string }) {
             <div className="check-row" style={{ cursor: 'default' }}>
               <span>
                 Taille de l'interface
-                <small>Automatique : plus grande sur un écran 4K ou une télévision.</small>
+                <small>Automatique : s'adapte à l'écran.</small>
               </span>
               <Select
                 ariaLabel="Taille de l'interface"
@@ -330,14 +319,14 @@ export function Settings({ section }: { section?: string }) {
             <label className="check-row">
               <span>
                 Bande-annonce en fond des pages de jeu
-                <small>Vidéo muette derrière la bannière, quand Steam en fournit une.</small>
+                <small>Vidéo muette, quand Steam en fournit une.</small>
               </span>
               <input type="checkbox" className="toggle" checked={s.heroVideo} onChange={(e) => set({ heroVideo: e.target.checked })} />
             </label>
             <label className="check-row">
               <span>
                 Mode lampe torche sur les jeux d'horreur
-                <small>La fiche d'un jeu d'horreur est dans le noir : ta souris est la lampe. « Allumer la lumière » l'éclaire jusqu'à la prochaine visite.</small>
+                <small>Leur fiche est dans le noir, ta souris l'éclaire.</small>
               </span>
               <input type="checkbox" className="toggle" checked={s.horrorTorch !== false} onChange={(e) => set({ horrorTorch: e.target.checked })} />
             </label>
@@ -395,18 +384,15 @@ export function Settings({ section }: { section?: string }) {
             </h2>
             <label className="check-row">
               <span>
-                Cartes à collectionner
-                <small>Un booster par heure de jeu, un par jour, et pour chaque jeu ajouté ou terminé. Désactivées, l'onglet disparaît mais ta collection est gardée.</small>
+                Activer les cartes
+                <small>Désactivées, l'onglet disparaît mais ta collection est gardée.</small>
               </span>
               <input type="checkbox" className="toggle" checked={s.cardsEnabled !== false} onChange={(e) => set({ cardsEnabled: e.target.checked })} />
             </label>
-            <label className="check-row">
-              <span>
-                Sons de l'ouverture des boosters
-                <small>Déchirure, retournement et révélation selon la rareté. La manette vibre aussi en mode manette, si ses vibrations sont activées.</small>
-              </span>
+            {s.cardsEnabled !== false && <label className="check-row">
+              Sons de l'ouverture des boosters
               <input type="checkbox" className="toggle" checked={s.cardsSounds !== false} onChange={(e) => set({ cardsSounds: e.target.checked })} />
-            </label>
+            </label>}
           </section>
 
           <section className="card" data-tab="general" ref={(e) => void (refs.current.sauvegardes = e)} style={{ gap: 0 }}>
@@ -428,7 +414,7 @@ export function Settings({ section }: { section?: string }) {
             <div className="check-row" style={{ cursor: 'default' }}>
               <span>
                 Outils de diagnostic
-                <small>Données, requêtes, images, réseau et journal de l'application.</small>
+                <small>Pour comprendre une panne : données, réseau et journal.</small>
               </span>
               <button className="btn btn-sm" onClick={() => go({ page: 'debug' })}>
                 <Icon name="bug" size={15} /> Ouvrir

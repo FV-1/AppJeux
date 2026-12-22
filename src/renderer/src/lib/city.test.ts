@@ -1,11 +1,25 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { cityLayout, cityLine, lightOf, PLOT } from './city'
+import { cityLayout, cityLine, FULL_VIEW, lightOf, MAX_ZOOM, panView, PLOT, zoomView } from './city'
 import { game } from '../test/render'
 
 const GB = 1024 ** 3
 const NOW = Date.UTC(2026, 11, 21)
 const DAY = 86_400_000
+
+describe('Zoom de la ville', () => {
+  it('garde le point visé sous le curseur', () => {
+    const v = zoomView(FULL_VIEW, 2, 300, 200, 1000, 500)
+    expect(v).toEqual({ z: 2, x: -300, y: -200 })
+    // Point de la ville sous le curseur : (300 + 300) / 2 = 300, inchangé.
+    expect((300 - v.x) / v.z).toBe(300)
+  })
+  it('reste entre la ville entière et le zoom maximal, sans vide au bord', () => {
+    expect(zoomView({ z: 1.1, x: -20, y: -10 }, 0.5, 0, 0, 1000, 500)).toEqual(FULL_VIEW)
+    expect(zoomView(FULL_VIEW, 100, 0, 0, 1000, 500).z).toBe(MAX_ZOOM)
+    expect(panView({ z: 2, x: -300, y: -200 }, 900, -900, 1000, 500)).toEqual({ z: 2, x: 0, y: -500 })
+  })
+})
 
 describe('Ville du disque dur', () => {
   it('allume les fenêtres selon la dernière partie', () => {

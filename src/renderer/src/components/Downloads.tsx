@@ -161,7 +161,7 @@ export function DownloadFolder({ compact = false }: { compact?: boolean }) {
     <div className="row between wrap"><div className="download-filename"><strong>Dossier de téléchargement</strong><span className="mono selectable download-path">{folder || 'Choisis un dossier pour tes jeux'}</span></div>
       <div className="row wrap"><button className="btn" disabled={busy} onClick={choose}><Icon name="folder" size={16} />{folder ? 'Changer de dossier' : 'Choisir un dossier'}</button>{folder && <button className="btn" onClick={() => run(window.api.openFolder(folder))}>Ouvrir</button>}</div>
     </div>
-    <details className="settings-more"><summary>Comment les jeux sont rangés</summary><p>{FOLDER_HELP}</p></details>
+    <p className="muted" style={{ margin: 0, fontSize: 13 }}>Un sous-dossier par jeu PC. Les archives sont supprimées après l’extraction.</p>
   </section>
 }
 

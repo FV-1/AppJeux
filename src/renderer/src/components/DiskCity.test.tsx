@@ -36,6 +36,19 @@ describe('DiskCity', () => {
     expect(within(panel).getByText(/Les lumières sont allumées/)).toBeTruthy()
   })
 
+  it('zoome avec les boutons et la molette, puis revient à la ville entière', () => {
+    const { container } = renderWithApp(<DiskCity />, appState({ games }))
+    const view = container.querySelector<HTMLElement>('.city-view')!
+    expect(view.style.transform).toContain('scale(1.000)')
+    expect(screen.queryByRole('button', { name: 'Ville entière' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Zoomer' }))
+    expect(view.style.transform).toContain('scale(1.600)')
+    fireEvent.wheel(container.querySelector('.city-stage')!, { deltaY: -100 })
+    expect(view.style.transform).toContain('scale(1.916)')
+    fireEvent.click(screen.getByRole('button', { name: 'Ville entière' }))
+    expect(view.style.transform).toContain('scale(1.000)')
+  })
+
   it('rien sans jeu installé', () => {
     const { container } = renderWithApp(<DiskCity />, appState({ games: [] }))
     expect(container.querySelector('.city')).toBeNull()

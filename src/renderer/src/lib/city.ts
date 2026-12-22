@@ -56,6 +56,29 @@ export function cityLayout(games: Game[], now = Date.now()): { buildings: Buildi
   }
 }
 
+/** Vue de la ville : zoom (1 : ville entière) et décalage à l'écran (px). */
+export interface CityView {
+  z: number
+  x: number
+  y: number
+}
+export const FULL_VIEW: CityView = { z: 1, x: 0, y: 0 }
+export const MAX_ZOOM = 5
+
+/** Le décalage reste dans le cadre `w` × `h` : jamais de vide au bord. */
+export function panView(v: CityView, dx: number, dy: number, w: number, h: number): CityView {
+  const clamp = (n: number, size: number) => Math.min(0, Math.max(size * (1 - v.z), n))
+  return { z: v.z, x: clamp(v.x + dx, w), y: clamp(v.y + dy, h) }
+}
+
+/** Zoome d'un facteur en gardant sous le curseur (`px`, `py`) le point qui s'y trouve. */
+export function zoomView(v: CityView, factor: number, px: number, py: number, w: number, h: number): CityView {
+  const z = Math.min(MAX_ZOOM, Math.max(1, v.z * factor))
+  if (z < 1.02) return FULL_VIEW
+  const k = z / v.z
+  return panView({ z, x: px - (px - v.x) * k, y: py - (py - v.y) * k }, 0, 0, w, h)
+}
+
 /** La phrase de l'immeuble choisi. */
 export function cityLine(b: Building, tallest: boolean): string {
   const g = b.game

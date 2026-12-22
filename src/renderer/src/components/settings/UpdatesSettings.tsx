@@ -31,11 +31,6 @@ export function Updates() {
           <b>Nouveautés :</b> {u.available.notes}
         </p>
       )}
-      {u.available && (
-        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-          {u.available.source === 'github' ? 'Trouvée sur GitHub : l’installateur sera téléchargé puis vérifié avant l’installation.' : 'Trouvée dans le dossier de publication.'}
-        </p>
-      )}
       {u.downloading !== undefined && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <span className="muted" style={{ fontSize: 13 }}>Téléchargement de l’installateur… {u.downloading} %</span>
@@ -65,9 +60,6 @@ export function Updates() {
       </div>
       <details className="settings-more">
         <summary>Options avancées</summary>
-        <p>
-          AppJeux vérifie au démarrage, toutes les 15 minutes et quand tu reviens sur l’appli : le dossier de publication (une version publiée est vue en quelques secondes) et les releases GitHub (au plus toutes les 10 minutes, sauf « Vérifier maintenant »).
-        </p>
         <label className="field">
           Dossier de publication des mises à jour
           <span className="field-row">

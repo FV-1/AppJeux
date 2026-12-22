@@ -13,11 +13,8 @@ export function Emulators() {
   return (
     <>
       <h2 className="card-title" style={{ marginBottom: 6 }}>
-        Émulateurs installés
+        Émulateurs
       </h2>
-      <p className="muted" style={{ margin: '0 0 4px' }}>
-        Cherchés dans les emplacements courants (ex. C:\Emulation\Eden), sans parcourir tout le disque.
-      </p>
       {!list && <p className="muted">Lecture…</p>}
       {list?.map((e) => (
         <div key={e.id} className="folder-row" style={{ alignItems: 'flex-start' }}>
@@ -26,7 +23,7 @@ export function Emulators() {
           </span>
           <span className="grow" style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
             <span>
-              <b>{e.systems.map((s) => SYSTEM_NAMES[s]).join(', ')}</b> · Émulateur : {e.name}{' '}
+              <b>{e.systems.map((s) => SYSTEM_NAMES[s]).join(', ')}</b> · {e.name}{' '}
               <span className={'pill ' + EMU_STATE_TEXT[e.state].cls} style={{ marginLeft: 6 }}>
                 {EMU_STATE_TEXT[e.state].label}
               </span>
@@ -44,7 +41,7 @@ export function Emulators() {
               >
                 <Icon name="folder" size={15} /> Modifier le chemin
               </button>
-              <button
+              {e.state !== 'ok' && <button
                 className="btn btn-sm"
                 disabled={busy}
                 onClick={async () => {
@@ -56,10 +53,10 @@ export function Emulators() {
                 }}
               >
                 <Icon name="search" size={15} /> Détecter
-              </button>
-              <button className="btn btn-sm" disabled={e.state !== 'ok'} onClick={() => run(window.api.emulatorTest(e.id), `${e.name} ouvert`)}>
-                <Icon name="play" size={15} /> Test de lancement
-              </button>
+              </button>}
+              {e.state === 'ok' && <button className="btn btn-sm" onClick={() => run(window.api.emulatorTest(e.id), `${e.name} ouvert`)}>
+                <Icon name="play" size={15} /> Tester
+              </button>}
             </span>
           </span>
         </div>
@@ -79,7 +76,7 @@ export function EmulationFolders() {
         Dossiers de jeux émulés
       </h2>
       <p className="muted" style={{ margin: '0 0 4px' }}>
-        Les fichiers NSP et XCI de ces dossiers sont ajoutés à la Bibliothèque. Le premier dossier Nintendo Switch reçoit aussi les téléchargements Switch ; les fichiers déjà présents ne sont pas déplacés.
+        Leurs fichiers NSP et XCI sont ajoutés à la Bibliothèque.
       </p>
       <div>
         {emu?.folders.map((f) => (
@@ -118,16 +115,8 @@ export function EmulationFolders() {
           <Icon name="refresh" size={16} className={state.emuScanning ? 'spin' : ''} /> {state.emuScanning ? 'Scan en cours…' : 'Scanner maintenant'}
         </button>
       </div>
-      {last && (
-        <div className="item" style={{ paddingTop: 12 }}>
-          <span className="label-up">Dernier scan · {ago(last.at).toLowerCase()}</span>
-          <span className="muted" style={{ fontSize: 13 }}>
-            {last.files} fichier{last.files > 1 ? 's' : ''} · {last.added} ajouté{last.added > 1 ? 's' : ''} · {last.known} déjà connu{last.known > 1 ? 's' : ''}
-            {last.relinked ? ` · ${last.relinked} retrouvé${last.relinked > 1 ? 's' : ''}` : ''}
-            {last.extras.length ? ` · ${last.extras.length} mise${last.extras.length > 1 ? 's' : ''} à jour ou DLC ignoré${last.extras.length > 1 ? 's' : ''}` : ''}
-          </span>
-          {last.problems.length > 0 && (
-            <details className="settings-more">
+      {last && last.problems.length > 0 && (
+            <details className="settings-more" style={{ marginTop: 12 }}>
               <summary>
                 {last.problems.length} problème{last.problems.length > 1 ? 's' : ''}
               </summary>
@@ -137,8 +126,6 @@ export function EmulationFolders() {
                 </p>
               ))}
             </details>
-          )}
-        </div>
       )}
     </>
   )
@@ -148,30 +135,23 @@ export function EmulationOptions() {
   const { state, run } = useApp()
   const emu = state.settings.emulation
   const set = (patch: Partial<Pick<ES, 'recursive' | 'scanOnStart' | 'fullscreen' | 'closeAfterGame'>>) => run(window.api.emuOptions(patch))
-  const rows: [keyof Parameters<typeof set>[0], string, string][] = [
-    ['fullscreen', 'Plein écran', 'Le jeu démarre directement en plein écran.'],
-    ['closeAfterGame', 'Fermer l’émulateur après le jeu', 'Quand tu quittes le jeu, la fenêtre de l’émulateur ouverte par AppJeux se ferme (normalement, jamais de force) et AppJeux revient.'],
-    ['scanOnStart', 'Scanner au démarrage', 'Les dossiers de jeux émulés sont relus à chaque ouverture d’AppJeux.'],
-    ['recursive', 'Inclure les sous-dossiers', 'Les fichiers rangés dans des sous-dossiers sont aussi trouvés.']
+  const rows: [keyof Parameters<typeof set>[0], string][] = [
+    ['fullscreen', 'Lancer en plein écran'],
+    ['closeAfterGame', 'Fermer l’émulateur après le jeu'],
+    ['scanOnStart', 'Scanner les dossiers au démarrage'],
+    ['recursive', 'Inclure les sous-dossiers']
   ]
   return (
     <>
       <h2 className="card-title" style={{ marginBottom: 6 }}>
-        Options de lancement
+        Options
       </h2>
-      {rows.map(([key, label, hint]) => (
+      {rows.map(([key, label]) => (
         <label key={key} className="check-row">
-          <span>
-            {label}
-            <small>{hint}</small>
-          </span>
+          {label}
           <input type="checkbox" className="toggle" checked={!!emu?.[key]} onChange={(e) => set({ [key]: e.target.checked })} />
         </label>
       ))}
-      <details className="settings-more" style={{ marginTop: 12 }}>
-        <summary>En savoir plus</summary>
-        <p>Le rendu, la manette, les sauvegardes, le firmware et les clés restent gérés par l’émulateur : AppJeux ne les lit ni ne les modifie. Les mises à jour et contenus additionnels (NSP) s’installent dans l’émulateur, ils ne sont pas ajoutés comme jeux.</p>
-      </details>
     </>
   )
 }

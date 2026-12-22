@@ -4,6 +4,21 @@
 
 ## Non publié
 
+## 0.9.38 — 22/12/2026
+
+Page Cartes refaite avec une barre de progression par série, Espace disque en mosaïque, recherche Ctrl + K étendue à Découvrir et à Steam, zoom dans la ville du disque dur et Paramètres allégés.
+
+- Recherche rapide (Ctrl + K) : elle trouve aussi les jeux de Découvrir (PC et Switch) et tes jeux Steam non installés, et ouvre directement leur fiche. Le nom du jeu passe avant tout le reste, et les accents, tirets et apostrophes ne comptent plus (« pokemon », « spider man »).
+- La ville de ton disque dur se zoome : molette (vers le curseur), boutons ou double-clic, jusqu'à 5 fois. Une fois zoomée, on la déplace en glissant ; « Ville entière » revient à la vue de départ. La molette fait toujours défiler la page quand on ne fait que passer sur la ville.
+- Page Cartes refaite, sans la rangée de boutons du haut : tes boosters et un seul bouton « Ouvrir » (« Choisir » pour prendre celui d'un jeu), les séries où tu avances, puis l'album.
+  - Une barre de progression partout, avec les chiffres : cartes possédées, total et pourcentage pour tout l'album et pour chaque série, repères des paliers à 25, 50 et 75 %, et cartes manquantes avant le prochain booster offert. Barre dorée quand la série est complète.
+  - Le booster du jour s'ajoute et les doublons se recyclent tout seuls en ouvrant la page. Sans booster en attente, elle dit combien de minutes de jeu te séparent du prochain.
+- Espace disque en mosaïque : plus un jeu est lourd, plus sa case est grande. Tu cliques sur les jeux dont tu veux te séparer, l'espace récupéré s'affiche sur la barre du disque, puis les désinstalleurs s'ouvrent l'un après l'autre.
+- Paramètres allégés : textes raccourcis, explications techniques et boutons en double retirés.
+  - Manette : vibrations et sons de navigation n'ont plus qu'une liste chacun (avec « Désactivées » / « Désactivés »), au lieu d'un interrupteur et d'une liste.
+  - Bibliothèque : « Rescanner » relit aussi les Plateformes, « Importer maintenant » disparaît ; « Dossiers ignorés » ne s'affiche que s'il y en a. L'ajout manuel d'un jeu reste dans la Bibliothèque.
+  - Overlay : les étapes de la mesure des FPS disparaissent une fois faites. Émulation : « Détecter » ne s'affiche que si l'émulateur est introuvable.
+
 ## 0.9.37 — 21/12/2026
 
 Mode lampe torche sur les jeux d'horreur, et la ville de ton disque dur dans les Statistiques.

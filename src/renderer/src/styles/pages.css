@@ -292,25 +292,35 @@ button.kpi:hover { background: var(--panel2); border-color: var(--line2); }
 /* ---------- Espace disque ---------- */
 button.disk { text-align: left; color: inherit; font: inherit; cursor: pointer; width: 100%; }
 button.disk:hover { border-color: var(--line2); background: var(--panel2); }
-.disk-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
-.disk-card { gap: 10px; }
-.disk-legend { gap: 16px; font-size: 13px; white-space: nowrap; }
-.disk-bar { display: flex; height: 10px; border-radius: var(--r-pill); background: var(--track); overflow: hidden; }
-.disk-bar i { display: block; height: 100%; }
+.disk-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px 40px; }
+.disk-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.disk-free { color: var(--soft); white-space: nowrap; }
+.disk-free b { font-family: var(--display); font-size: 20px; }
+.disk-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; }
+.disk-bar { display: flex; gap: 2px; height: 12px; border-radius: var(--r-pill); background: var(--track); overflow: hidden; }
+.disk-bar i { display: block; height: 100%; transition: width .3s ease; }
 .disk-bar .games, .legend-dot.games::before { background: var(--soft); }
-.disk-bar .other, .legend-dot.other::before { background: #4a5164; }
+.disk-bar .freed, .legend-dot.freed::before { background: var(--bad); }
+.disk-bar .other, .legend-dot.other::before { background: #59617a; }
 .legend-dot { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
 .legend-dot::before { content: ''; width: 9px; height: 9px; border-radius: 50%; }
 .bad-text { color: var(--bad); font-weight: 600; }
-.storage-tip { flex-direction: row; align-items: center; gap: 14px; border-color: var(--line2); background: var(--panel2); }
-.storage-list { display: flex; flex-direction: column; gap: 8px; }
-.storage-row { display: grid; grid-template-columns: minmax(0, 1fr) 220px auto; align-items: center; gap: 20px; padding: 10px 14px; border-radius: var(--r-m); background: var(--panel); border: 1px solid var(--line); }
-.storage-game { display: flex; align-items: center; gap: 14px; min-width: 0; border: 0; background: none; color: inherit; text-align: left; padding: 0; cursor: pointer; }
-.storage-game .cover { width: 46px; border-radius: var(--r-s); flex: none; }
-.storage-game > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.storage-game b { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.storage-game small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.storage-size { display: flex; flex-direction: column; gap: 6px; }
+/* Déborde de l'écart entre deux cases (6 px) : la dernière finit au bord de la page. */
+.mosaic { position: relative; margin-right: -6px; }
+.mosaic-tile { position: absolute; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: hsl(var(--h) 25% 20%); color: var(--white); text-align: left; transition: left .35s ease, top .35s ease, width .35s ease, height .35s ease; }
+.mosaic-tile img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; transition: filter .15s; }
+.mosaic-tile:hover img { filter: brightness(1.15); }
+.mosaic-label { position: absolute; inset: auto 0 0; padding: 32px 12px 10px; display: flex; flex-direction: column; gap: 2px; background: linear-gradient(transparent, rgb(from var(--night) r g b / .92) 60%); }
+.mosaic-label b { font-family: var(--display); font-size: 14px; }
+.mosaic-tile.big .mosaic-label b { font-size: 20px; }
+.mosaic-label span { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mosaic-label small { font-size: 13px; color: var(--soft); }
+.mosaic-tile.on { box-shadow: 0 0 0 3px var(--bad); z-index: 1; }
+.mosaic-tile.on img { filter: brightness(.55); }
+.mosaic-tile:focus-visible { z-index: 2; }
+.mosaic-check { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--bad); color: var(--bad-bg); }
+.storage-bar { position: sticky; bottom: 16px; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; min-height: 68px; padding: 13px 16px 13px 24px; border-radius: var(--r-l); background: var(--panel3); border: 1px solid var(--line2); box-shadow: var(--shadow-pop); font-size: 16px; color: var(--soft); }
+@media (prefers-reduced-motion: reduce) { .mosaic-tile, .disk-bar i { transition: none; } }
 
 /* ---------- Paramètres : recherche et sous-sections ---------- */
 /* Collée à 12 px du haut, sur une bande de la couleur du fond : le texte qui défile disparaît net au-dessus du champ. */
@@ -468,11 +478,17 @@ button.disk:hover { border-color: var(--line2); background: var(--panel2); }
 .city-body { display: flex; flex-wrap: wrap; gap: 16px; }
 .city-stage {
   position: relative; flex: 999 1 520px; min-width: 0; height: 560px; overflow: hidden; border-radius: var(--r-m);
-  background: radial-gradient(ellipse 90% 70% at 50% 0%, #161c2c 0%, var(--bg) 70%); perspective: 2000px; perspective-origin: 50% 26%;
+  background: radial-gradient(ellipse 90% 70% at 50% 0%, #161c2c 0%, var(--bg) 70%);
   --sep: #0d1017;
   --pat-v: repeating-linear-gradient(0deg, var(--sep) 0 3px, transparent 3px 8.8px), repeating-linear-gradient(90deg, var(--sep) 0 5px, transparent 5px 14px), repeating-linear-gradient(90deg, transparent 0 28px, rgb(13 16 23 / .85) 28px 42px), repeating-linear-gradient(0deg, transparent 0 26.4px, rgb(13 16 23 / .7) 26.4px 35.2px);
   --pat-h: repeating-linear-gradient(90deg, var(--sep) 0 3px, transparent 3px 8.8px), repeating-linear-gradient(0deg, var(--sep) 0 5px, transparent 5px 14px), repeating-linear-gradient(0deg, transparent 0 28px, rgb(13 16 23 / .85) 28px 42px), repeating-linear-gradient(90deg, transparent 0 26.4px, rgb(13 16 23 / .7) 26.4px 35.2px);
 }
+/* Zoom et déplacement : la scène 3D entière est agrandie, la perspective reste la même. */
+.city-view { position: absolute; inset: 0; transform-origin: 0 0; perspective: 2000px; perspective-origin: 50% 26%; transition: transform .18s ease-out; }
+.city-stage.zoomed { cursor: grab; }
+.city-stage.grabbing, .city-stage.grabbing .city-bld { cursor: grabbing; }
+.city-stage.grabbing .city-view { transition: none; }
+.city-stage { user-select: none; }
 .city-stage.shake { animation: city-shake .6s ease-out; }
 @keyframes city-shake { 20% { transform: translate(-7px, 3px); } 40% { transform: translate(6px, -4px); } 60% { transform: translate(-4px, 2px); } 80% { transform: translate(3px, -1px); } }
 .city-cam { position: absolute; left: 50%; top: 53%; width: 0; height: 0; transform-style: preserve-3d; transition: transform .8s cubic-bezier(.2, .8, .2, 1); }
@@ -526,5 +542,5 @@ button.disk:hover { border-color: var(--line2); background: var(--panel2); }
 .city-panel p { margin: 0; padding-top: 10px; border-top: 1px solid rgb(255 255 255 / .08); font-size: 14px; line-height: 1.5; color: var(--soft); }
 @media (prefers-reduced-motion: reduce) {
   .city-stage.shake, .city-beacon, .city-dust i { animation: none; }
-  .city-cam, .city-bld, .city-wall, .city-roof, .city-beacon, .city-label { transition: none; }
+  .city-view, .city-cam, .city-bld, .city-wall, .city-roof, .city-beacon, .city-label { transition: none; }
 }

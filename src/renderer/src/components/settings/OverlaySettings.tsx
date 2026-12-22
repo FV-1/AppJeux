@@ -61,12 +61,12 @@ export function OverlayDisplay() {
         Affichage
       </h2>
       <p className="muted" style={{ margin: 0 }}>
-        Statistiques en direct par-dessus le jeu, sans prendre le clavier ni la souris.
+        Statistiques par-dessus le jeu. Invisible si le jeu est en plein écran exclusif : choisis « fenêtré sans bordure ».
       </p>
       <div className="check-row" style={{ cursor: 'default' }}>
         <span>
           Raccourci
-          <small>Affiche ou masque l'overlay, même pendant une partie. Retour arrière : aucun raccourci.</small>
+          <small>Marche aussi en pleine partie. Retour arrière pour le supprimer.</small>
         </span>
         <span className="row" style={{ gap: 10 }}>
           <HotkeyInput value={s.overlayHotkey} onChange={(v) => set({ overlayHotkey: v })} />
@@ -77,8 +77,7 @@ export function OverlayDisplay() {
       </div>
       <label className="check-row">
         <span>
-          Afficher au lancement d'un jeu
-          <small>Masqué à la fin de la partie.</small>
+          Afficher automatiquement pendant les parties
         </span>
         <input type="checkbox" className="toggle" checked={s.overlayAutoShow} onChange={(e) => set({ overlayAutoShow: e.target.checked })} />
       </label>
@@ -136,11 +135,6 @@ export function OverlayDisplay() {
           ]}
         />
       </div>
-      <details className="settings-more" style={{ marginTop: 12 }}>
-        <summary>Limites et performances</summary>
-        <p>Mesures des compteurs de Windows (comme le Gestionnaire des tâches), une fois par seconde, uniquement quand l'overlay est affiché : environ 0,1 % du processeur.</p>
-        <p>L'overlay passe devant les jeux en fenêtré et en plein écran fenêtré (sans bordure), pas devant le plein écran exclusif. Les températures ne sont pas disponibles : Windows ne les fournit pas sans outil du fabricant.</p>
-      </details>
     </>
   )
 }
@@ -170,8 +164,10 @@ export function OverlayFps() {
         </h2>
         {status && (ready ? <span className="pill ok">Active</span> : <span className="pill" style={{ background: 'var(--panel3)', color: 'var(--muted)' }}>{status.pendingLogon ? 'Reconnexion à Windows nécessaire' : 'À activer'}</span>)}
       </div>
+      {/* Tout est prêt : les deux étapes n'ont plus rien à demander. */}
+      {status && !ready && <>
       <p className="muted" style={{ margin: 0 }}>
-        FPS, temps d'image, minimum, maximum, moyenne, 1 % et 0,1 % low, mesurés par PresentMon, l'outil open source d'Intel.
+        Mesurés par PresentMon, l'outil open source d'Intel. Rien n'est injecté dans le jeu : sans risque pour les anti-triche.
       </p>
       <div className="check-row" style={{ cursor: 'default' }}>
         <span>
@@ -197,12 +193,7 @@ export function OverlayFps() {
           {status?.allowed ? 'Autorisé' : 'Autoriser'}
         </button>
       </div>
-      <details className="settings-more" style={{ marginTop: 12 }}>
-        <summary>Comment ça marche</summary>
-        <p>PresentMon lit les événements d'affichage de Windows (ETW) : rien n'est injecté dans le jeu, sans risque pour les anti-triche. Il ne tourne que pendant une partie, quand l'overlay est affiché avec au moins un élément de FPS.</p>
-        <p>Windows réserve ces événements aux administrateurs et au groupe « Utilisateurs du journal de performances » : AppJeux t'y ajoute après une demande d'autorisation de Windows, plutôt que de tourner en administrateur.</p>
-        <p>Minimum, maximum et moyenne : FPS de chaque seconde depuis l'affichage de l'overlay. 1 % et 0,1 % low : FPS des 1 % et 0,1 % d'images les plus lentes.</p>
-      </details>
+      </>}
     </>
   )
 }
@@ -217,9 +208,6 @@ export function OverlayItems() {
       <h2 className="card-title" style={{ marginBottom: 6 }}>
         Éléments affichés
       </h2>
-      <p className="muted" style={{ margin: 0 }}>
-        Choisis ce que montre l'overlay, et pour les valeurs suivies dans le temps : un nombre ou un graphique.
-      </p>
       {OVERLAY_ITEMS.map(([key, label, graphable]) => (
         <div key={key} className="check-row" style={{ cursor: 'default' }}>
           <span>{label}</span>

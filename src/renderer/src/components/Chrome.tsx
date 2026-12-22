@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { DiscoverItem } from '@shared/types'
 import { useApp, type Route } from '../lib/app'
 import { displayName, playtime, size } from '../lib/format'
 import { refreshDisks, useHardware } from './FicheParts'
 import { Icon, type IconName } from './Icon'
 import logo from '../assets/logo.svg'
-import { collectionGames, matchesSearch } from '../lib/libraryFacets'
+import { collectionGames } from '../lib/libraryFacets'
+import { quickSearch } from '../lib/quickSearch'
 import { visual } from '../lib/visual'
 import { Cover } from './common'
 
@@ -16,16 +18,20 @@ export function TitleBar() {
   const input = useRef<HTMLInputElement>(null)
   const running = state.running ? game(state.running.gameId) : undefined
 
-  // Recherche rapide : les jeux qui correspondent (nom d'abord, puis genres, studios, collections, notes).
-  const term = q.trim().toLowerCase()
-  const results = useMemo(() => {
-    if (!term) return []
-    const name = (n: string) => (n.startsWith(term) ? 0 : n.includes(term) ? 1 : 2)
-    return state.games
-      .filter((g) => matchesSearch(g, term, state.collections))
-      .sort((a, b) => name(displayName(a).toLowerCase()) - name(displayName(b).toLowerCase()) || (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0))
-      .slice(0, 7)
-  }, [term, state.games, state.collections])
+  // Catalogue de Découvrir : lu à la première recherche seulement, puis tenu à jour.
+  const [discover, setDiscover] = useState<DiscoverItem[]>([])
+  const [wanted, setWanted] = useState(false)
+  useEffect(() => {
+    if (!wanted) return
+    void window.api.discoverState().then((d) => setDiscover(d.items), () => undefined)
+    return window.api.onDiscover((d) => setDiscover(d.items))
+  }, [wanted])
+
+  const term = q.trim()
+  const results = useMemo(
+    () => quickSearch(term, { games: state.games, collections: state.collections, discover, steam: state.steam.games }),
+    [term, state.games, state.collections, state.steam.games, discover]
+  )
   useEffect(() => setActive(0), [term])
 
   const close = () => {
@@ -35,14 +41,14 @@ export function TitleBar() {
   }
   /** Entrée : ouvre la Fiche choisie ; Ctrl + Entrée : lance le jeu ; dernière ligne : tous les résultats. */
   const choose = (i: number, launch = false) => {
-    const g = results[i]
-    if (!g) {
+    const r = results[i]
+    if (!r) {
       go({ page: 'library', query: q })
       close()
       return
     }
-    if (launch && !g.missing && !state.running) void run(window.api.launch(g.id))
-    else go({ page: 'game', id: g.id })
+    if (launch && r.game && !r.game.missing && !state.running) void run(window.api.launch(r.game.id))
+    else go(r.route)
     close()
   }
 
@@ -79,7 +85,10 @@ export function TitleBar() {
             aria-label="Rechercher un jeu"
             placeholder="Aller à un jeu…"
             value={q}
-            onFocus={() => setOpen(true)}
+            onFocus={() => {
+              setOpen(true)
+              setWanted(true)
+            }}
             onBlur={() => setTimeout(() => setOpen(false), 150)}
             onChange={(e) => {
               setQ(e.target.value)
@@ -100,9 +109,9 @@ export function TitleBar() {
         </label>
         {open && term && (
           <div className="quick-results fade-in" id="quick-results" role="listbox" aria-label="Jeux trouvés">
-            {results.map((g, i) => (
+            {results.map((r, i) => (
               <button
-                key={g.id}
+                key={r.key}
                 id={`quick-${i}`}
                 role="option"
                 aria-selected={i === active}
@@ -111,12 +120,12 @@ export function TitleBar() {
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={(e) => choose(i, e.ctrlKey)}
               >
-                <Cover src={visual(g, 'cover')} title={displayName(g)} missing={g.missing} />
+                <Cover src={r.game ? visual(r.game, 'cover') : r.cover} fallback={r.fallback} title={r.title} missing={r.game?.missing} />
                 <span className="grow">
-                  <b>{displayName(g)}</b>
-                  <small className="muted">{g.playtimeSec ? playtime(g.playtimeSec) : 'Jamais joué'}</small>
+                  <b>{r.title}</b>
+                  <small className="muted">{r.from ?? (r.game?.playtimeSec ? playtime(r.game.playtimeSec) : 'Jamais joué')}</small>
                 </span>
-                {i === active && !g.missing && <kbd title="Ctrl + Entrée pour lancer">Ctrl ↵ Jouer</kbd>}
+                {i === active && r.game && !r.game.missing && <kbd title="Ctrl + Entrée pour lancer">Ctrl ↵ Jouer</kbd>}
               </button>
             ))}
             <button

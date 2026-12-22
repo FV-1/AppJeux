@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import type { Game } from '@shared/types'
 import { useApp } from '../lib/app'
-import { cityLayout, cityLine, FOOT, PLOT } from '../lib/city'
+import { cityLayout, cityLine, FOOT, FULL_VIEW, MAX_ZOOM, panView, PLOT, zoomView } from '../lib/city'
 import { ago, displayName, playtime, size } from '../lib/format'
 import { visual } from '../lib/visual'
 import { uninstallGame, uninstallPrompt } from '../lib/uninstall'
@@ -76,8 +76,63 @@ export function DiskCity() {
   const [orbit, setOrbit] = useState({ x: 0, y: 0 })
   const raf = useRef(0)
   useEffect(() => () => cancelAnimationFrame(raf.current), [])
+
+  // Zoom : molette (vers le curseur), boutons ou double-clic ; glisser déplace la vue une fois zoomée.
+  const [view, setView] = useState(FULL_VIEW)
+  const viewRef = useRef(view)
+  viewRef.current = view
+  const [grabbing, setGrabbing] = useState(false)
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null)
+  const zoomAt = (factor: number, clientX?: number, clientY?: number) => {
+    const r = stage.current?.getBoundingClientRect()
+    if (!r) return
+    setView((v) => zoomView(v, factor, clientX === undefined ? r.width / 2 : clientX - r.left, clientY === undefined ? r.height / 2 : clientY - r.top, r.width, r.height))
+  }
+  const hasCity = buildings.length > 0
+  useEffect(() => {
+    const el = stage.current
+    if (!el) return
+    let scrolledAt = 0
+    const onScroll = () => void (scrolledAt = Date.now())
+    const onWheel = (e: WheelEvent) => {
+      const zoomed = viewRef.current.z > 1
+      // Ville entière : la page défile quand on dézoome, ou quand on passait déjà sur la ville en défilant.
+      if (!zoomed && (e.deltaY >= 0 || (!e.ctrlKey && Date.now() - scrolledAt < 350))) return
+      e.preventDefault()
+      zoomAt(Math.exp(-e.deltaY * 0.0018), e.clientX, e.clientY)
+    }
+    // Fenêtre redimensionnée : la vue reste dans le cadre.
+    const onResize = () => setView((v) => panView(v, 0, 0, el.clientWidth, el.clientHeight))
+    const main = document.querySelector('.main')
+    main?.addEventListener('scroll', onScroll, { passive: true })
+    el.addEventListener('wheel', onWheel, { passive: false })
+    window.addEventListener('resize', onResize)
+    return () => {
+      main?.removeEventListener('scroll', onScroll)
+      el.removeEventListener('wheel', onWheel)
+      window.removeEventListener('resize', onResize)
+    }
+  }, [hasCity])
+
   const move = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (reduce) return
+    const d = drag.current
+    if (d && e.buttons & 1) {
+      const dx = e.clientX - d.x
+      const dy = e.clientY - d.y
+      if (!d.moved && Math.hypot(dx, dy) < 5) return
+      if (!d.moved) {
+        d.moved = true
+        setGrabbing(true)
+        e.currentTarget.setPointerCapture(e.pointerId)
+      }
+      d.x = e.clientX
+      d.y = e.clientY
+      const el = e.currentTarget
+      setView((v) => panView(v, dx, dy, el.clientWidth, el.clientHeight))
+      return
+    }
+    // Zoomée, la ville ne pivote plus avec la souris : l'immeuble visé resterait insaisissable.
+    if (reduce || view.z > 1) return
     const r = e.currentTarget.getBoundingClientRect()
     const next = { x: ((e.clientX - r.left) / r.width) * 2 - 1, y: ((e.clientY - r.top) / r.height) * 2 - 1 }
     if (!raf.current) raf.current = requestAnimationFrame(() => ((raf.current = 0), setOrbit(next)))
@@ -105,9 +160,22 @@ export function DiskCity() {
       <div className="st-head city-head">
         <div>
           <h2 className="card-title">La ville de ton disque dur</h2>
-          <span className="st-sub">Un immeuble par jeu installé, 1 étage pour 2 Go. Les fenêtres s'allument quand tu y joues.</span>
+          <span className="st-sub">Un immeuble par jeu installé, 1 étage pour 2 Go. Les fenêtres s'allument quand tu y joues. Molette pour zoomer, glisser pour te déplacer.</span>
         </div>
         <div className="row" style={{ gap: 8 }}>
+          {view.z > 1 && (
+            <button className="btn btn-sm" onClick={() => setView(FULL_VIEW)}>
+              Ville entière
+            </button>
+          )}
+          <button className="btn btn-sm btn-icon" aria-label="Dézoomer" title="Dézoomer" disabled={view.z <= 1} onClick={() => zoomAt(1 / 1.6)}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M5 12h14" />
+            </svg>
+          </button>
+          <button className="btn btn-sm btn-icon" aria-label="Zoomer" title="Zoomer (ou molette sur la ville)" disabled={view.z >= MAX_ZOOM} onClick={() => zoomAt(1.6)}>
+            <Icon name="plus" size={16} />
+          </button>
           <button className="btn btn-sm btn-icon" aria-label="Tourner la ville vers la gauche" onClick={() => setRot((r) => r - 90)}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" />
@@ -121,7 +189,27 @@ export function DiskCity() {
         </div>
       </div>
       <div className="city-body">
-        <div ref={stage} className={'city-stage' + (shake ? ' shake' : '')} onPointerMove={move} onPointerLeave={() => setOrbit({ x: 0, y: 0 })}>
+        <div
+          ref={stage}
+          className={'city-stage' + (shake ? ' shake' : '') + (view.z > 1 ? ' zoomed' : '') + (grabbing ? ' grabbing' : '')}
+          onPointerMove={move}
+          onPointerLeave={() => view.z === 1 && setOrbit({ x: 0, y: 0 })}
+          onPointerDown={(e) => {
+            drag.current = e.button === 0 && view.z > 1 ? { x: e.clientX, y: e.clientY, moved: false } : null
+          }}
+          onPointerUp={() => setGrabbing(false)}
+          onPointerCancel={() => {
+            drag.current = null
+            setGrabbing(false)
+          }}
+          onClickCapture={(e) => {
+            // Fin d'un déplacement : ce n'est pas un clic sur un immeuble.
+            if (drag.current?.moved) e.stopPropagation()
+            drag.current = null
+          }}
+          onDoubleClick={(e) => zoomAt(2, e.clientX, e.clientY)}
+        >
+          <div className="city-view" style={{ transform: `translate(${view.x.toFixed(1)}px, ${view.y.toFixed(1)}px) scale(${view.z.toFixed(3)})` }}>
           <div className="city-cam" style={{ transform: `rotateX(${tilt.toFixed(2)}deg) rotateZ(${turn.toFixed(2)}deg) scale3d(${scale}, ${scale}, ${scale})` }}>
             <i className="city-ground" style={{ width: cols * PLOT + 40, height: rows * PLOT + 40 }} />
             {buildings.map((b, i) => {
@@ -158,7 +246,7 @@ export function DiskCity() {
                     </i>
                   )}
                   {(on || id === hover) && !ghost && (
-                    <span className="city-label" style={{ transform: `translateZ(${h + 18}px) ${facing} scale(${(1 / scale).toFixed(3)}) translate(-50%, -100%)` }}>
+                    <span className="city-label" style={{ transform: `translateZ(${h + 18}px) ${facing} scale(${(1 / scale / view.z).toFixed(3)}) translate(-50%, -100%)` }}>
                       {displayName(b.game)}
                       <small>{size(b.game.sizeBytes)}</small>
                     </span>
@@ -166,6 +254,7 @@ export function DiskCity() {
                 </button>
               )
             })}
+          </div>
           </div>
           <div className="city-hud">
             <div>

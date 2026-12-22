@@ -19,29 +19,15 @@ export function Controller() {
         Manette
       </h2>
       <p className="muted" style={{ margin: 0 }}>
-        Le mode manette s'ouvre avec le bouton manette de la barre de titre, ou ☰ sur la manette.
+        Mode manette : bouton en haut à droite, ou ☰ sur la manette.
       </p>
       <h3 className="sub-sec">Vibrations et sons</h3>
-      <label className="check-row">
+      <div className="check-row" style={{ cursor: 'default' }}>
         <span>
-          Vibrations de la manette
-          <small>Navigation, validation et lancement d'un jeu. Manettes Xbox, et PlayStation en USB.</small>
+          Vibrations
+          <small>Manettes Xbox, et PlayStation en USB.</small>
         </span>
-        <input type="checkbox" className="toggle" checked={s.padRumble} onChange={(e) => run(window.api.updateSettings({ padRumble: e.target.checked }))} />
-      </label>
-      <div className="check-row" style={{ cursor: 'default', opacity: s.padRumble ? 1 : 0.5 }}>
-        <span>Intensité des vibrations</span>
         <span className="row" style={{ gap: 10 }}>
-          <Select
-            ariaLabel="Intensité des vibrations"
-            width={170}
-            value={String(RUMBLE_LEVELS.find(([x]) => x === s.padRumbleStrength)?.[0] ?? 1)}
-            onChange={(v) => {
-              void run(window.api.updateSettings({ padRumbleStrength: Number(v) }))
-              void haptic('select', Number(v))
-            }}
-            options={RUMBLE_LEVELS.map(([x, label]) => ({ value: String(x), label }))}
-          />
           <button
             className="btn btn-sm"
             disabled={testing || !s.padRumble}
@@ -54,38 +40,38 @@ export function Controller() {
           >
             Tester
           </button>
+          <Select
+            ariaLabel="Vibrations"
+            width={170}
+            value={s.padRumble ? String(RUMBLE_LEVELS.find(([x]) => x === s.padRumbleStrength)?.[0] ?? 1) : 'off'}
+            onChange={(v) => {
+              if (v === 'off') return void run(window.api.updateSettings({ padRumble: false }))
+              void run(window.api.updateSettings({ padRumble: true, padRumbleStrength: Number(v) }))
+              void haptic('select', Number(v))
+            }}
+            options={[{ value: 'off', label: 'Désactivées' }, ...RUMBLE_LEVELS.map(([x, label]) => ({ value: String(x), label }))]}
+          />
         </span>
       </div>
-      <label className="check-row">
-        Sons de navigation
-        <input type="checkbox" className="toggle" checked={s.padSounds} onChange={(e) => run(window.api.updateSettings({ padSounds: e.target.checked }))} />
-      </label>
-      <div className="check-row" style={{ cursor: 'default', opacity: s.padSounds ? 1 : 0.5 }}>
-        <span>
-          Son de navigation
-          <small>Timbre joué en se déplaçant et en validant dans le mode manette.</small>
-        </span>
-        <span className="row" style={{ gap: 10 }}>
-          <Select
-            ariaLabel="Son de navigation"
-            width={170}
-            value={s.padSoundTheme}
-            onChange={(v) => {
-              void run(window.api.updateSettings({ padSoundTheme: v, padSounds: true }))
-              sfx('select', true, v)
-            }}
-            options={SOUND_THEMES.map(([value, label]) => ({ value, label }))}
-          />
-          <button className="btn btn-sm" onClick={() => sfx('move', true, s.padSoundTheme)}>
-            Écouter
-          </button>
-        </span>
+      <div className="check-row" style={{ cursor: 'default' }}>
+        <span>Sons de navigation</span>
+        <Select
+          ariaLabel="Sons de navigation"
+          width={170}
+          value={s.padSounds ? s.padSoundTheme : 'off'}
+          onChange={(v) => {
+            if (v === 'off') return void run(window.api.updateSettings({ padSounds: false }))
+            void run(window.api.updateSettings({ padSoundTheme: v as S['padSoundTheme'], padSounds: true }))
+            sfx('select', true, v as S['padSoundTheme'])
+          }}
+          options={[{ value: 'off', label: 'Désactivés' }, ...SOUND_THEMES.map(([value, label]) => ({ value: value as string, label }))]}
+        />
       </div>
       <h3 className="sub-sec">Icônes et lumière</h3>
       <div className="check-row" style={{ cursor: 'default' }}>
         <span>
           Icônes des boutons
-          <small>Automatique : ✕ ○ □ △ avec une manette PlayStation, A B X Y sinon.</small>
+          <small>Automatique : selon la manette branchée.</small>
         </span>
         <Select
           ariaLabel="Icônes des boutons"
@@ -102,7 +88,7 @@ export function Controller() {
       <label className="check-row">
         <span>
           Barre lumineuse aux couleurs du jeu
-          <small>DualSense en USB : la lumière prend la couleur de la jaquette sélectionnée.</small>
+          <small>DualSense en USB.</small>
         </span>
         <input type="checkbox" className="toggle" checked={s.padLightbar} onChange={(e) => run(window.api.updateSettings({ padLightbar: e.target.checked }))} />
       </label>
@@ -110,7 +96,7 @@ export function Controller() {
       <div className="check-row" style={{ cursor: 'default' }}>
         <span>
           Zone morte des sticks
-          <small>À augmenter si la sélection bouge toute seule (stick qui dérive).</small>
+          <small>À augmenter si la sélection bouge toute seule.</small>
         </span>
         <Select
           ariaLabel="Zone morte des sticks"
@@ -123,7 +109,7 @@ export function Controller() {
       <label className="check-row">
         <span>
           Gâchette R2 adaptative au lancement
-          <small>DualSense en USB : la gâchette résiste pendant quelques secondes quand un jeu démarre.</small>
+          <small>DualSense en USB : elle résiste quelques secondes.</small>
         </span>
         <span className="row" style={{ gap: 10 }}>
           <button className="btn btn-sm" onClick={(e) => (e.preventDefault(), void testTriggers(toast))}>
@@ -134,10 +120,7 @@ export function Controller() {
       </label>
       <h3 className="sub-sec">Mode manette</h3>
       <div className="check-row" style={{ cursor: 'default' }}>
-        <span>
-          Thème du mode manette
-          <small>PS5 : rangée de tuiles carrées, image du jeu en plein écran, centre de contrôle en bas de l'écran et sons de console.</small>
-        </span>
+        <span>Thème</span>
         <Select
           ariaLabel="Thème du mode manette"
           width={170}
@@ -151,8 +134,8 @@ export function Controller() {
       </div>
       <div className="check-row" style={{ cursor: 'default' }}>
         <span>
-          Taille de l'interface du mode manette
-          <small>Automatique : l'écran est ramené à 1080 de haut, comme sur une télévision. 100 % : la résolution réelle de l'écran.</small>
+          Taille de l'interface
+          <small>Automatique : comme sur une télévision.</small>
         </span>
         <Select
           ariaLabel="Taille de l'interface du mode manette"
@@ -163,7 +146,7 @@ export function Controller() {
         />
       </div>
       <div className="check-row" style={{ cursor: 'default' }}>
-        <span>Économiseur d'écran du mode manette</span>
+        <span>Économiseur d'écran</span>
         <Select
           ariaLabel="Économiseur d'écran"
           width={170}
@@ -175,7 +158,7 @@ export function Controller() {
       <label className="check-row">
         <span>
           Démarrer Windows en mode manette
-          <small>AppJeux s'ouvre à l'ouverture de session, directement en plein écran manette, comme une console.</small>
+          <small>AppJeux s'ouvre en plein écran avec Windows, comme une console.</small>
         </span>
         <input type="checkbox" className="toggle" checked={s.padStartup} onChange={(e) => run(window.api.updateSettings({ padStartup: e.target.checked }))} />
       </label>

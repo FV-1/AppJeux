@@ -213,12 +213,12 @@ export function SavesSettings() {
         Sauvegardes des parties
       </h2>
       <p className="muted" style={{ margin: '0 0 6px', fontSize: 14 }}>
-        Les fichiers de sauvegarde de tes jeux sont copiés après chaque partie, au démarrage et toutes les 6 heures, seulement quand ils ont changé. Journaux, caches et vidéos sont laissés de côté. Chaque jeu se règle dans sa fiche, onglet Sauvegardes.
+        Ta progression dans chaque jeu. Restauration et détail dans la fiche du jeu, onglet Sauvegardes.
       </p>
       <label className="check-row">
         <span>
-          Sauvegarder les parties automatiquement
-          <small>Une version par changement ; « Sauvegarder » dans la fiche d'un jeu marche toujours.</small>
+          Sauvegarder automatiquement
+          <small>Après chaque partie, au démarrage et toutes les 6 heures.</small>
         </span>
         <input type="checkbox" className="toggle" checked={s.savesBackup !== false} onChange={(e) => run(window.api.updateSettings({ savesBackup: e.target.checked }))} />
       </label>
@@ -226,7 +226,7 @@ export function SavesSettings() {
         <span>
           Dossier des copies
           <small className="mono selectable path">{sum?.folder ?? '…'}</small>
-          <small>Sur un autre disque, ou dans un dossier Google Drive ou OneDrive, elles survivent aussi à une panne du disque.</small>
+          <small>Un autre disque ou un dossier Google Drive / OneDrive les protège d'une panne.</small>
         </span>
         <span className="row" style={{ gap: 8 }}>
           <button className="btn btn-sm" onClick={async () => void ((await run(window.api.savesChooseFolder())) && load())}>
@@ -238,10 +238,7 @@ export function SavesSettings() {
         </span>
       </div>
       <div className="check-row" style={{ cursor: 'default' }}>
-        <span>
-          Versions gardées par jeu
-          <small>Les plus anciennes sont retirées.</small>
-        </span>
+        <span>Versions gardées par jeu</span>
         <Select
           ariaLabel="Versions gardées par jeu"
           width={170}

@@ -50,16 +50,10 @@ export function VirusTotalSettings() {
     finally { setBusy(false) }
   }
   return <>
-    <h2 className="card-title">VirusTotal</h2>
-    <p className="muted" style={{ margin: 0 }}>Vérifie les archives avant leur extraction.</p>
-    <p role="status" style={{ margin: 0 }}>{configured ? 'Clé configurée · stockée avec le chiffrement Windows' : 'Aucune clé configurée · vérification VirusTotal inactive'}</p>
-    <label className="field">Clé API personnelle<input className="input" type="password" autoComplete="off" spellCheck={false} value={key} placeholder={configured ? 'Nouvelle clé pour remplacer la clé existante' : 'Colle ta clé VirusTotal ici'} onChange={e => setKey(e.target.value)} /></label>
+    <div className="row between"><h2 className="card-title">VirusTotal</h2>{configured ? <span className="pill ok" role="status">Clé enregistrée</span> : <span className="pill" role="status" style={{ background: 'var(--panel3)', color: 'var(--muted)' }}>Aucune clé</span>}</div>
+    <p className="muted" style={{ margin: 0 }}>Vérifie les archives téléchargées avant de les extraire.</p>
+    <label className="field">Clé API personnelle<input className="input" type="password" autoComplete="off" spellCheck={false} value={key} placeholder={configured ? 'Remplacer la clé' : 'Colle ta clé ici'} onChange={e => setKey(e.target.value)} /></label>
     <div className="row wrap"><button className="btn btn-primary" disabled={busy || !key.trim()} onClick={() => save(key)}>Enregistrer la clé</button>{configured && <button className="btn" disabled={busy} onClick={() => save('')}>Supprimer la clé</button>}<button className="btn" onClick={() => run(window.api.openExternal('https://www.virustotal.com/gui/my-apikey'))}>Obtenir ma clé API</button></div>
-    <label className="check-row"><span>Vérifier automatiquement avant extraction<small>Avec une clé configurée, les archives signalées, inconnues ou non vérifiées restent en attente.</small></span><input className="toggle" type="checkbox" checked={state.settings.virusTotalAutoCheck} onChange={e => run(window.api.updateSettings({ virusTotalAutoCheck: e.target.checked }))} /></label>
-    <details className="settings-more"><summary>Limites et confidentialité</summary>
-      <p>La recherche transmet seulement l’empreinte SHA-256 de l’archive. Aucun verdict ne garantit qu’un fichier est sûr.</p>
-      <p>L’API publique est gratuite pour un usage personnel non commercial : 4 requêtes/minute et 500/jour. Les envois manuels sont limités à 650 Mo et leur contenu peut être partagé par VirusTotal. Pour une grosse archive inconnue, aucun verdict ne peut être déduit.</p>
-      <p>L’intégrité de décompression est contrôlée pendant l’extraction (CRC selon le format). Une erreur de décompression empêche l’ajout automatique.</p>
-    </details>
+    <label className="check-row"><span>Vérifier automatiquement avant extraction<small>Une archive signalée ou inconnue reste en attente. Seule son empreinte est envoyée, jamais le fichier.</small></span><input className="toggle" type="checkbox" checked={state.settings.virusTotalAutoCheck} onChange={e => run(window.api.updateSettings({ virusTotalAutoCheck: e.target.checked }))} /></label>
   </>
 }
