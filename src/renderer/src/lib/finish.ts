@@ -28,7 +28,7 @@ export function remaining(g: Game): number | undefined {
 
 /**
  * Jeux en cours (commencés ou marqués « En cours »), plus ceux d'une collection « À finir » ; ni terminés, ni
- * abandonnés, ni sans fin. Les plus proches de la fin d'abord.
+ * en pause, ni abandonnés, ni sans fin. Les plus proches de la fin d'abord.
  */
 export function toFinish(games: Game[], collections: { id: string; name: string }[]): Game[] {
   const finishIds = new Set(collections.filter((c) => /finir/i.test(c.name)).map((c) => c.id))
@@ -36,11 +36,24 @@ export function toFinish(games: Game[], collections: { id: string; name: string 
     .filter((g) => {
       if (g.missing) return false
       const s = statusOf(g)
-      if (s === 'finished' || s === 'completed' || s === 'dropped') return false
+      if (s === 'finished' || s === 'completed' || s === 'dropped' || s === 'paused') return false
       const listed = g.collectionIds?.some((id) => finishIds.has(id))
       return listed || (s === 'playing' && !isEndless(g))
     })
     .sort((a, b) => (remaining(a) ?? Infinity) - (remaining(b) ?? Infinity) || (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0))
+}
+
+const ASK_AFTER = 30 * 86_400_000
+
+/**
+ * Jeu « En cours » auquel on n'a plus touché depuis un mois : l'Accueil demande s'il est terminé ou en pause. Pas pour
+ * un jeu sans fin ni un simple essai (moins d'une demi-heure). Le dernier joué d'abord : c'est celui dont on se souvient.
+ */
+export function statusToAsk(games: Game[], runningId?: string, now = Date.now()): Game | undefined {
+  return games
+    .filter((g) => !g.missing && g.id !== runningId && statusOf(g) === 'playing' && !isEndless(g) && g.playtimeSec >= 1800)
+    .filter((g) => g.lastPlayedAt && now - Math.max(g.lastPlayedAt, g.statusAskedAt ?? 0) > ASK_AFTER)
+    .sort((a, b) => b.lastPlayedAt! - a.lastPlayedAt!)[0]
 }
 
 export function remainingText(g: Game): string {

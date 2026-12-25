@@ -7,6 +7,7 @@ import { useApp } from '../lib/app'
 import { remainingText, toFinish } from '../lib/finish'
 import { ago, displayName, hue, playtime, size } from '../lib/format'
 import { GameTile, Logo, PlayButton } from '../components/common'
+import { StatusQuestion } from '../components/StatusQuestion'
 import { Icon } from '../components/Icon'
 import { ScrollRow, SeeAll } from '../components/ScrollRow'
 import { heroOf, useBrightHero, useHero } from '../lib/visual'
@@ -80,6 +81,8 @@ export function Home() {
           </div>
         </div>
       </section>
+
+      <StatusQuestion games={games} />
 
       {played.length > 1 && (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>

@@ -107,4 +107,22 @@ describe('Parties lancées hors d’AppJeux (journaux Riot)', () => {
     expect(library.addOutsideSessions('a', [{ start: 101 * M, end: 130 * M }], 'riot')).toBe(0)
     expect(library.game('a').sessions).toEqual([])
   })
+
+  it('jeu en pause auquel on rejoue : il repasse « En cours »', () => {
+    mocks.load.mockReturnValue(data())
+    const library = new Library()
+    library.updateGame('a', { status: 'paused' })
+    library.addOutsideSessions('a', [{ start: 10 * M, end: 70 * M }], 'riot')
+    expect(library.game('a').status).toBeUndefined()
+  })
+
+  it('parties de VALORANT : seules les nouvelles s’ajoutent, dans l’ordre', () => {
+    mocks.load.mockReturnValue(data())
+    const library = new Library()
+    const m = (id: string, end: number) => ({ id, start: end - 1, end, map: 'Jam', mode: 'Bomb' })
+    expect(library.addValorantMatches('a', [m('2', 20)])).toBe(1)
+    expect(library.addValorantMatches('a', [m('1', 10), m('2', 20)])).toBe(1)
+    expect(library.game('a').valorantMatches?.map((x) => x.id)).toEqual(['1', '2'])
+    expect(library.addValorantMatches('a', [m('1', 10)])).toBe(0)
+  })
 })

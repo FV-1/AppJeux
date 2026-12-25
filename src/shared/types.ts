@@ -334,6 +334,10 @@ export interface Game {
   rating?: number
   /** Date à laquelle le jeu a été marqué terminé (ms). */
   finishedAt?: number
+  /** « J'y joue encore » répondu à la question de l'Accueil (ms) : elle ne revient pas avant un mois. */
+  statusAskedAt?: number
+  /** Parties de VALORANT relevées dans ses journaux, de la plus ancienne à la plus récente. */
+  valorantMatches?: ValorantMatch[]
   /** Dernier calcul du Poids (ms) : recalculé au plus une fois par jour après une Session. */
   sizeAt?: number
   /** Temps de jeu relevé par Steam (calculé à l'envoi, jamais enregistré). */
@@ -354,11 +358,26 @@ export interface Game {
   saveIgnored?: string[]
 }
 
-export type GameStatus = 'todo' | 'playing' | 'finished' | 'completed' | 'dropped'
+/** Une partie de VALORANT terminée ; cartes, agents et modes sous leur nom interne (voir shared/valorant.ts). */
+export interface ValorantMatch {
+  id: string
+  start: number
+  end: number
+  map: string
+  mode: string
+  agent?: string
+  /** Absent : équipe du joueur ou gagnant inconnus (combat à mort chacun pour soi…). */
+  won?: boolean
+  /** Manches jouées, si le journal les a toutes. */
+  rounds?: number
+}
+
+export type GameStatus = 'todo' | 'playing' | 'paused' | 'finished' | 'completed' | 'dropped'
 
 export const STATUS_NAMES: Record<GameStatus, string> = {
   todo: 'À jouer',
   playing: 'En cours',
+  paused: 'En pause',
   finished: 'Terminé',
   completed: '100 %',
   dropped: 'Abandonné'
@@ -707,7 +726,7 @@ export interface AppState {
 }
 
 export type GamePatch = Partial<
-  Pick<Game, 'customName' | 'exe' | 'args' | 'cwd' | 'runAsAdmin' | 'watchProcess' | 'actions' | 'favorite' | 'folder' | 'collectionIds' | 'notes' | 'finished' | 'controllerMode' | 'rating' | 'saveFolders' | 'saveIgnored'>
+  Pick<Game, 'customName' | 'exe' | 'args' | 'cwd' | 'runAsAdmin' | 'watchProcess' | 'actions' | 'favorite' | 'folder' | 'collectionIds' | 'notes' | 'finished' | 'controllerMode' | 'rating' | 'saveFolders' | 'saveIgnored' | 'statusAskedAt'>
 > & { fiche?: Partial<Fiche>; status?: GameStatus | null }
 
 /** Un jeu de l'onglet Découvrir, rapproché de sa page Steam officielle. */

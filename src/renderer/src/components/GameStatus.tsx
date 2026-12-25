@@ -1,10 +1,11 @@
-// Statut d'un jeu (à jouer, en cours, terminé, 100 %, abandonné) et note personnelle sur 5.
+// Statut d'un jeu (à jouer, en cours, en pause, terminé, 100 %, abandonné) et note personnelle sur 5.
 import { STATUS_NAMES, statusOf, type Game, type GameStatus } from '@shared/types'
 import { useActions } from '../lib/app'
 
-export const STATUS_ORDER: GameStatus[] = ['todo', 'playing', 'finished', 'completed', 'dropped']
+export const STATUS_ORDER: GameStatus[] = ['todo', 'playing', 'paused', 'finished', 'completed', 'dropped']
 
 const DONE_MESSAGE: Partial<Record<GameStatus, string>> = {
+  paused: 'Mis en pause : il repassera « En cours » dès que tu y rejoues',
   finished: 'Marqué comme terminé',
   completed: 'Terminé à 100 %',
   dropped: 'Marqué comme abandonné : il sort de « À finir »'

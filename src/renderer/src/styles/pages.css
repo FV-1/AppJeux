@@ -549,3 +549,29 @@ button.disk:hover { border-color: var(--line2); background: var(--panel2); }
   .city-stage.shake, .city-beacon, .city-dust i { animation: none; }
   .city-view, .city-cam, .city-bld, .city-wall, .city-roof, .city-beacon, .city-label { transition: none; }
 }
+
+/* Accueil : « Terminé ou en pause ? » pour un jeu laissé de côté. */
+.status-ask { display: flex; align-items: center; justify-content: space-between; gap: 14px 24px; flex-wrap: wrap; padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--r-m); background: rgb(from var(--panel) r g b / .82); }
+.status-ask-text { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; font-size: 14px; }
+.status-ask-text .link { font-weight: 600; color: var(--text); }
+
+/* Fiche de VALORANT : parties et bilans. */
+.valo-sum { font-size: 13px; }
+.valo ul { list-style: none; margin: 0; padding: 0; }
+.valo-list li { display: grid; grid-template-columns: 72px 64px minmax(80px, 1fr) minmax(70px, 1fr) minmax(0, 1.8fr); gap: 12px; align-items: baseline; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.valo-list li:first-child { border-top: 0; }
+.valo-list b { font-weight: 600; }
+.valo .win { color: var(--ok); }
+.valo .loss { color: var(--bad); }
+.valo-score { font-variant-numeric: tabular-nums; }
+.valo-when { text-align: right; font-size: 13px; }
+.valo-more { align-self: flex-start; font-size: 13px; }
+.valo { container-type: inline-size; }
+/* Carte étroite : durée et date passent sous la partie. */
+@container (max-width: 560px) {
+  .valo-list li { grid-template-columns: 64px 56px minmax(0, 1.4fr) minmax(0, 1fr); gap: 2px 10px; }
+  .valo-when { grid-column: 3 / -1; text-align: left; }
+}
+.valo-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px 32px; border-top: 1px solid var(--line); padding-top: 16px; }
+.valo-tables h4 { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+.valo-tables li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 13px; }

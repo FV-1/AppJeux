@@ -26,6 +26,7 @@ import { normalizeGenres } from '@shared/genres'
 import { GameDownloadProgress } from '../components/GameDownloadProgress'
 import { GameSavesTab } from '../components/GameSaves'
 import { Torch } from '../components/Torch'
+import { ValorantMatches } from '../components/ValorantMatches'
 
 /** Chemin Windows qui ne se coupe qu'après un « \ » quand il passe à la ligne. */
 function PathText({ path }: { path: string }) {
@@ -409,6 +410,7 @@ function Presentation({ game: g, trailer, mediaCount, onMedia }: { game: Game; t
         />
         <MediaStrip game={g} trailer={trailer} total={mediaCount} onOpen={onMedia} />
         {g.sessions.length > 0 && <PlaytimeChart sessions={g.sessions} />}
+        {g.valorantMatches && <ValorantMatches matches={g.valorantMatches} />}
         <GameCards game={g} />
       </div>
       <aside className="fiche-aside">

@@ -4,6 +4,13 @@
 
 ## Non publié
 
+## 0.9.43 — 25/12/2026
+
+Tes parties de Valorant sur sa fiche, statut « En pause » et question sur les jeux laissés de côté.
+
+- Nouveau statut « En pause ». Si tu n'as pas touché à un jeu en cours depuis un mois, l'Accueil te demande s'il est terminé ou en pause ; un jeu en pause repasse « En cours » dès que tu y rejoues.
+- Fiche de VALORANT : tes parties avec carte, agent, score et résultat, et ton bilan par carte et par agent. Tout vient des journaux du jeu sur ton PC.
+
 ## 0.9.42 — 25/12/2026
 
 Design plus sobre : Statistiques avec ton temps de jeu en grand, fiches sans verre dépoli, fenêtres de question et interrupteurs plus discrets.

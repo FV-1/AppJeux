@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
-import { CONTROLLER_MODES, STATUS_NAMES, type AppState, type BatchOp, type CollectionRules, type EmulatedGame, type GameStatus, type Candidate, type ControllerSupport, type Game, type GamePatch, type MatchResult, type Session, type Settings, type SgdbImage, type TimeToBeat, type VisualKind } from '@shared/types'
+import { CONTROLLER_MODES, STATUS_NAMES, type AppState, type ValorantMatch, type BatchOp, type CollectionRules, type EmulatedGame, type GameStatus, type Candidate, type ControllerSupport, type Game, type GamePatch, type MatchResult, type Session, type Settings, type SgdbImage, type TimeToBeat, type VisualKind } from '@shared/types'
 import { dirSize, findExes, listSubfolders } from './files'
 import { detectPlatforms } from './platforms'
 import { colorScore, hexToOklab } from '@shared/color'
@@ -1029,6 +1029,7 @@ export class Library {
     g.playtimeSec += sec
     g.lastPlayedAt = end
     g.lastSessionSec = sec
+    this.resume(g)
     return true
   }
 
@@ -1055,11 +1056,29 @@ export class Library {
       if (!g.lastPlayedAt || end > g.lastPlayedAt) {
         g.lastPlayedAt = end
         g.lastSessionSec = sec
+        this.resume(g)
       }
       added++
     }
     if (added) this.changed()
     return added
+  }
+
+  /** Jeu en pause auquel on rejoue : retour au statut déduit du temps de jeu (« En cours »). */
+  private resume(g: Game): void {
+    if (g.status === 'paused') g.status = undefined
+  }
+
+  /** Parties de VALORANT relevées dans ses journaux : seules les nouvelles s'ajoutent. Renvoie leur nombre. */
+  addValorantMatches(gameId: string, found: ValorantMatch[]): number {
+    const g = this.data.games.find((x) => x.id === gameId)
+    if (!g) return 0
+    const known = new Set(g.valorantMatches?.map((m) => m.id))
+    const fresh = found.filter((m) => !known.has(m.id) && known.add(m.id))
+    if (!fresh.length) return 0
+    g.valorantMatches = [...(g.valorantMatches ?? []), ...fresh].sort((a, b) => a.end - b.end)
+    this.changed()
+    return fresh.length
   }
 
   /** Partie restée ouverte (PC éteint ou AppJeux arrêté en pleine partie) : comptée jusqu'au dernier passage enregistré. */

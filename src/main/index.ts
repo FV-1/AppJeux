@@ -34,6 +34,7 @@ import { EmulationManager, EmuError, EmuSession, missingFileMessage } from './em
 import { SteamLibrary } from './steamLibrary'
 import { withSteamPlaytime } from './steamPlaytime'
 import { readRiotSessions } from './riotPlaytime'
+import { readValorantMatches } from './valorantMatches'
 import { launchRiotGame, riotClientPath, riotLaunchTarget, systemRiotDeps, type RiotTarget } from './riotLaunch'
 import { restoredFrom } from './store'
 import { Updater } from './updater'
@@ -565,6 +566,11 @@ function finishSession(game: Game, startedAt: number, endedAt: number, seen: boo
   const counted = library.sessionEnded(game.id, startedAt, seen ? endedAt : startedAt)
   // Sauvegarde des parties : quelques secondes après la fermeture, le temps que le jeu finisse d'écrire.
   if (seen && library.settings.savesBackup !== false) setTimeout(() => void saves.backup(game.id, 'session').catch((err) => debugLog.event('warn', 'Sauvegardes', `Sauvegarde de fin de partie impossible`, String(err))), 8000)
+  // Résultats de VALORANT : relus dès la fermeture du jeu, sans attendre la prochaine relecture.
+  if (seen && game.platform === 'riot') {
+    riotSyncAt = 0
+    setTimeout(() => void syncRiotSessions().catch(() => undefined), 5000)
+  }
   overlay.hide()
   if (!seen || library.settings.restoreAfterSession || padMode) showWindow()
   if (seen && counted) win?.webContents.send('session-ended', { gameId: game.id, sec: Math.round((endedAt - shownStart) / 1000) })
@@ -608,6 +614,8 @@ async function syncRiotSessions(): Promise<void> {
     const added = library.addOutsideSessions(g.id, found.get(g.platformId!.toLowerCase()) ?? [], 'riot')
     if (added) debugLog.event('info', 'Temps de jeu', `${added} partie${added > 1 ? 's' : ''} lancée${added > 1 ? 's' : ''} hors d’AppJeux ajoutée${added > 1 ? 's' : ''}`, { jeu: g.id, produit: g.platformId })
   }
+  const valorant = games.find((g) => g.platformId!.toLowerCase() === 'valorant.live')
+  if (valorant) library.addValorantMatches(valorant.id, await readValorantMatches())
 }
 
 /**
