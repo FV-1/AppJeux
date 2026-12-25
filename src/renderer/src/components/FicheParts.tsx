@@ -44,8 +44,8 @@ function diskFor(hw: HardwareInfo, drive?: string) {
 }
 
 export const LEVEL_TEXT: Record<Level, { label: string; short: string; cls: string; icon: string }> = {
-  rec: { label: 'Ton PC atteint la config recommandée', short: 'Recommandée', cls: 'ok', icon: '✓' },
-  min: { label: 'Ton PC atteint seulement le minimum', short: 'Minimum', cls: 'warn', icon: '!' },
+  rec: { label: 'Ton PC est à l’aise avec ce jeu', short: 'À l’aise', cls: 'ok', icon: '✓' },
+  min: { label: 'Ton PC peut lancer ce jeu, sans atteindre la config conseillée', short: 'Jouable', cls: 'warn', icon: '!' },
   below: { label: 'Ton PC est en dessous du minimum', short: 'Insuffisant', cls: 'bad', icon: '✕' },
   unknown: { label: 'Config requise trop vague pour juger', short: 'Non évaluable', cls: 'none', icon: '?' }
 }

@@ -245,6 +245,10 @@
 .fiche-hero.cine { background: none; }
 .fiche-hero.cine::before { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, hsl(var(--h) 40% 22%), hsl(calc(var(--h) + 60) 50% 8%)); }
 .fiche-hero.cine::before, .fiche-hero.cine .hero-img, .fiche-hero.cine .hero-video, .fiche-hero.cine .fade { mask-image: linear-gradient(0deg, transparent 0%, rgb(0 0 0 / .28) 30%, #000 62%); }
+/* Le masque rend la vidéo translucide en bas : l'image fixe se verrait au travers. Elle s'efface donc une fois la vidéo
+   entièrement apparue, et revient aussitôt pendant un carton de logos ou à l'arrêt de la vidéo. */
+.fiche-hero.cine .hero-img { transition: opacity .2s ease; }
+.fiche-hero.cine .hero-img:has(~ .hero-video.ready) { opacity: 0; transition: opacity .4s ease 1.2s; }
 .fiche-hero.cine .fade { background: linear-gradient(90deg, rgb(from var(--bg) r g b / .85) 0%, rgb(from var(--bg) r g b / .35) 45%, rgb(from var(--bg) r g b / 0) 70%); }
 .fiche-hero.cine .back { top: 24px; left: var(--gutter); }
 

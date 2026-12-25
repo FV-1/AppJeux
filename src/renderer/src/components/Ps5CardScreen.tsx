@@ -299,7 +299,7 @@ function CapturesBody({ game: g, keys, legend, play }: { game: Game; keys: Keys;
 export function verdictReason(v: Verdict, hasRec: boolean): string | undefined {
   const names = (level: Verdict['level']) => [...new Set(v.checks.filter((c) => c.level === level).map((c) => KIND_TEXT[c.kind]))].join(', ')
   if (v.level === 'below') return `En dessous du minimum : ${names('below').toLowerCase()}.`
-  if (v.level === 'min' && !hasRec) return 'Le jeu ne publie pas de config recommandée : AppJeux ne peut rien dire au-delà du minimum.'
+  if (v.level === 'min' && !hasRec) return `Au niveau du minimum, sans grande marge : ${names('min').toLowerCase()}. Le jeu ne publie pas de config recommandée.`
   if (v.level === 'min') return `En dessous de la config recommandée : ${names('min').toLowerCase()}.`
   return undefined
 }
@@ -314,8 +314,8 @@ function rowState(v: Verdict | null, label: string): RowState {
     return { cls: 'none', icon: '–', text: 'Non vérifié' }
   }
   if (c.level === 'below') return { cls: 'bad', icon: '✕', text: 'Insuffisant' }
-  if (c.level === 'rec') return { cls: 'ok', icon: '✓', text: 'Recommandée' }
-  return c.rec ? { cls: 'warn', icon: '!', text: 'Minimum' } : { cls: 'ok', icon: '✓', text: 'OK' }
+  if (c.level === 'rec') return { cls: 'ok', icon: '✓', text: 'À l’aise' }
+  return c.rec ? { cls: 'warn', icon: '!', text: 'Jouable' } : { cls: 'ok', icon: '✓', text: 'OK' }
 }
 
 function ConfigBody({ game: g, keys, legend }: { game: Game; keys: Keys; legend: Legend }) {

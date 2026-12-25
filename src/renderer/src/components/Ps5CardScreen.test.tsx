@@ -96,7 +96,7 @@ describe('Écran de la carte Captures', () => {
 describe('Config requise : explication du verdict', () => {
   const check = (kind: Verdict['checks'][number]['kind'], level: Verdict['level'], rec?: string) => ({ kind, level, confidence: 'high' as const, have: '', min: 'x', rec })
   it('dit pourquoi le verdict s’arrête au minimum', () => {
-    expect(verdictReason({ level: 'min', confidence: 'high', checks: [check('cpu', 'min')] }, false)).toBe('Le jeu ne publie pas de config recommandée : AppJeux ne peut rien dire au-delà du minimum.')
+    expect(verdictReason({ level: 'min', confidence: 'high', checks: [check('cpu', 'min')] }, false)).toBe('Au niveau du minimum, sans grande marge : processeur. Le jeu ne publie pas de config recommandée.')
     expect(verdictReason({ level: 'min', confidence: 'high', checks: [check('gpu', 'min', 'y'), check('cpu', 'rec', 'y')] }, true)).toBe('En dessous de la config recommandée : carte graphique.')
     expect(verdictReason({ level: 'below', confidence: 'high', checks: [check('ram', 'below')] }, true)).toBe('En dessous du minimum : mémoire vive.')
     expect(verdictReason({ level: 'rec', confidence: 'high', checks: [] }, true)).toBeUndefined()

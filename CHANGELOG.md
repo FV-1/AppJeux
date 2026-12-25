@@ -4,6 +4,16 @@
 
 ## Non publié
 
+## 0.9.40 — 25/12/2026
+
+Verdicts « Ton PC » corrigés : la plupart des jeux ne sont plus annoncés au minimum à tort. L'image fixe ne transparaît plus à travers la vidéo des pages de jeu.
+
+- Page d'un jeu : l'image fixe de la bannière ne transparaît plus à travers la bande-annonce en fond.
+- « Ton PC peut-il le faire tourner ? » corrigé : la plupart des jeux étaient annoncés au « minimum » à tort.
+  - Un jeu qui ne publie pas de config recommandée n'est plus bloqué au minimum quand ton PC le dépasse nettement.
+  - Vieilles cartes, puces intégrées et formulations vagues (« Intel Core i5 », « NVIDIA 970 », « compatible DirectX 9 ») sont reconnues.
+  - Écart entre processeurs i5 / i7 et Ryzen 5 / 7 ramené à ce qu'il est en jeu. Les verdicts s'appellent maintenant « À l'aise », « Jouable » et « Insuffisant ».
+
 ## 0.9.39 — 22/12/2026
 
 Recherche intelligente partout : acronymes, chiffres romains, mots collés et fautes de frappe.
