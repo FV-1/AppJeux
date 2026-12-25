@@ -4,6 +4,14 @@
 
 ## Non publié
 
+## 0.9.42 — 25/12/2026
+
+Design plus sobre : Statistiques avec ton temps de jeu en grand, fiches sans verre dépoli, fenêtres de question et interrupteurs plus discrets.
+
+- Statistiques : ton temps de jeu s'affiche en grand, le reste (jours joués, série, sessions) tient dans une phrase au lieu de quatre cartes identiques.
+- Fiches : fini le verre dépoli, les boutons et le panneau posés sur l'image ont un fond sombre uni, plus lisible.
+- Fenêtres de question sans trait de couleur en haut ; interrupteurs et messages sans rebond.
+
 ## 0.9.41 — 25/12/2026
 
 Animations refaites : la sélection glisse dans le menu et les onglets, les pages et fenêtres arrivent en douceur, les boutons réagissent au clic.

@@ -400,9 +400,7 @@ select.input { padding: 0 10px; font-weight: 400; }
 
 /* ---------- Fenêtres de question (à la place des fenêtres de Windows) ---------- */
 .dialog-overlay { z-index: 200; }
-.modal.dialog { width: min(520px, 100%); gap: 18px; padding: 26px 26px 22px; border-top: 3px solid var(--accent); }
-.modal.dialog.warning { border-top-color: var(--warn); }
-.modal.dialog.danger { border-top-color: var(--bad); }
+.modal.dialog { width: min(520px, 100%); gap: 18px; padding: 26px 26px 22px; }
 .dialog-head { display: flex; align-items: flex-start; gap: 14px; }
 .dialog-icon { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: var(--r-m); background: var(--panel3); color: var(--accent-text); }
 .dialog.warning .dialog-icon { background: rgba(255, 196, 77, .14); color: var(--warn); }

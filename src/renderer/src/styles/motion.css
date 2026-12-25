@@ -5,8 +5,6 @@
 :root {
   /* Départ vif, arrivée douce. */
   --ease-out: cubic-bezier(.22, 1, .36, 1);
-  /* Léger dépassement, pour les petits objets seulement (interrupteur, message). */
-  --ease-pop: cubic-bezier(.34, 1.4, .5, 1);
   --t-fast: .14s;
   --t-mid: .24s;
   --t-slow: .42s;
@@ -14,7 +12,6 @@
 
 @keyframes m-fade { from { opacity: 0; } }
 @keyframes m-rise { from { opacity: 0; translate: 0 10px; } }
-@keyframes m-slide { from { translate: 0 10px; } }
 @keyframes m-pop { from { opacity: 0; translate: 0 -6px; scale: .97; } }
 @keyframes m-modal { from { opacity: 0; translate: 0 14px; scale: .97; } }
 @keyframes m-toast { from { opacity: 0; translate: 0 18px; scale: .94; } }
@@ -23,13 +20,11 @@
 
 /* ---------- Changement de page ---------- */
 .main > .page { animation: m-rise var(--t-slow) var(--ease-out); }
-/* Fiche : l'image se fond, puis le contenu monte en cascade. Les boutons sur verre dépoli glissent sans fondu :
-   l'opacité d'un parent coupe leur flou, qui réapparaîtrait d'un coup à la fin. */
+/* Fiche : l'image se fond, puis le contenu monte en cascade. */
 .fiche-hero > .hero-img { animation: m-fade .5s ease; }
 .hero-main > * { animation: m-rise .5s var(--ease-out) backwards; }
 .hero-main > :nth-child(2) { animation-delay: .05s; }
 .hero-main > :nth-child(n + 3) { animation-delay: .1s; }
-.hero-main > .hero-launch { animation-name: m-slide; }
 .hero-progress { animation: m-rise .5s var(--ease-out) .12s backwards; }
 .fiche-body { animation: m-rise .5s var(--ease-out) .08s backwards; }
 
@@ -42,7 +37,7 @@
 }
 .gallery { animation: m-fade var(--t-mid) ease; }
 .gallery-img.fade-in { animation: m-fade var(--t-mid) ease; }
-.toast { animation: m-toast .4s var(--ease-pop); }
+.toast { animation: m-toast .32s var(--ease-out); }
 
 /* ---------- Boutons et contrôles ---------- */
 .btn, .btn-play, .chip, .hero-tool, .collapse-btn, .fav {
@@ -56,7 +51,7 @@
 .nav-item:active svg { scale: .88; }
 .ctx-menu > button, .select-option { transition: background .1s ease, color .1s ease; }
 .toggle { transition: background var(--t-mid) ease; }
-.toggle::after { transition: translate var(--t-mid) var(--ease-pop); }
+.toggle::after { transition: translate var(--t-mid) var(--ease-out); }
 .toggle:checked::after { left: 3px; translate: 18px 0; }
 .select-chevron, .sec-toggle svg { transition: transform var(--t-mid) var(--ease-out); }
 

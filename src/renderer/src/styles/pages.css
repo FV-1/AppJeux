@@ -226,6 +226,11 @@ a:hover { color: var(--text); text-decoration: underline; }
 .kpi span { font-size: 13px; font-weight: 500; color: var(--muted); }
 .kpi b { font-family: var(--display); font-size: 28px; font-weight: 700; letter-spacing: -0.8px; }
 .kpi small { font-size: 13px; color: var(--dim); margin-top: -4px; }
+/* Statistiques : le temps de jeu en grand, le reste dans une phrase (plutôt que quatre cartes identiques). */
+.st-lead { display: flex; flex-direction: column; gap: 10px; }
+.st-lead h2 { margin: 0; font-family: var(--display); font-size: 40px; font-weight: 700; letter-spacing: -1.2px; line-height: 1.1; text-wrap: balance; }
+.st-lead p { margin: 0; max-width: 68ch; font-size: 16px; line-height: 1.6; color: var(--muted); }
+.st-lead b { color: var(--text); font-weight: 600; white-space: nowrap; }
 button.kpi { cursor: pointer; transition: background .15s, border-color .15s; }
 button.kpi:hover { background: var(--panel2); border-color: var(--line2); }
 .kpi-link span { display: inline-flex; align-items: center; gap: 4px; }

@@ -4,6 +4,9 @@ dist/
 *.log
 .checks-downloads/
 
+# Skills Claude installés sur ce poste (Impeccable)
+.claude/
+
 # Secrets et données locales de l'application
 .env
 .env.*

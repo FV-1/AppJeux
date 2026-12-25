@@ -243,28 +243,22 @@ export function Stats() {
         </div>
       </div>
 
-      <section className="tiles tiles-4" aria-label="Chiffres de la période">
-        <div className="kpi">
-          <span>Temps de jeu {periodName}</span>
-          <b>{st.total ? playtime(st.total) : '0 h'}</b>
-          <small>{months.length ? `en ${months.length} mois` : 'aucune partie'}</small>
-        </div>
-        <div className="kpi">
-          <span>Jours joués</span>
-          <b>{days}</b>
-          <small>{spanDays ? `sur ${plural(spanDays, 'jour')} depuis ta 1re partie` : '—'}</small>
-        </div>
-        <div className="kpi">
-          <span>Plus longue série</span>
-          <b>{plural(st.streak.days, 'jour')}</b>
-          <small>{st.streak.from !== undefined && st.streak.to !== undefined ? (st.streak.days > 1 ? dayRange(st.streak.from, st.streak.to) : `le ${dayName(st.streak.from)}`) : '—'}</small>
-        </div>
-        <div className="kpi">
-          <span>Session moyenne</span>
-          <b>{st.sessions ? playtime(Math.round(st.total / st.sessions)) : '—'}</b>
-          <small>{plural(st.sessions, 'session')}</small>
-        </div>
-      </section>
+      {st.total > 0 && (
+        <section className="st-lead" aria-label="Chiffres de la période">
+          <h2>
+            {playtime(st.total)} de jeu {periodName}
+          </h2>
+          <p>
+            Tu as joué <b>{plural(days, 'jour')}</b> sur {spanDays}
+            {st.streak.days > 1 && st.streak.from !== undefined && st.streak.to !== undefined && (
+              <>
+                , dont <b>{st.streak.days} d’affilée</b> {dayRange(st.streak.from, st.streak.to)}
+              </>
+            )}
+            . {st.sessions > 1 ? <>Tes <b>{st.sessions} sessions</b> durent <b>{playtime(Math.round(st.total / st.sessions))}</b> en moyenne.</> : 'Tout ça en une seule session.'}
+          </p>
+        </section>
+      )}
 
       {!st.total || st.firstDay === undefined ? (
         <section className="card">
