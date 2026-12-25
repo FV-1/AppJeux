@@ -4,6 +4,16 @@
 
 ## Non publié
 
+## 0.9.41 — 25/12/2026
+
+Animations refaites : la sélection glisse dans le menu et les onglets, les pages et fenêtres arrivent en douceur, les boutons réagissent au clic.
+
+- Animations refaites, plus douces et toutes au même rythme.
+  - Menu de gauche, onglets et sélecteurs : la sélection glisse d'un élément à l'autre au lieu de sauter.
+  - Pages, fiches, fenêtres, menus et messages arrivent en fondu avec un léger mouvement ; sur une fiche, le contenu monte en cascade.
+  - Les boutons s'enfoncent un peu au clic, les jaquettes se soulèvent au survol et apparaissent en fondu, les barres et graphiques se remplissent.
+  - « Réduire les animations » de Windows coupe toujours tout.
+
 ## 0.9.40 — 25/12/2026
 
 Verdicts « Ton PC » corrigés : la plupart des jeux ne sont plus annoncés au minimum à tort. L'image fixe ne transparaît plus à travers la vidéo des pages de jeu.

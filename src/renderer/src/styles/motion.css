@@ -1,0 +1,92 @@
+/* Mouvement de l'interface (hors mode manette, qui a le sien) : une seule courbe et trois durées pour tout.
+   Règle : on n'anime que transform, translate, scale et opacity, que la carte graphique compose sans refaire la mise en page.
+   « Réduire les animations » de Windows coupe tout (voir base.css). Chargée en dernier. */
+
+:root {
+  /* Départ vif, arrivée douce. */
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  /* Léger dépassement, pour les petits objets seulement (interrupteur, message). */
+  --ease-pop: cubic-bezier(.34, 1.4, .5, 1);
+  --t-fast: .14s;
+  --t-mid: .24s;
+  --t-slow: .42s;
+}
+
+@keyframes m-fade { from { opacity: 0; } }
+@keyframes m-rise { from { opacity: 0; translate: 0 10px; } }
+@keyframes m-slide { from { translate: 0 10px; } }
+@keyframes m-pop { from { opacity: 0; translate: 0 -6px; scale: .97; } }
+@keyframes m-modal { from { opacity: 0; translate: 0 14px; scale: .97; } }
+@keyframes m-toast { from { opacity: 0; translate: 0 18px; scale: .94; } }
+@keyframes m-grow-x { from { transform: scaleX(0); } }
+@keyframes m-grow-y { from { transform: scaleY(0); } }
+
+/* ---------- Changement de page ---------- */
+.main > .page { animation: m-rise var(--t-slow) var(--ease-out); }
+/* Fiche : l'image se fond, puis le contenu monte en cascade. Les boutons sur verre dépoli glissent sans fondu :
+   l'opacité d'un parent coupe leur flou, qui réapparaîtrait d'un coup à la fin. */
+.fiche-hero > .hero-img { animation: m-fade .5s ease; }
+.hero-main > * { animation: m-rise .5s var(--ease-out) backwards; }
+.hero-main > :nth-child(2) { animation-delay: .05s; }
+.hero-main > :nth-child(n + 3) { animation-delay: .1s; }
+.hero-main > .hero-launch { animation-name: m-slide; }
+.hero-progress { animation: m-rise .5s var(--ease-out) .12s backwards; }
+.fiche-body { animation: m-rise .5s var(--ease-out) .08s backwards; }
+
+/* ---------- Fenêtres, menus et messages ---------- */
+.fade-in:not(.bp, .bp *) { animation: m-rise var(--t-mid) var(--ease-out); }
+.overlay { animation: m-fade var(--t-mid) ease; }
+.modal.fade-in { animation: m-modal .32s var(--ease-out); }
+.ctx-menu.fade-in, .filters-pop.fade-in, .theme-pop.fade-in, .quick-results.fade-in, .select-list {
+  transform-origin: top center; animation: m-pop .18s var(--ease-out);
+}
+.gallery { animation: m-fade var(--t-mid) ease; }
+.gallery-img.fade-in { animation: m-fade var(--t-mid) ease; }
+.toast { animation: m-toast .4s var(--ease-pop); }
+
+/* ---------- Boutons et contrôles ---------- */
+.btn, .btn-play, .chip, .hero-tool, .collapse-btn, .fav {
+  transition: background var(--t-fast) ease, color var(--t-fast) ease, border-color var(--t-fast) ease, filter var(--t-fast) ease,
+    opacity var(--t-fast) ease, scale var(--t-mid) var(--ease-out);
+}
+/* Enfoncement immédiat au clic, retour en douceur. */
+.btn:active:not(:disabled), .chip:active, .hero-tool:active:not(:disabled), .fav:active, .collapse-btn:active { scale: .96; transition-duration: .06s; }
+.nav-item, .recent, .tab { transition: background var(--t-fast) ease, color var(--t-fast) ease; }
+.nav-item svg { transition: color var(--t-fast) ease, scale var(--t-mid) var(--ease-out); }
+.nav-item:active svg { scale: .88; }
+.ctx-menu > button, .select-option { transition: background .1s ease, color .1s ease; }
+.toggle { transition: background var(--t-mid) ease; }
+.toggle::after { transition: translate var(--t-mid) var(--ease-pop); }
+.toggle:checked::after { left: 3px; translate: 18px 0; }
+.select-chevron, .sec-toggle svg { transition: transform var(--t-mid) var(--ease-out); }
+
+/* ---------- Sélection qui glisse d'un élément à l'autre (ancres CSS) ----------
+   Le fond ou le trait appartient au conteneur et suit l'élément .on. Sans prise en charge, l'ancien style reste. */
+@supports (anchor-scope: --x) {
+  .nav, .seg, .tabs { position: relative; isolation: isolate; anchor-scope: --sel; }
+  .nav > .on, .seg > .on, .tabs > .on { anchor-name: --sel; }
+  .nav:has(> .on)::before, .seg:has(> .on)::before, .tabs:has(> .on)::after {
+    content: ''; position: absolute; position-anchor: --sel; z-index: -1; pointer-events: none;
+    left: anchor(left); right: anchor(right); top: anchor(top); bottom: anchor(bottom);
+  }
+  .nav::before { border-radius: var(--r-m); background: var(--panel3); box-shadow: inset 0 0 0 1px var(--line2); transition: top .32s var(--ease-out), bottom .32s var(--ease-out); }
+  .nav > .nav-item.on { background: transparent; box-shadow: none; }
+  .seg::before { border-radius: var(--r-s); background: var(--panel3); transition: left .3s var(--ease-out), right .3s var(--ease-out); }
+  .seg > .seg-tab.on { background: transparent; }
+  .tabs:has(> .on)::after { top: calc(anchor(bottom) - 2px); z-index: 1; background: var(--text); transition: left .3s var(--ease-out), right .3s var(--ease-out); }
+  .tabs > .tab.on { border-color: transparent; }
+}
+
+/* ---------- Jaquettes, bannières et captures ---------- */
+.tile .cover-wrap, .banner, .cap-img { transition: transform .32s var(--ease-out), box-shadow .32s var(--ease-out); }
+.tile .cover { transition: box-shadow .32s var(--ease-out); }
+.tile:hover .cover-wrap { transform: translateY(-4px) scale(1.02); }
+.tile:active .cover-wrap { transform: scale(.985); transition-duration: .08s; }
+.banner-img { transition: scale .6s var(--ease-out); }
+.banner:hover .banner-img { scale: 1.035; }
+.badge-platform { transition: opacity var(--t-mid) ease; }
+.media-strip-row img { transition: opacity var(--t-mid) ease; }
+
+/* ---------- Barres et graphiques : ils se remplissent à l'arrivée ---------- */
+.bar > i, .cards-progress i { transform-origin: left; animation: m-grow-x .7s var(--ease-out) backwards; transition: width .5s var(--ease-out); }
+.pt-bar { transform-origin: bottom; animation: m-grow-y .55s var(--ease-out) backwards; }

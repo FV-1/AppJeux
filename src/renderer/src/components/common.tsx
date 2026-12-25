@@ -38,6 +38,8 @@ export function Cover({
     setNameSize(0)
   }, [src])
   const current = [src, fallback].filter(Boolean)[failures]
+  const askedAt = useRef({ src: current, at: performance.now() })
+  if (askedAt.current.src !== current) askedAt.current = { src: current, at: performance.now() }
   return (
     <div className={`cover ${missing ? 'missing' : ''} ${nameSize ? 'wide' : ''} ${className}`} style={{ ['--h' as string]: hue(title) }}>
       <div className="fb">{title}</div>
@@ -57,6 +59,8 @@ export function Cover({
           }}
           onLoad={(e) => {
             const img = e.currentTarget
+            // Jaquette arrivée après l'affichage : elle se fond sur sa couleur. Déjà en cache, elle s'affiche sans clignoter.
+            if (performance.now() - askedAt.current.at > 120 && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) img.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' })
             // Pas de nom sur les petites vignettes (listes, barre latérale) : il serait illisible.
             const wide = img.naturalWidth > img.naturalHeight * 1.05 && img.clientWidth >= 90
             setNameSize(wide ? Math.round(Math.min(28, Math.max(13, img.clientWidth / 10))) : 0)

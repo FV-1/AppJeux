@@ -325,8 +325,9 @@ select.input { padding: 0 10px; font-weight: 400; }
 
 /* Préférence Windows « réduire les animations » (WCAG 2.3.3) : rien ne bouge ni ne zoome. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
-  .tile:hover .cover-wrap, .banner:hover, .bp-card.focus { transform: none !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .tile:hover .cover-wrap, .tile:active .cover-wrap, .banner:hover, .bp-card.focus { transform: none !important; }
+  .banner:hover .banner-img, .btn:active, .chip:active, .hero-tool:active, .fav:active, .collapse-btn:active, .nav-item:active svg { scale: none !important; }
 }
 
 /* ---------- Liste déroulante ---------- */
