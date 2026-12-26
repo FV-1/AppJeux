@@ -16,6 +16,7 @@ import { captureChromiumNetwork } from './debugElectron'
 import { captureConsole, captureNodeNetwork, debugFetch, debugLog } from './debugLog'
 import { DebugService } from './debugService'
 import { Discover } from './discover'
+import { FreeGames } from './freeGames'
 import { importCompletedDownload, stopExtractions } from './downloadImport'
 import { Downloads } from './downloads'
 import { cleanPresentMon, FpsMeter, fpsStatus, presentMonPath } from './fps'
@@ -61,6 +62,7 @@ let library: Library
 let cards: CardsService
 let tracker: SessionTracker | null = null
 let discover: Discover
+let freeGames: FreeGames
 let steamLibrary: SteamLibrary
 let downloads: Downloads
 let updater: Updater
@@ -730,6 +732,7 @@ const ctx: MainContext = {
   get downloads() { return downloads },
   get debug() { return debug },
   get discover() { return discover },
+  get freeGames() { return freeGames },
   get steamLibrary() { return steamLibrary },
   get updater() { return updater },
   get overlay() { return overlay },
@@ -813,6 +816,7 @@ app.whenReady().then(() => {
   library.onChange(broadcast)
   discover = new Discover(() => library.settings)
   discover.onChange((s) => win?.webContents.send('discover', s))
+  freeGames = new FreeGames(join(app.getPath('userData'), 'jeux-gratuits.json'), (s) => win?.webContents.send('free-games', s))
   const virusTotal = new VirusTotal(virusTotalKey)
   downloads = new Downloads(session.defaultSession, {
     gofile: new GoFileBrowser(session.defaultSession),
@@ -903,8 +907,11 @@ app.whenReady().then(() => {
   app.on('browser-window-focus', () => {
     updater.checkSoon()
     riotSync()
+    void freeGames.refresh()
   })
   setTimeout(riotSync, 5_000)
+  // Jeux offerts par les boutiques : relevés ensuite toutes les 15 min.
+  setTimeout(() => freeGames.start(), 8_000)
   setInterval(riotSync, 600_000)
   if (library.settings.scanOnStart && library.settings.libraryFolders.length) void scan()
   // Émulateurs : détectés s'ils ne sont pas encore configurés (ou déplacés), puis Scan des dossiers de jeux émulés.

@@ -8,6 +8,7 @@ import logo from '../assets/logo.svg'
 import { collectionGames } from '../lib/libraryFacets'
 import { quickSearch } from '../lib/quickSearch'
 import { visual } from '../lib/visual'
+import { useFreeGames } from '../lib/freeGames'
 import { Cover } from './common'
 
 export function TitleBar() {
@@ -158,6 +159,7 @@ const NAV: { page: Route['page']; label: string; icon: IconName }[] = [
   { page: 'home', label: 'Accueil', icon: 'home' },
   { page: 'library', label: 'Bibliothèque', icon: 'grid' },
   { page: 'discover', label: 'Découvrir', icon: 'compass' },
+  { page: 'free', label: 'Jeux gratuits', icon: 'gift' },
   { page: 'downloads', label: 'Téléchargements', icon: 'download' },
   { page: 'stats', label: 'Statistiques', icon: 'chart' },
   { page: 'cards', label: 'Cartes', icon: 'cards' },
@@ -241,6 +243,7 @@ export function Sidebar() {
   const narrow = useNarrow(1100)
   const collapsed = state.settings.sidebarCollapsed || narrow
   const hw = useHardware()
+  const free = useFreeGames()
 
   const activeCollection = route.page === 'library' ? route.collectionId : undefined
   const active = activeCollection
@@ -249,7 +252,9 @@ export function Sidebar() {
       ? 'library'
       : route.page === 'discoverGame'
         ? 'discover'
-        : route.page
+        : route.page === 'freeGame'
+          ? 'free'
+          : route.page
   const libBytes = state.games.reduce((a, g) => a + (g.sizeBytes ?? 0), 0)
   // Jeu ajouté, retiré ou dont le Poids change (extraction, désinstallation) : l'espace libre est relu.
   const firstRender = useRef(true)
@@ -295,6 +300,7 @@ export function Sidebar() {
             <Icon name={n.icon} size={20} />
             <span className="grow">{n.label}</span>
             {n.page === 'validate' && state.candidates.length > 0 && <span className="badge">{state.candidates.length}</span>}
+            {n.page === 'free' && !!free?.fresh.length && active !== 'free' && <span className="badge" title="Nouveaux jeux offerts">{free.fresh.length}</span>}
             {n.page === 'cards' && !!state.cards?.pending && <span className="badge" title="Boosters à ouvrir">{state.cards.pending}</span>}
           </button>
         ))}

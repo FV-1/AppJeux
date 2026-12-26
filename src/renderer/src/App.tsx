@@ -19,6 +19,7 @@ const BigPicture = page(() => import('./pages/BigPicture'), 'BigPicture')
 const Discover = page(() => import('./pages/Discover'), 'Discover')
 const DiscoverGame = page(() => import('./pages/DiscoverGame'), 'DiscoverGame')
 const DownloadsPage = page(() => import('./pages/Downloads'), 'DownloadsPage')
+const FreeGamesPage = page(() => import('./pages/FreeGames'), 'FreeGamesPage')
 const GamePage = page(loadGamePage, 'GamePage')
 const Library = page(loadLibrary, 'Library')
 const Settings = page(() => import('./pages/Settings'), 'Settings')
@@ -94,6 +95,8 @@ export function App() {
                 {route.page === 'validate' && <Validate />}
                 {route.page === 'storage' && <Storage />}
                 {route.page === 'discover' && <Discover />}
+                {route.page === 'free' && <FreeGamesPage />}
+                {route.page === 'freeGame' && <DiscoverGame key={route.offer.id} title={route.offer.title} offer={route.offer} />}
                 {route.page === 'downloads' && <DownloadsPage />}
                 {route.page === 'debug' && <DebugPage />}
                 {route.page === 'stats' && <Stats />}

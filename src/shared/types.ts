@@ -1,4 +1,5 @@
 // Vocabulaire : voir GLOSSARY.md (Jeu, Dossier de bibliothèque, Jeu candidat, Fiche…)
+import type { FreeGamesState } from './freeGames'
 import type { DebugExport, DebugImage, DebugQuery, DebugState } from './debug'
 import type { CardsAlbum, CardsDebugAction, CardsSummary, DrawnCard, GameCards, Pack, TestPackOptions, WikiPreview } from './cards'
 
@@ -783,7 +784,7 @@ export interface DiscoverDetails {
   onSteam: boolean
   delisted?: boolean
   /** Origine des informations quand le jeu n'est pas sur Steam. */
-  source: 'steam' | 'igdb' | 'none' | 'nxarchive'
+  source: 'steam' | 'igdb' | 'none' | 'nxarchive' | 'offer'
   igdbSlug?: string
   rating?: number
   platforms?: string[]
@@ -879,6 +880,14 @@ export interface Api {
   refreshSteamLibrary(): Promise<number>
   discoverState(): Promise<DiscoverState>
   onDiscover(cb: (s: DiscoverState) => void): () => void
+  /** Jeux payants offerts en ce moment ; relance une vérification si la dernière date de plus de 5 minutes. */
+  freeGames(): Promise<FreeGamesState>
+  freeGamesRefresh(): Promise<void>
+  /** Fiche d'un jeu offert : Steam, sinon IGDB, sinon ce que dit l'offre. */
+  freeGameDetails(id: string): Promise<DiscoverDetails>
+  /** Les offres ont été montrées : elles ne comptent plus comme nouvelles. */
+  freeGamesSeen(): Promise<void>
+  onFreeGames(cb: (s: FreeGamesState) => void): () => void
   discoverDetails(appId: number): Promise<DiscoverDetails>
   /** Page d'un jeu de Découvrir absent de la boutique Steam (IGDB + SteamGridDB). */
   discoverOther(title: string): Promise<DiscoverDetails>

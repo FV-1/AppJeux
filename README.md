@@ -75,6 +75,7 @@ Steam, Epic, Riot, un `.exe` posé dans `D:\Jeux`, un jeu Switch qui tourne sous
 | 🗂️ | **Statuts, notes, collections** | À jouer → 100 %, notes sur 5, collections automatiques à partir de filtres. |
 | 🎮 | **Mode manette** | Thème façon PS5, tirage au sort en roue, compatibilité DualSense par jeu. |
 | 🧭 | **Découvrir** | Catalogue PC et Switch avec filtres Grandes licences, AAA, exclusivités, tri et recherche mémorisés. |
+| 🎁 | **Jeux gratuits** | Jeux payants offerts en ce moment (Epic, Steam, GOG, Itch.io…), revérifiés toutes les 15 minutes. |
 | ⬇️ | **Téléchargements** | Pause / reprise, extraction automatique, rangement propre, ajout direct à la bibliothèque. |
 | 🛡️ | **VirusTotal** | Vérification SHA-256 des archives avant extraction, avec ta propre clé. |
 | 🎮 | **Sauvegarde des parties** | Fichiers de sauvegarde des jeux (Unreal, Unity, Steam, émulateurs, Switch) copiés après chaque partie, versions gardées, restauration en un clic. |

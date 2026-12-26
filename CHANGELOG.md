@@ -4,6 +4,10 @@
 
 ## Non publié
 
+- Nouvelle page « Jeux gratuits » : les jeux payants offerts en ce moment sur Epic Games, Steam, GOG, Itch.io, IndieGala et d'autres, avec le temps restant, le prix habituel et un bouton pour les récupérer. Les prochains jeux offerts par Epic sont annoncés aussi.
+  - Un clic sur un jeu ouvre sa fiche, comme dans Découvrir : bande-annonce, captures, présentation et config requise comparée à ton PC, avec « Récupérer » en bouton principal.
+  - Vérification toutes les 15 minutes et dès qu'une offre commence ou se termine ; le menu affiche le nombre de nouveaux jeux.
+
 ## 0.9.43 — 25/12/2026
 
 Tes parties de Valorant sur sa fiche, statut « En pause » et question sur les jeux laissés de côté.

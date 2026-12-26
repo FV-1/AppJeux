@@ -37,3 +37,37 @@ describe('Jaquettes fabriquées par Steam', () => {
     expect(hades?.artChecked).toBeUndefined()
   })
 })
+
+describe('Fiche d’un jeu offert', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const offer = { id: 'Itch.io:lastroom', title: 'Last Room', store: 'Itch.io', source: 'gamerpower' as const, url: 'https://x', image: 'https://img/x.jpg', description: 'Texte de l’offre' }
+  const steam = (name: string, price?: number) => vi.fn(async (input: unknown) => {
+    const url = String(input)
+    if (url.includes('storesearch')) return new Response(JSON.stringify({ items: [{ type: 'app', id: 7, name, ...(price && { price: { initial: price } }) }] }))
+    if (url.includes('appdetails')) return new Response(JSON.stringify({ 7: { success: true, data: { name, short_description: 'Fiche Steam' } } }))
+    return new Response('{}', { status: 404 })
+  })
+
+  it('prend la fiche Steam du même nom, une seule fois', async () => {
+    const fetch = steam('LAST ROOM')
+    vi.stubGlobal('fetch', fetch)
+    const discover = new Discover(() => ({} as Settings))
+    expect(await discover.fetchOffer(offer)).toMatchObject({ source: 'steam', appId: 7, summary: 'Fiche Steam' })
+    const calls = fetch.mock.calls.length
+    await discover.fetchOffer(offer)
+    expect(fetch).toHaveBeenCalledTimes(calls)
+  })
+
+  it('refuse un homonyme vendu à un tout autre prix', async () => {
+    const paid = { ...offer, worth: '29,99 $' }
+    vi.stubGlobal('fetch', steam('Last Room', 499))
+    expect(await new Discover(() => ({} as Settings)).fetchOffer(paid)).toMatchObject({ source: 'offer' })
+    vi.stubGlobal('fetch', steam('Last Room', 3049))
+    expect(await new Discover(() => ({} as Settings)).fetchOffer(paid)).toMatchObject({ source: 'steam' })
+  })
+
+  it('refuse un nom seulement proche : texte et image de l’offre', async () => {
+    vi.stubGlobal('fetch', steam('The Last Room 2'))
+    expect(await new Discover(() => ({} as Settings)).fetchOffer(offer)).toMatchObject({ source: 'offer', name: 'Last Room', summary: 'Texte de l’offre', hero: 'https://img/x.jpg' })
+  })
+})

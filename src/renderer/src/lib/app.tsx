@@ -1,3 +1,4 @@
+import type { FreeGame } from '@shared/freeGames'
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AppState, Game } from '@shared/types'
 import { errorMessage } from './format'
@@ -12,6 +13,9 @@ export type Route =
   | { page: 'validate' }
   | { page: 'storage' }
   | { page: 'discover' }
+  | { page: 'free' }
+  /** Fiche d'un jeu offert ; l'offre est gardée même si elle se termine pendant la lecture. */
+  | { page: 'freeGame'; offer: FreeGame }
   | { page: 'downloads' }
   | { page: 'debug' }
   | { page: 'discoverGame'; appId?: number; title: string }

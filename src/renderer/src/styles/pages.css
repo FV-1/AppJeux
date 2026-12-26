@@ -575,3 +575,23 @@ button.disk:hover { border-color: var(--line2); background: var(--panel2); }
 .valo-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px 32px; border-top: 1px solid var(--line); padding-top: 16px; }
 .valo-tables h4 { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
 .valo-tables li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 13px; }
+
+/* Jeux gratuits : cartes horizontales (les boutiques fournissent des visuels larges). */
+.free-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 22px; }
+.free-card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--panel); overflow: hidden; }
+.free-img { aspect-ratio: 460 / 215; display: grid; place-items: center; background: var(--panel3); color: var(--dim); overflow: hidden; }
+.free-img img { width: 100%; height: 100%; object-fit: cover; }
+.free-body { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 16px; }
+.free-title { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+button.free-title { border: 0; padding: 0; background: none; color: inherit; font-family: inherit; text-align: left; }
+button.free-title:hover, .free-img.free-open:hover + .free-body .free-title { text-decoration: underline; text-underline-offset: 3px; }
+.free-open { cursor: pointer; }
+.free-meta { font-size: 13px; color: var(--muted); }
+.free-owned { background: var(--panel3); color: var(--soft); }
+.free-foot { margin-top: auto; padding-top: 6px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.free-foot .btn { flex-shrink: 0; }
+.free-time { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.free-time.ending { color: var(--warn); }
+.free-credit { margin: 0; font-size: 13px; color: var(--dim); }
+.free-link { border: 0; padding: 0; background: none; color: var(--muted); font: inherit; text-decoration: underline; }
+.free-link:hover { color: var(--text); }

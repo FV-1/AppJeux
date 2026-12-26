@@ -13,7 +13,7 @@ import { systemHandlers } from './system'
 export type { MainContext } from './context'
 
 /** Appels fréquents (rafraîchissements) laissés hors du Journal. */
-const QUIET = new Set(['getState', 'downloadList', 'downloadSources', 'discoverState', 'startupPadMode', 'downloadsFolder', 'padBattery', 'coverColor', 'imageLight', 'controllerStatus', 'controllerPlan', 'gameController', 'emulators', 'cardsAlbum', 'cardsGame'])
+const QUIET = new Set(['getState', 'downloadList', 'downloadSources', 'discoverState', 'freeGames', 'freeGamesSeen', 'startupPadMode', 'downloadsFolder', 'padBattery', 'coverColor', 'imageLight', 'controllerStatus', 'controllerPlan', 'gameController', 'emulators', 'cardsAlbum', 'cardsGame'])
 
 /** Enregistre tous les appels de l'interface ; `trusted` dit si la page appelante est celle d'AppJeux. */
 export function registerIpc(ctx: MainContext, trusted: (url: string) => boolean): void {

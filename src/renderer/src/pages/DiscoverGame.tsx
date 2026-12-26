@@ -2,6 +2,8 @@ import { formatReleaseDate } from '@shared/dates'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { DiscoverDetails } from '@shared/types'
+import { FREE_SOURCE_NAMES, isEnded, isUpcoming, offerTime, type FreeGame } from '@shared/freeGames'
+import { useNow } from '../lib/freeGames'
 import { useApp } from '../lib/app'
 import { ago, count, errorMessage, hue, playtime } from '../lib/format'
 import { LogoImage, PlayButton } from '../components/common'
@@ -28,8 +30,9 @@ const TABS: [Tab, string][] = [
  * Sur Steam : fiche Steam complète. Sinon : IGDB et SteamGridDB, avec la mention « Pas sur Steam ».
  * `owned` : jeu Steam possédé mais pas installé, ouvert depuis la Bibliothèque (installation par Steam,
  * pas de téléchargement ni de prix).
+ * `offer` : jeu offert, ouvert depuis Jeux gratuits (le récupérer remplace le téléchargement).
  */
-export function DiscoverGame({ appId, title, owned = false }: { appId?: number; title: string; owned?: boolean }) {
+export function DiscoverGame({ appId, title, owned = false, offer }: { appId?: number; title: string; owned?: boolean; offer?: FreeGame }) {
   const { go } = useApp()
   const [d, setD] = useState<DiscoverDetails | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -40,10 +43,10 @@ export function DiscoverGame({ appId, title, owned = false }: { appId?: number; 
     setError(null)
     setTab('pres')
     let alive = true
-    const p = appId ? window.api.discoverDetails(appId) : window.api.discoverOther(title)
+    const p = offer ? window.api.freeGameDetails(offer.id) : appId ? window.api.discoverDetails(appId) : window.api.discoverOther(title)
     p.then(value => alive && setD(value), (e) => alive && setError(errorMessage(e)))
     return () => { alive = false }
-  }, [appId, title])
+  }, [appId, title, offer])
 
   if (error)
     return (
@@ -51,11 +54,11 @@ export function DiscoverGame({ appId, title, owned = false }: { appId?: number; 
         <div className="empty">
           <strong>Fiche indisponible</strong>
           <span>{error}</span>
-          <button className="btn" onClick={() => go(owned ? { page: 'library' } : { page: 'discover' })}>
-            {owned ? 'Retour à la bibliothèque' : 'Retour à Découvrir'}
+          <button className="btn" onClick={() => go(offer ? { page: 'free' } : owned ? { page: 'library' } : { page: 'discover' })}>
+            {offer ? 'Retour aux jeux gratuits' : owned ? 'Retour à la bibliothèque' : 'Retour à Découvrir'}
           </button>
         </div>
-        {!owned && <GameDownloadProgress title={title} />}
+        {!owned && !offer && <GameDownloadProgress title={title} />}
       </div>
     )
   if (!d)
@@ -69,24 +72,24 @@ export function DiscoverGame({ appId, title, owned = false }: { appId?: number; 
             </h1>
           </div>
         </section>
-        {!owned && <div className="fiche-body"><GameDownloadProgress title={title} /></div>}
+        {!owned && !offer && <div className="fiche-body"><GameDownloadProgress title={title} /></div>}
       </div>
     )
 
   return (
     <div>
-      {owned ? <SteamHero d={d} /> : <Hero d={d} title={title} />}
+      {owned ? <SteamHero d={d} /> : <Hero d={d} title={title} offer={offer} />}
       <div className="fiche-body">
-        {!owned && <GameDownloadProgress title={title} />}
+        {!owned && !offer && <GameDownloadProgress title={title} />}
         <div className="tabs" role="tablist" aria-label="Sections de la fiche">
-          {TABS.filter(([k]) => !d.system || k !== 'cfg').map(([k, label]) => (
+          {TABS.filter(([k]) => (d.source !== 'offer' || k === 'pres') && (!d.system || k !== 'cfg')).map(([k, label]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>
               {label}
             </button>
           ))}
         </div>
         <div className="fade-in" key={tab}>
-          {tab === 'pres' && <Presentation d={d} />}
+          {tab === 'pres' && <Presentation d={d} offer={offer} />}
           {tab === 'med' && <MediaSection trailers={d.trailers} shots={d.screenshots} />}
           {tab === 'cfg' &&
             (d.requirements ? (
@@ -109,7 +112,7 @@ export function DiscoverGame({ appId, title, owned = false }: { appId?: number; 
   )
 }
 
-function Hero({ d, title }: { d: DiscoverDetails; title: string }) {
+function Hero({ d, title, offer }: { d: DiscoverDetails; title: string; offer?: FreeGame }) {
   const { state, go, run } = useApp()
   const [heroSrc, setHeroSrc] = useState<string | undefined>(d.hero ?? d.header)
   const [logoFailed, setLogoFailed] = useState(false)
@@ -131,8 +134,8 @@ function Hero({ d, title }: { d: DiscoverDetails; title: string }) {
       )}
       <HeroVideo trailer={d.trailers.find((t) => t.hls)} />
       <div className="fade" />
-      <button className="btn btn-ghost back" onClick={() => go({ page: 'discover' })}>
-        <Icon name="back" size={16} /> Découvrir
+      <button className="btn btn-ghost back" onClick={() => go({ page: offer ? 'free' : 'discover' })}>
+        <Icon name="back" size={16} /> {offer ? 'Jeux gratuits' : 'Découvrir'}
       </button>
       <div className="in">
         {logoFailed || !d.logo ? (
@@ -141,7 +144,12 @@ function Hero({ d, title }: { d: DiscoverDetails; title: string }) {
           <LogoImage src={d.logo} alt={d.name} onError={() => setLogoFailed(true)} />
         )}
         <div className="row wrap" style={{ gap: 10 }}>
-          {owned ? (
+          {offer && <ClaimButton offer={offer} />}
+          {owned && offer ? (
+            <button className="btn btn-ghost btn-hero" onClick={() => go({ page: 'game', id: owned.id })}>
+              Voir dans ma bibliothèque
+            </button>
+          ) : owned ? (
             <>
               <PlayButton game={owned} />
               <button className="btn btn-ghost btn-hero" onClick={() => go({ page: 'game', id: owned.id })}>
@@ -150,7 +158,7 @@ function Hero({ d, title }: { d: DiscoverDetails; title: string }) {
             </>
           ) : (
             <>
-              <DownloadHeroButton title={title} />
+              {!offer && <DownloadHeroButton title={title} />}
               {appId && (
                 <button
                   className={'btn btn-ghost btn-hero wish-btn' + (state.settings.wishlist?.includes(appId) ? ' on' : '')}
@@ -206,6 +214,7 @@ function Hero({ d, title }: { d: DiscoverDetails; title: string }) {
         </div>
         <dl className="stats">
           <DeviceIcon system={d.system ?? 'pc'} />
+          {offer && <OfferStats offer={offer} />}
           {d.onSteam && d.delisted && (
             <span className="pill warn" style={{ alignSelf: 'center', fontSize: 13 }}>
               Plus en vente sur Steam
@@ -219,7 +228,7 @@ function Hero({ d, title }: { d: DiscoverDetails; title: string }) {
               </dd>
             </div>
           )}
-          <DownloadSize title={title} fallbackBytes={d.downloadBytes} />
+          {!offer && <DownloadSize title={title} fallbackBytes={d.downloadBytes} />}
           {d.metacritic && (
             <div className="stat">
               <dt className="label-up">Metacritic</dt>
@@ -260,6 +269,40 @@ function Hero({ d, title }: { d: DiscoverDetails; title: string }) {
         </dl>
       </div>
     </section>
+  )
+}
+
+/** Ouvre la page de l'offre ; sans effet une fois l'offre terminée. */
+function ClaimButton({ offer }: { offer: FreeGame }) {
+  const { run } = useApp()
+  const now = useNow()
+  const ended = isEnded(offer, now)
+  return (
+    <button className="btn btn-play" disabled={ended} onClick={() => run(window.api.openExternal(offer.url))}>
+      <Icon name={ended ? 'clock' : 'gift'} /> {ended ? 'Offre terminée' : `${isUpcoming(offer, now) ? 'Voir' : 'Récupérer'} sur ${offer.store}`}
+    </button>
+  )
+}
+
+function OfferStats({ offer }: { offer: FreeGame }) {
+  const now = useNow()
+  return (
+    <>
+      <div className="stat">
+        <dt className="label-up">Gratuit</dt>
+        <dd style={{ margin: 0 }}>
+          <b>{offerTime(offer, now)}</b>
+        </dd>
+      </div>
+      {offer.worth && (
+        <div className="stat">
+          <dt className="label-up">Prix habituel</dt>
+          <dd style={{ margin: 0 }}>
+            <b>{offer.worth}</b>
+          </dd>
+        </div>
+      )}
+    </>
   )
 }
 
@@ -408,7 +451,7 @@ function MoreMenu({ label, children }: { label: string; children: (act: (fn: () 
 
 const scoreColor = (n: number) => (n >= 75 ? 'var(--ok)' : n >= 50 ? 'var(--warn)' : 'var(--bad)')
 
-function Presentation({ d }: { d: DiscoverDetails }) {
+function Presentation({ d, offer }: { d: DiscoverDetails; offer?: FreeGame }) {
   const { state, run, go } = useApp()
   const hasIgdb = igdbAvailable(state.settings)
   const item = (label: string, value?: string) =>
@@ -438,7 +481,7 @@ function Presentation({ d }: { d: DiscoverDetails }) {
         summary={d.summary}
         html={d.descriptionHtml}
         text={d.description}
-        footnote={d.system && d.source === 'igdb' && text ? 'Présentation et médias fournis par IGDB (texte en anglais).' : !d.onSteam && d.source === 'igdb' && text ? "Présentation fournie par IGDB, en anglais : ce jeu n'est pas sur Steam, d'où viennent les textes en français." : undefined}
+        footnote={offer && d.source === 'offer' && text ? `Présentation fournie avec l'offre (${FREE_SOURCE_NAMES[offer.source]}) : aucune fiche sûre trouvée sur Steam ou IGDB.` : offer && offer.store !== 'Steam' && d.source === 'steam' ? `Fiche Steam du jeu du même nom ; l'offre se récupère sur ${offer.store}.` : d.system && d.source === 'igdb' && text ? 'Présentation et médias fournis par IGDB (texte en anglais).' : !d.onSteam && d.source === 'igdb' && text ? "Présentation fournie par IGDB, en anglais : ce jeu n'est pas sur Steam, d'où viennent les textes en français." : undefined}
         empty={
           <>
             {d.source === 'none' && hasIgdb ? (
@@ -457,7 +500,7 @@ function Presentation({ d }: { d: DiscoverDetails }) {
           </>
         }
       />}
-      <aside className="card aside">
+      {d.source !== 'offer' && <aside className="card aside">
         {item('Développeur', d.developers.join(', '))}
         {item('Éditeur', d.publishers.join(', '))}
         {tags('Fonctionnalités', d.categories)}
@@ -499,7 +542,7 @@ function Presentation({ d }: { d: DiscoverDetails }) {
             </button>
           )}
         </div>
-      </aside>
+      </aside>}
     </div>
   )
 }

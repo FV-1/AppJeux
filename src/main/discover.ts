@@ -9,6 +9,7 @@ import titles from '../../data/decouvrir-titres.json'
 import { sameGame, similarity, steamRequirements, titleVariants } from './naming'
 import { sanitizeHtml } from './sanitize'
 import { playModes } from '@shared/genres'
+import { titleKey, type FreeGame } from '@shared/freeGames'
 import { debugFetch } from './debugLog'
 import { htmlToText, igdbLookup, isGeneratedSteamCover, sgdbArt, steamArt, steamTrailersFrom, type SteamArt, type SteamMovie } from './sources'
 import { hasIgdb, hasSgdb } from '@shared/relay'
@@ -42,6 +43,7 @@ export class Discover {
   private busy = false
   private details = new Map<number, DiscoverDetails>()
   private others = new Map<string, DiscoverDetails>()
+  private offers = new Map<string, DiscoverDetails>()
   private listeners = new Set<(s: DiscoverState) => void>()
 
   constructor(private settings: () => Settings) {
@@ -316,6 +318,68 @@ export class Discover {
     return details
   }
 
+  /**
+   * Fiche d'un jeu offert. Beaucoup sont de petits jeux au nom courant : il faut un nom identique et un prix
+   * proche, pour ne pas montrer la fiche d'un homonyme (« Memoria »). Sans correspondance, la fiche reprend le texte et l'image de l'offre.
+   */
+  async fetchOffer(offer: FreeGame): Promise<DiscoverDetails> {
+    const cached = this.offers.get(offer.id)
+    if (cached) return cached
+    const same = (name: string) => titleKey(name) === titleKey(offer.title)
+    let failed = false
+    const attempt = <T>(p: Promise<T>): Promise<T | null> => p.catch(() => ((failed = true), null))
+    const steam = async (id?: number) => (id ? attempt(this.fetchDetails(id)) : null)
+
+    let appId = offer.appId
+    if (!appId) {
+      const r = await attempt(getJson<{ items?: { type: string; id: number; name: string; price?: { initial: number } }[] }>(`${STORE}/storesearch/?term=${encodeURIComponent(offer.title)}&l=french&cc=FR`))
+      // Le prix le plus proche d'abord ; un jeu sans prix (pas encore sorti) ne passe qu'en dernier.
+      appId = r?.items
+        ?.filter((i) => i.type === 'app' && same(i.name) && (!i.price || closePrice(offer.worth, i.price.initial)))
+        .sort((a, b) => priceGap(offer.worth, a.price?.initial) - priceGap(offer.worth, b.price?.initial))[0]?.id
+    }
+    let details = await steam(appId)
+    if (!details) {
+      const s = this.settings()
+      // 6 : PC (Windows) chez IGDB.
+      const found = await attempt(igdbLookup(s, offer.title, [6]))
+      let info = found && same(found.name) ? found : null
+      if (info?.steamAppId) {
+        const id = info.steamAppId
+        const r = await attempt(getJson<Record<string, { data?: { price_overview?: { initial: number } } }>>(`${STORE}/appdetails?appids=${id}&filters=price_overview&cc=FR`))
+        const initial = r?.[String(id)]?.data?.price_overview?.initial
+        if (initial !== undefined && closePrice(offer.worth, initial)) details = await steam(id)
+        else info = null
+      }
+      details ??= {
+        onSteam: false,
+        source: info ? 'igdb' : 'offer',
+        igdbSlug: info?.slug,
+        rating: info?.rating,
+        platforms: info?.platforms ?? [],
+        name: offer.title,
+        summary: info?.summary ?? offer.description ?? '',
+        description: [info?.summary, info?.storyline].filter(Boolean).join('\n\n') || offer.description,
+        genres: info?.genres ?? [],
+        categories: [],
+        developers: info?.developers ?? [],
+        publishers: info?.publishers ?? [],
+        releaseDate: info?.releaseDate,
+        cover: info?.cover,
+        hero: info?.hero ?? offer.image,
+        header: offer.image,
+        screenshots: info?.screenshots ?? [],
+        trailers: info?.videos ?? [],
+        website: info?.website,
+        free: false,
+        comingSoon: false
+      }
+    }
+    // Une source en panne : fiche partielle, cherchée à nouveau à la prochaine ouverture.
+    if (!failed) this.offers.set(offer.id, details)
+    return details
+  }
+
   /** Page d'un jeu absent de Steam, assemblée depuis IGDB (textes, médias) et SteamGridDB (visuels). */
   async fetchOther(title: string): Promise<DiscoverDetails> {
     const nx = await this.nx.get(title)
@@ -359,6 +423,19 @@ export class Discover {
     this.others.set(title, details)
     return details
   }
+}
+
+/** Écart entre le prix habituel de l'offre (« 19,99 $ ») et un prix Steam en centimes ; euros et dollars se valent à peu près. */
+function priceGap(worth: string | undefined, cents: number | undefined): number {
+  const offer = Number(/\d+(?:[.,]\d+)?/.exec(worth ?? '')?.[0].replace(',', '.'))
+  if (cents === undefined) return Infinity
+  return Number.isFinite(offer) ? Math.abs(offer - cents / 100) : 0
+}
+
+/** Même jeu vendu ailleurs : à 3 € près, ou à moins de 60 % d'écart. */
+function closePrice(worth: string | undefined, cents: number): boolean {
+  const gap = priceGap(worth, cents)
+  return gap <= 3 || gap <= 0.6 * (cents / 100)
 }
 
 interface SteamApp {

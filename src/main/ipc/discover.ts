@@ -22,6 +22,19 @@ export const discoverHandlers = (ctx: MainContext) =>
       void ctx.discover.resolveAll() // ne fait rien si tout est déjà en cache
       return ctx.discover.state()
     },
+    freeGames: () => {
+      void ctx.freeGames.refresh()
+      return ctx.freeGames.state()
+    },
+    freeGamesRefresh: async () => {
+      await ctx.freeGames.refresh(true)
+    },
+    freeGameDetails: (id: string) => {
+      const offer = ctx.freeGames.state().items.find((g) => g.id === id)
+      if (!offer || offer.mystery) throw new Error("Cette offre n'est plus disponible.")
+      return ctx.discover.fetchOffer(offer)
+    },
+    freeGamesSeen: () => ctx.freeGames.markSeen(),
     discoverDetails: async (appId: number) => {
       const d = await ctx.discover.fetchDetails(appId)
       if (!d) throw new Error('Fiche Steam indisponible pour ce jeu')

@@ -6,6 +6,7 @@ import type { DebugService } from '../debugService'
 import type { EmulationManager } from '../emulation/manager'
 import type { Discover } from '../discover'
 import type { Downloads } from '../downloads'
+import type { FreeGames } from '../freeGames'
 import type { Library } from '../library'
 import type { SaveService } from '../gameSaves'
 import type { Overlay } from '../overlay'
@@ -15,7 +16,7 @@ import type { Updater } from '../updater'
 type AllHandlers = { [K in keyof Api]: Api[K] extends (...a: infer A) => infer R ? (...a: A) => R | Awaited<R> : never }
 
 /** Appels de l'interface traités par le processus principal (les abonnements et le zoom restent dans le preload). */
-export type Handlers = Omit<AllHandlers, 'onState' | 'onDiscover' | 'onPadGuide' | 'onSessionEnded' | 'onPopup' | 'onVisibility' | 'onNotice' | 'onAsk' | 'setZoom' | 'getZoom'>
+export type Handlers = Omit<AllHandlers, 'onState' | 'onDiscover' | 'onFreeGames' | 'onPadGuide' | 'onSessionEnded' | 'onPopup' | 'onVisibility' | 'onNotice' | 'onAsk' | 'setZoom' | 'getZoom'>
 
 /**
  * Ce dont les gestionnaires IPC ont besoin du processus principal. Les services sont créés au démarrage
@@ -28,6 +29,7 @@ export interface MainContext {
   readonly downloads: Downloads
   readonly debug: DebugService
   readonly discover: Discover
+  readonly freeGames: FreeGames
   readonly steamLibrary: SteamLibrary
   readonly updater: Updater
   readonly overlay: Overlay

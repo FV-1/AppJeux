@@ -85,6 +85,10 @@ Réglage : **Paramètres › Général › Animation plein écran au lancement d
 | Après 3 min | La transition se retire d'elle-même ; le suivi de session continue |
 | Échec du lancement | AppJeux revient au premier plan |
 
+## Jeux gratuits
+
+La page **Jeux gratuits** réunit les jeux payants offerts pour un temps : boutique Epic Games (en cours et à venir), Steam (jeux à -100 %) et [GamerPower](https://www.gamerpower.com) pour GOG, Itch.io, IndieGala et les autres. Relevé toutes les 15 minutes, et dès qu'une offre connue commence ou se termine. Un clic sur un jeu ouvre sa fiche (Steam, sinon IGDB, seulement si le nom est identique et le prix proche ; sinon le texte de l'offre). **Récupérer** ouvre la page de l'offre dans ton navigateur ; aucune clé ni aucun compte n'est demandé par AppJeux. Si une source ne répond pas, ses dernières offres connues restent affichées.
+
 ## Catalogue Nintendo Switch et IGDB
 
 Dans **Découvrir**, les onglets PC et Switch ont chacun leurs filtres, leur recherche et leur tri, mémorisés.

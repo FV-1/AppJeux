@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webFrame } from 'electron'
+import type { FreeGamesState } from '@shared/freeGames'
 import type { Api, AppState, AskRequest, DiscoverState, PopupEvent } from '@shared/types'
 
 const call =
@@ -74,6 +75,15 @@ const api: Api = {
     const listener = (_e: unknown, s: DiscoverState) => cb(s)
     ipcRenderer.on('discover', listener)
     return () => ipcRenderer.removeListener('discover', listener)
+  },
+  freeGames: call('freeGames'),
+  freeGamesRefresh: call('freeGamesRefresh'),
+  freeGameDetails: call('freeGameDetails'),
+  freeGamesSeen: call('freeGamesSeen'),
+  onFreeGames: (cb) => {
+    const listener = (_e: unknown, s: FreeGamesState) => cb(s)
+    ipcRenderer.on('free-games', listener)
+    return () => ipcRenderer.removeListener('free-games', listener)
   },
   discoverDetails: call('discoverDetails'),
   discoverOther: call('discoverOther'),
