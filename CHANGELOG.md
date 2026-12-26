@@ -4,6 +4,10 @@
 
 ## Non publié
 
+## 0.9.44 — 26/12/2026
+
+Nouvelle page Jeux gratuits : les jeux payants offerts en ce moment sur Epic, Steam, GOG, Itch.io et d'autres, avec leur fiche et le temps restant.
+
 - Nouvelle page « Jeux gratuits » : les jeux payants offerts en ce moment sur Epic Games, Steam, GOG, Itch.io, IndieGala et d'autres, avec le temps restant, le prix habituel et un bouton pour les récupérer. Les prochains jeux offerts par Epic sont annoncés aussi.
   - Un clic sur un jeu ouvre sa fiche, comme dans Découvrir : bande-annonce, captures, présentation et config requise comparée à ton PC, avec « Récupérer » en bouton principal.
   - Vérification toutes les 15 minutes et dès qu'une offre commence ou se termine ; le menu affiche le nombre de nouveaux jeux.
