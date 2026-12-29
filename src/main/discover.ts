@@ -37,6 +37,8 @@ async function getJson<T>(url: string): Promise<T> {
 
 /** Version de la recherche des noms : la relever relance la recherche des jeux restés introuvables. */
 const MATCHING = 2
+/** Version de la recherche des visuels : la relever revérifie ceux de tous les jeux (2 : DLC remplacés par leur jeu). */
+const ART = 2
 
 export class Discover {
   private nx: NxMetadata
@@ -52,7 +54,7 @@ export class Discover {
     const cached = new Map<string, DiscoverItem>()
     if (existsSync(cacheFile())) {
       try {
-        const c = JSON.parse(readFileSync(cacheFile(), 'utf8')) as { items: (DiscoverItem & { price?: unknown })[]; matching?: number }
+        const c = JSON.parse(readFileSync(cacheFile(), 'utf8')) as { items: (DiscoverItem & { price?: unknown })[]; matching?: number; art?: number }
         const hadPrices = 'pricesAt' in c || c.items.some(it => 'price' in it)
         for (const it of c.items) {
           delete it.price
@@ -66,6 +68,9 @@ export class Discover {
             it.cover = undefined
             it.artChecked = undefined
           }
+          // Aucun visuel : la requête Steam avait échoué (réseau, limite de requêtes). Cherchés à nouveau.
+          if (it.appId && it.artChecked && !it.cover && !it.header) it.artChecked = undefined
+          if ((c.art ?? 1) < ART) it.artChecked = undefined
           cached.set(it.title, it)
         }
         if (hadPrices) {
@@ -106,7 +111,7 @@ export class Discover {
   private async save(): Promise<void> {
     // Fichier temporaire puis renommage : une coupure pendant l'écriture ne laisse pas un cache tronqué.
     const tmp = cacheFile() + '.tmp'
-    await writeFile(tmp, JSON.stringify({ items: this.items, matching: MATCHING }), 'utf8')
+    await writeFile(tmp, JSON.stringify({ items: this.items, matching: MATCHING, art: ART }), 'utf8')
     await rename(tmp, cacheFile())
   }
 
@@ -150,25 +155,51 @@ export class Discover {
     const todo = this.items.filter((i) => i.appId && !i.artChecked)
     if (!todo.length) return
     const portraits = new Map<DiscoverItem, string>()
-    for (let i = 0; i < todo.length; i += 50) {
-      const chunk = todo.slice(i, i + 50)
+    /** Jeux dont Steam a donné les visuels : les autres (requête échouée) seront cherchés au prochain passage. */
+    const answered: DiscoverItem[] = []
+    /** Titres reconnus comme un DLC, un artbook ou une bande-son : repris avec leur jeu de base. */
+    const switched = new Set<DiscoverItem>()
+    // Les DLC passés à leur jeu de base sont repris à la fin de la file.
+    for (const queue = [...todo]; queue.length; ) {
+      const chunk = queue.splice(0, 50)
       const art = await steamArt(chunk.map((x) => x.appId!))
       for (const item of chunk) {
         const a = art.get(item.appId!)
-        item.cover = a?.cover
-        item.header = a?.header ?? a?.capsule
-        if (a?.portrait) portraits.set(item, a.portrait)
+        if (!a) continue
+        if (a.parent && !switched.has(item)) {
+          switched.add(item)
+          this.useBaseGame(item, a.parent)
+          queue.push(item)
+          continue
+        }
+        if (switched.has(item) && a.name) item.name = a.name
+        item.cover = a.cover
+        item.header = a.header ?? a.capsule
+        if (a.portrait) portraits.set(item, a.portrait)
+        answered.push(item)
       }
       this.emit()
       await sleep(SPACING_MS)
     }
     const s = this.settings()
-    for (const item of todo) {
+    for (const item of answered) {
       if (!item.cover && hasSgdb(s)) item.cover = (await sgdbArt(s, item.name ?? item.title, item.appId).catch(() => ({ cover: undefined }))).cover
       if (!item.cover) item.cover = portraits.get(item)
       item.artChecked = true
     }
     this.emit()
+  }
+
+  /** Remplace un contenu additionnel par son jeu de base : nom, détails et visuels sont repris de celui-ci. */
+  private useBaseGame(item: DiscoverItem, appId: number): void {
+    item.appId = appId
+    item.name = undefined
+    item.cover = undefined
+    item.header = undefined
+    item.genres = undefined
+    item.modes = undefined
+    item.requirements = undefined
+    item.detailsChecked = undefined
   }
 
   /**

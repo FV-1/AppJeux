@@ -123,7 +123,7 @@ export function GamePage({ id }: { id: string }) {
           )}
         </div>
         <div className="fade-in" key={tab}>
-          {tab === 'pres' && <Presentation game={g} trailer={trailers?.[0]} mediaCount={mediaCount} onMedia={() => setTab('med')} />}
+          {tab === 'pres' && <Presentation game={g} />}
           {tab === 'med' && <Medias game={g} trailers={trailers} />}
           {tab === 'cfg' && <Config game={g} />}
           {tab === 'sav' && <GameSavesTab game={g} />}
@@ -258,7 +258,7 @@ function HeroMeta({ game: g }: { game: Game }) {
   )
 }
 
-/** Sous les boutons : dernière session et Verdict de compatibilité, en simple texte (vert quand c'est bon). */
+/** Sous les boutons : dernière session et Verdict de compatibilité, en simple texte ; en couleur seulement si le PC est en dessous du minimum. */
 function HeroLast({ game: g }: { game: Game }) {
   const v = usePcVerdict(g.fiche?.requirements, { drive: g.folder, installed: true })
   const verdict = v && v.level !== 'unknown' ? LEVEL_TEXT[v.level] : undefined
@@ -271,8 +271,8 @@ function HeroLast({ game: g }: { game: Game }) {
         </span>
       )}
       {verdict && (
-        <span className={'hero-verdict ' + verdict.cls} title={verdict.label}>
-          {verdict.icon} Ton PC : {verdict.short.toLowerCase()}
+        <span className={'hero-verdict' + (v?.level === 'below' ? ' bad' : '')} title={verdict.label}>
+          {v?.level === 'below' && `${verdict.icon} `}Ton PC : {verdict.short.toLowerCase()}
         </span>
       )}
     </span>
@@ -345,36 +345,7 @@ function shotsOf(g: Game): string[] {
   return shots
 }
 
-/** Bandeau de vignettes discret sous la présentation ; un clic ouvre l'onglet Médias. */
-function MediaStrip({ game: g, trailer, total, onOpen }: { game: Game; trailer?: Trailer; total: number; onOpen: () => void }) {
-  // La bannière est déjà affichée en haut : le bandeau montre les captures.
-  const shots = g.fiche?.screenshots ?? []
-  if (!shots.length) return null
-  return (
-    <section className="media-strip" aria-label="Médias">
-      <div className="row between">
-        <h2 className="media-strip-title">Médias</h2>
-        <button className="link" onClick={onOpen}>
-          Tout voir ({total})
-        </button>
-      </div>
-      <div className="media-strip-row">
-        {shots.slice(0, 6).map((src, i) => (
-          <button key={src} onClick={onOpen} aria-label={i === 0 && trailer ? 'Voir la bande-annonce' : `Voir la capture ${i + 1}`}>
-            <img decoding="async" src={src} alt="" loading="lazy" />
-            {i === 0 && trailer && (
-              <span className="media-strip-play" aria-hidden="true">
-                <Icon name="play" size={16} />
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
-    </section>
-  )
-}
-
-function Presentation({ game: g, trailer, mediaCount, onMedia }: { game: Game; trailer?: Trailer; mediaCount: number; onMedia: () => void }) {
+function Presentation({ game: g }: { game: Game }) {
   const f = g.fiche
   const [picker, setPicker] = useState(false)
   const { run } = useApp()
@@ -408,7 +379,6 @@ function Presentation({ game: g, trailer, mediaCount, onMedia }: { game: Game; t
             </>
           }
         />
-        <MediaStrip game={g} trailer={trailer} total={mediaCount} onOpen={onMedia} />
         {g.sessions.length > 0 && <PlaytimeChart sessions={g.sessions} />}
         {g.valorantMatches && <ValorantMatches matches={g.valorantMatches} />}
         <GameCards game={g} />

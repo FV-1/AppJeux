@@ -12,6 +12,8 @@ const thumbsRoot = () => join(app.getPath('userData'), 'vignettes')
 /** Au-delà, le dossier est vidé au démarrage : il se reconstruit au fil de l'affichage. */
 const MAX_FILES = 6000
 const MAX_SOURCE_BYTES = 20 * 1024 * 1024
+/** Version du format des vignettes : la relever les fait refaire (2 : réduction « best », JPEG 92, plus nettes). */
+const THUMB_VERSION = 2
 
 interface Image {
   buf: Buffer
@@ -59,9 +61,9 @@ function shrink(buf: Buffer, width: number): { image: Image; keep: boolean } | n
   const img = nativeImage.createFromBuffer(buf)
   if (img.isEmpty()) return null
   if (img.getSize().width <= width * 1.15) return { image: { buf, type }, keep: true }
-  const small = img.resize({ width, quality: 'good' })
+  const small = img.resize({ width, quality: 'best' })
   const png = type === 'image/png' && hasTransparency(small.toBitmap())
-  return { image: png ? { buf: small.toPNG(), type: 'image/png' } : { buf: small.toJPEG(84), type: 'image/jpeg' }, keep: true }
+  return { image: png ? { buf: small.toPNG(), type: 'image/png' } : { buf: small.toJPEG(92), type: 'image/jpeg' }, keep: true }
 }
 
 const inflight = new Map<string, Promise<Image | null>>()
@@ -94,7 +96,7 @@ async function make(src: string, width: number, file: string): Promise<Image | n
 export async function serveThumb(url: string): Promise<Response> {
   const req = parseThumbUrl(url)
   if (!req) return new Response('Interdit', { status: 403 })
-  const key = createHash('sha1').update(`${req.width}|${req.src}`).digest('hex')
+  const key = createHash('sha1').update(`${THUMB_VERSION}|${req.width}|${req.src}`).digest('hex')
   let job = inflight.get(key)
   if (!job) {
     job = make(req.src, req.width, join(thumbsRoot(), key)).finally(() => inflight.delete(key))

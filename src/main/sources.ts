@@ -103,6 +103,10 @@ export interface SteamArt {
   hero?: string
   header?: string
   capsule?: string
+  /** Nom du jeu dans la boutique (en français). */
+  name?: string
+  /** Contenu additionnel (DLC, bande-son, artbook) : numéro de son jeu de base. */
+  parent?: number
 }
 
 /**
@@ -124,7 +128,7 @@ export async function steamArt(appIds: number[]): Promise<Map<number, SteamArt>>
       data_request: { include_assets: true }
     }
     const r = await getJson<{
-      response?: { store_items?: { appid?: number; id?: number; assets?: Record<string, string> }[] }
+      response?: { store_items?: { appid?: number; id?: number; name?: string; type?: number; related_items?: { parent_appid?: number }; assets?: Record<string, string> }[] }
     }>(`https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`).catch(() => null)
     for (const it of r?.response?.store_items ?? []) {
       const id = it.appid ?? it.id
@@ -138,7 +142,10 @@ export async function steamArt(appIds: number[]): Promise<Map<number, SteamArt>>
         portrait: url(a['hero_capsule_2x'] ?? a['hero_capsule']),
         hero: url(a['library_hero_2x'] ?? a['library_hero']),
         header: url(a['header'] ?? a['header_2x']),
-        capsule: url(a['main_capsule'] ?? a['main_capsule_2x'])
+        capsule: url(a['main_capsule'] ?? a['main_capsule_2x']),
+        name: it.name,
+        // Type 0 : jeu. Les autres (4 : DLC…) renvoient à leur jeu de base.
+        parent: it.type && it.related_items?.parent_appid ? it.related_items.parent_appid : undefined
       })
     }
   }

@@ -219,21 +219,11 @@ a:hover { color: var(--text); text-decoration: underline; }
 .cap-img { width: 100%; aspect-ratio: 460 / 215; border-radius: var(--r-m); overflow: hidden; position: relative; background: linear-gradient(150deg, hsl(var(--h) 45% 28%), hsl(calc(var(--h) + 50) 55% 11%)); transition: transform .2s, box-shadow .2s; }
 .cap-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cap:hover .cap-img { box-shadow: 0 0 0 2px var(--accent); }
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
-/* Statistiques : toujours 4 chiffres, sur une ligne (évite une tuile seule en dessous). */
-.tiles.tiles-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-l); padding: 20px 22px; display: flex; flex-direction: column; gap: 8px; text-align: left; color: inherit; }
-.kpi span { font-size: 13px; font-weight: 500; color: var(--muted); }
-.kpi b { font-family: var(--display); font-size: 28px; font-weight: 700; letter-spacing: -0.8px; }
-.kpi small { font-size: 13px; color: var(--dim); margin-top: -4px; }
 /* Statistiques : le temps de jeu en grand, le reste dans une phrase (plutôt que quatre cartes identiques). */
 .st-lead { display: flex; flex-direction: column; gap: 10px; }
 .st-lead h2 { margin: 0; font-family: var(--display); font-size: 40px; font-weight: 700; letter-spacing: -1.2px; line-height: 1.1; text-wrap: balance; }
 .st-lead p { margin: 0; max-width: 68ch; font-size: 16px; line-height: 1.6; color: var(--muted); }
 .st-lead b { color: var(--text); font-weight: 600; white-space: nowrap; }
-button.kpi { cursor: pointer; transition: background .15s, border-color .15s; }
-button.kpi:hover { background: var(--panel2); border-color: var(--line2); }
-.kpi-link span { display: inline-flex; align-items: center; gap: 4px; }
 
 
 /* ---------- À valider ---------- */
@@ -293,6 +283,13 @@ button.kpi:hover { background: var(--panel2); border-color: var(--line2); }
 .daily-fade { position: absolute; inset: 0; background: linear-gradient(90deg, rgb(from var(--bg) r g b / .94) 0%, rgb(from var(--bg) r g b / .7) 40%, rgb(from var(--bg) r g b / .1) 75%); }
 .daily-in { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 34px 36px; max-width: 760px; }
 .daily-in h2 { margin: 4px 0 0; font-family: var(--display); font-size: 28px; font-weight: 600; line-height: 1.1; }
+/* L'image entière ouvre la fiche ; le texte laisse passer le clic, sauf ses boutons. */
+.daily-open { position: absolute; inset: 0; border: 0; padding: 0; background: none; cursor: pointer; }
+.daily-in { pointer-events: none; }
+.daily-in button { pointer-events: auto; }
+.daily-title { all: unset; cursor: pointer; }
+.daily-title:hover { text-decoration: underline; text-underline-offset: 4px; }
+.daily-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 
 /* ---------- Espace disque ---------- */
 button.disk { text-align: left; color: inherit; font: inherit; cursor: pointer; width: 100%; }

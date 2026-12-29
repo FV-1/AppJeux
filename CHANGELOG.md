@@ -4,6 +4,18 @@
 
 ## Non publié
 
+## 0.9.47 — 29/12/2026
+
+Jaquettes Découvrir réparées (DLC remplacés par leur jeu, visuels manquants recherchés à nouveau), vignettes plus nettes, fin d'un processeur occupé par la recherche des sauvegardes, Accueil et fiche allégés.
+
+- Découvrir : les jeux restés sans jaquette (1666: Amsterdam…) après un échec de la requête Steam ne sont plus marqués « visuels vérifiés » : leurs visuels sont cherchés à nouveau.
+- Découvrir : un titre reconnu comme un DLC, un artbook ou un pack d'extension (Les Sims 4 → « À la fac », LEGO Star Wars → « Andor Pack »…) est remplacé par son jeu de base, avec sa vraie jaquette au lieu d'une bannière recadrée et floue. Tous les visuels sont revérifiés une fois.
+- Performances : l'appli n'occupe plus un cœur du processeur pendant plusieurs minutes en cherchant les sauvegardes. Le test de la clé de registre d'un jeu Unity (Fall Guys : 692 valeurs, 1,4 Mo) lisait toute la clé ; il ne lit plus que sa valeur par défaut (72 ms).
+- Accueil allégé : chaque jeu n'y apparaît qu'une fois (bannière, Joués récemment, Suggestion du jour, À finir, Ajoutés récemment). « Jamais lancés » rejoint « Ajoutés récemment » (mention « Jamais lancé »), « En chiffres » est retiré (bloc disque et Statistiques), la Suggestion du jour garde Jouer et Autre idée, et un clic sur son image ou son titre ouvre la fiche.
+- Fiche : plus de rangée Médias en double dans la Présentation (onglet Médias). « Ton PC : jouable » s'écrit en texte neutre ; seul un PC sous le minimum est signalé en rouge.
+- Barre latérale : plus d'exemple sous Collections quand il n'y en a aucune.
+- Vignettes des jaquettes plus nettes (réduction de meilleure qualité, JPEG moins compressé) ; les anciennes sont refaites.
+
 ## 0.9.46 — 29/12/2026
 
 Nouvel installateur aux couleurs d'AppJeux : étagère du logo, interrupteurs pour le raccourci et le démarrage en mode manette, progression animée, mise à jour d'une installation existante.

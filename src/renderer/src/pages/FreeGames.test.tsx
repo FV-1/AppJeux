@@ -26,7 +26,8 @@ describe('Jeux gratuits', () => {
     const titles = () => screen.getAllByRole('article').map((a) => a.getAttribute('aria-label'))
     expect(titles()).toEqual(['Unbeatable', 'Memoria', 'Echo', 'Jeu mystère'])
     const memoria = within(screen.getByRole('article', { name: 'Memoria' }))
-    expect(memoria.getByText('Nouveau')).toBeTruthy()
+    // Le badge arrive un rendu après les titres (offres marquées vues dans un effet) : on l'attend.
+    expect(await memoria.findByText('Nouveau')).toBeTruthy()
     expect(memoria.getByText('Dans ta bibliothèque')).toBeTruthy()
     expect(api.freeGamesSeen).toHaveBeenCalledTimes(1)
     expect(screen.getByText(/^Pas de réponse de Steam/)).toBeTruthy()

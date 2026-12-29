@@ -205,11 +205,6 @@ function Collections({ active }: { active?: string }) {
           </span>
         </button>
       ))}
-      {!state.collections.length && !adding && (
-        <span className="dim" style={{ padding: '0 12px', fontSize: 13 }}>
-          Ex. « Coop », « À finir »
-        </span>
-      )}
       {adding && (
         <form
           style={{ padding: '2px 4px' }}

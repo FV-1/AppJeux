@@ -320,11 +320,12 @@ export interface RegistryOps {
 }
 
 const run = (args: string[]) =>
-  // Grand tampon : `reg query` liste toutes les valeurs de la clé (PlayerPrefs d'Unity), seul le code de sortie compte.
   new Promise<boolean>((resolve) => execFile('reg.exe', args, { windowsHide: true, maxBuffer: 64 * 1024 * 1024 }, (err) => resolve(!err)))
 
 export const windowsRegistry: RegistryOps = {
-  exists: (key) => run(['query', key]),
+  // Seule la valeur par défaut est lue : la clé existe-t-elle ? Lister toutes ses valeurs (PlayerPrefs d'Unity,
+  // 1,4 Mo pour Fall Guys) occupait reg.exe et l'appli plusieurs minutes, un cœur à 100 %.
+  exists: (key) => run(['query', key, '/ve']),
   export: async (key) => {
     const file = join(tmpdir(), `appjeux-reg-${randomUUID()}.reg`)
     try {

@@ -1,7 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { normalizeGenres } from '@shared/genres'
-import { Lottery } from '../components/Lottery'
-import { lotteryPools } from '../lib/lottery'
 import type { Game } from '@shared/types'
 import { useApp } from '../lib/app'
 import { remainingText, toFinish } from '../lib/finish'
@@ -19,12 +17,24 @@ export function Home() {
   const games = state.games
   const played = [...games].filter((g) => g.lastPlayedAt).sort((a, b) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0))
   const featured = played[0] ?? [...games].sort((a, b) => b.addedAt - a.addedAt)[0]
-  const totalSec = games.reduce((a, g) => a + g.playtimeSec, 0)
-  const totalBytes = games.reduce((a, g) => a + (g.sizeBytes ?? 0), 0)
+  const recent = played.slice(1, 9)
+  const recentKey = recent.map((g) => g.id).join()
   const favorites = games.filter((g) => g.favorite)
-  const finish = useMemo(() => toFinish(games, state.collections).filter((g) => g.id !== featured?.id), [games, state.collections, featured?.id])
-  const never = useMemo(() => games.filter((g) => !g.playtimeSec && !g.missing).sort((a, b) => b.addedAt - a.addedAt), [games])
-  const recentlyAdded = useMemo(() => [...games].sort((a, b) => b.addedAt - a.addedAt).slice(0, 14), [games])
+  const [pickOffset, setPickOffset] = useState(0)
+  // Un jeu n'apparaît qu'une fois sur la page : bannière, Joués récemment, Suggestion du jour, À finir, puis Ajoutés récemment.
+  const rows = useMemo(() => {
+    const shown = new Set([featured, ...recent].filter((g): g is Game => !!g).map((g) => g.id))
+    const fresh = (list: Game[]) => list.filter((g) => !shown.has(g.id))
+    const finishAll = fresh(toFinish(games, state.collections))
+    const never = fresh(games.filter((g) => !g.playtimeSec && !g.missing).sort((a, b) => b.addedAt - a.addedAt))
+    const pick = dailyPick([...new Set([...finishAll, ...never])], games.length, pickOffset)
+    if (pick) shown.add(pick.id)
+    const finish = fresh(finishAll).slice(0, 14)
+    for (const g of finish) shown.add(g.id)
+    const added = fresh([...games].sort((a, b) => b.addedAt - a.addedAt)).slice(0, 14)
+    return { pick, finish, added }
+    // `recent` est recalculé à chaque rendu : sa liste d'identifiants (recentKey) suffit.
+  }, [games, state.collections, featured?.id, recentKey, pickOffset])
   const heroSrc = useHero(featured, true)
   const ambiance = useAmbianceFocus(featured?.id)
 
@@ -84,37 +94,32 @@ export function Home() {
 
       <StatusQuestion games={games} />
 
-      {played.length > 1 && (
+      {recent.length > 0 && (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div className="sec-head">
             <h2 className="sec">Joués récemment</h2>
             <SeeAll onClick={() => go({ page: 'library', sort: 'recent', sel: {} })} />
           </div>
           <div className="caps one-row">
-            {played.slice(1, 9).map((g) => (
+            {recent.map((g) => (
               <RecentCap key={g.id} game={g} />
             ))}
           </div>
         </section>
       )}
 
-      <DailyPick games={games} finish={finish} never={never} />
+      {rows.pick && <DailyPick game={rows.pick} onNext={() => setPickOffset((o) => o + 1)} />}
 
       <Strip title="À finir" hint="Les plus proches de la fin d'abord, d'après les durées moyennes IGDB">
-        {finish.slice(0, 14).map((g) => (
+        {rows.finish.map((g) => (
           <GameTile key={g.id} game={g} meta={remainingText(g)} />
         ))}
       </Strip>
 
-      <Strip title="Jamais lancés" hint={`${never.length} jeu${never.length > 1 ? 'x' : ''} qui t'attendent`} onMore={() => go({ page: 'library', sort: 'added', sel: { last: ['Jamais'] } })}>
-        {never.slice(0, 14).map((g) => (
-          <GameTile key={g.id} game={g} meta={`Ajouté ${ago(g.addedAt).toLowerCase()}`} />
-        ))}
-      </Strip>
-
+      {/* Les jeux jamais lancés y sont signalés : plus besoin d'une rangée à part, qui montrait presque les mêmes jeux. */}
       <Strip title="Ajoutés récemment" onMore={() => go({ page: 'library', sort: 'added', sel: {} })}>
-        {recentlyAdded.map((g) => (
-          <GameTile key={g.id} game={g} meta={`Ajouté ${ago(g.addedAt).toLowerCase()}`} />
+        {rows.added.map((g) => (
+          <GameTile key={g.id} game={g} meta={!g.playtimeSec && !g.missing ? 'Jamais lancé' : `Ajouté ${ago(g.addedAt).toLowerCase()}`} />
         ))}
       </Strip>
 
@@ -126,39 +131,6 @@ export function Home() {
           ))}
         </Strip>
       )}
-
-      <section className="strip-sec" aria-label="Ta bibliothèque en chiffres">
-        <div className="sec-head">
-          <h2 className="sec">En chiffres</h2>
-          <SeeAll label="Statistiques" onClick={() => go({ page: 'stats' })} />
-        </div>
-        <div className="tiles">
-          <div className="kpi">
-            <span>Jeux</span>
-            <b>{games.length}</b>
-          </div>
-          <div className="kpi">
-            <span>Temps de jeu total</span>
-            <b>{playtime(totalSec)}</b>
-            {/* Les Statistiques comptent une année, et seulement les parties suivies par AppJeux : on dit d'où vient ce total. */}
-            <small>{state.settings.countSteamPlaytime !== false ? 'Depuis toujours, temps Steam compris' : 'Depuis toujours'}</small>
-          </div>
-          <button className="kpi kpi-link" onClick={() => go({ page: 'storage' })}>
-            <span>
-              Espace disque <Icon name="forward" size={14} />
-            </span>
-            <b>{size(totalBytes)}</b>
-          </button>
-          {state.candidates.length > 0 && (
-            <button className="kpi kpi-link" onClick={() => go({ page: 'validate' })}>
-              <span>
-                À valider <Icon name="forward" size={14} />
-              </span>
-              <b>{state.candidates.length}</b>
-            </button>
-          )}
-        </div>
-      </section>
     </div>
   )
 }
@@ -198,66 +170,40 @@ function RecentCap({ game: g }: { game: Game }) {
   )
 }
 
-/** Le même jeu toute la journée, choisi parmi les jeux à finir et jamais lancés. */
-function DailyPick({ games, finish, never }: { games: Game[]; finish: Game[]; never: Game[] }) {
-  const { state, go } = useApp()
-  const [offset, setOffset] = useState(0)
-  const [lottery, setLottery] = useState(false)
-  const pool = useMemo(() => {
-    const ids = new Set<string>()
-    return [...finish, ...never].filter((g) => !ids.has(g.id) && ids.add(g.id))
-  }, [finish, never])
-  if (pool.length < 2 || games.length < 4) return null
+/** Le même jeu toute la journée, choisi parmi les jeux à finir et jamais lancés ; « Autre idée » passe au suivant. */
+function dailyPick(pool: Game[], libSize: number, offset: number): Game | undefined {
+  if (pool.length < 2 || libSize < 4) return undefined
   const day = Math.floor(Date.now() / 86_400_000)
-  const g = pool[(day * 7 + offset) % pool.length]
+  return pool[(day * 7 + offset) % pool.length]
+}
+
+function DailyPick({ game: g, onNext }: { game: Game; onNext: () => void }) {
+  const { go } = useApp()
   const img = heroOf(g)
   const reason = g.playtimeSec ? `Tu l'as commencé · ${remainingText(g)}` : `Jamais lancé · ajouté ${ago(g.addedAt).toLowerCase()}`
+  const open = () => go({ page: 'game', id: g.id })
   return (
     <section className="daily fade-in" key={g.id} data-id={g.id} style={{ ['--h' as string]: hue(displayName(g)) }}>
       {img && <img decoding="async" className="daily-img" src={img} alt="" />}
       <div className="daily-fade" />
+      {/* Toute l'image ouvre la fiche, comme le titre : pas de bouton « Voir la fiche » en plus. */}
+      <button className="daily-open" tabIndex={-1} aria-hidden="true" onClick={open} />
       <div className="daily-in">
         <span className="kicker">Suggestion du jour</span>
-        <h2>{displayName(g)}</h2>
+        <h2>
+          <button className="daily-title" onClick={open}>
+            {displayName(g)}
+          </button>
+        </h2>
         <span className="muted">{reason}</span>
         {g.fiche?.genres.length ? <span className="dim">{normalizeGenres(g.fiche.genres).slice(0, 3).join(', ')}</span> : null}
         <div className="row" style={{ marginTop: 6 }}>
           <PlayButton game={g} />
-          <button className="btn btn-ghost btn-hero" onClick={() => go({ page: 'game', id: g.id })}>
-            Voir la fiche
-          </button>
-          <button className="btn btn-ghost btn-hero" onClick={() => setOffset((o) => o + 1)}>
+          <button className="btn btn-ghost btn-hero" onClick={onNext}>
             <Icon name="refresh" size={16} /> Autre idée
-          </button>
-          <button className="btn btn-ghost btn-hero" onClick={() => setLottery(true)}>
-            <Icon name="dice" size={16} /> Au hasard
           </button>
         </div>
       </div>
-      {lottery && (
-        <Lottery
-          pools={lotteryPools(pool, games, 'À finir et jamais lancés')}
-          onClose={() => setLottery(false)}
-          actions={(w) => (
-            <>
-              {state.games.some((x) => x.id === w.id) && (
-                <span onClickCapture={() => setLottery(false)}>
-                  <PlayButton game={state.games.find((x) => x.id === w.id)!} />
-                </span>
-              )}
-              <button
-                className="btn"
-                onClick={() => {
-                  setLottery(false)
-                  go({ page: 'game', id: w.id })
-                }}
-              >
-                Voir la fiche
-              </button>
-            </>
-          )}
-        />
-      )}
     </section>
   )
 }

@@ -80,7 +80,6 @@
 .banner-img { transition: scale .6s var(--ease-out); }
 .banner:hover .banner-img { scale: 1.035; }
 .badge-platform { transition: opacity var(--t-mid) ease; }
-.media-strip-row img { transition: opacity var(--t-mid) ease; }
 
 /* ---------- Barres et graphiques : ils se remplissent à l'arrivée ---------- */
 .bar > i, .cards-progress i { transform-origin: left; animation: m-grow-x .7s var(--ease-out) backwards; transition: width .5s var(--ease-out); }
