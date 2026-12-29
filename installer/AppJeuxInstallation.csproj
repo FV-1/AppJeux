@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>AppJeux-Installation</AssemblyName>
+    <RootNamespace>AppJeuxInstallation</RootNamespace>
+    <ApplicationIcon>..\resources\icon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Product>AppJeux</Product>
+    <Company>AppJeux</Company>
+    <Description>Installation d'AppJeux</Description>
+    <Version>0.0.0</Version>
+    <InstalledSize>0</InstalledSize>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Resource Include="fonts\*.ttf" />
+    <Resource Include="..\resources\icon.png" Link="logo.png" />
+    <EmbeddedResource Include="..\dist\installation\setup.exe" LogicalName="setup.exe" Condition="Exists('..\dist\installation\setup.exe')" />
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>InstalledSize</_Parameter1>
+      <_Parameter2>$(InstalledSize)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

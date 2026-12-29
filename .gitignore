@@ -22,3 +22,7 @@ telechargements.json
 
 # Fichiers locaux de Wrangler (relais Cloudflare)
 .wrangler/
+
+# Installateur (fenêtre WPF) : sorties de compilation
+installer/bin/
+installer/obj/

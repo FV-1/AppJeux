@@ -4,6 +4,12 @@
 
 ## Non publié
 
+## 0.9.46 — 29/12/2026
+
+Nouvel installateur aux couleurs d'AppJeux : étagère du logo, interrupteurs pour le raccourci et le démarrage en mode manette, progression animée, mise à jour d'une installation existante.
+
+- Nouvel installateur aux couleurs d'AppJeux (AppJeux-Installation sur la page GitHub) : fenêtre sombre avec l'étagère du logo, choix du dossier, interrupteurs « Raccourci sur le bureau » et « Démarrer avec Windows en mode manette », progression qui remplit l'étagère, puis « Lancer AppJeux maintenant ». Une installation existante est retrouvée et mise à jour au même endroit, y compris pour tous les utilisateurs (Windows demande alors l'autorisation). Les mises à jour automatiques ne changent pas.
+
 ## 0.9.45 — 29/12/2026
 
 Découvrir : onglet Installation avec les instructions du catalogue, filtre et badges VR, rangée et tri Ajoutés récemment. Les jeux téléchargés se lancent avec l'exécutable indiqué par le catalogue. Cartes créées même avec des clés IGDB refusées.

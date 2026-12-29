@@ -60,15 +60,19 @@ jobs:
           npx electron-builder --win --publish never
           cp "dist/AppJeux Setup $VERSION.exe" "dist/AppJeux-Setup-$VERSION.exe"
 
+      # Installateur à l'image d'AppJeux pour la première installation (les mises à jour gardent AppJeux-Setup).
+      - name: Installateur AppJeux
+        run: node scripts/build-installation.mjs
+
       - name: Release GitHub
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           node scripts/release-notes.mjs "$VERSION" > notes.md
-          file="dist/AppJeux-Setup-$VERSION.exe"
+          files=("dist/AppJeux-Installation-$VERSION.exe" "dist/AppJeux-Setup-$VERSION.exe")
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$file" --clobber
+            gh release upload "$TAG" "${files[@]}" --clobber
             gh release edit "$TAG" --title "AppJeux $VERSION" --notes-file notes.md
           else
-            gh release create "$TAG" "$file" --title "AppJeux $VERSION" --notes-file notes.md --verify-tag
+            gh release create "$TAG" "${files[@]}" --title "AppJeux $VERSION" --notes-file notes.md --verify-tag
           fi

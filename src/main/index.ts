@@ -14,6 +14,7 @@ import { ControllerCompat, systemDeps, type CompatLease } from './controllerComp
 import { fetchBuffer, imageLightOf, vividColor, type ImageLight } from './coverTheme'
 import { captureChromiumNetwork } from './debugElectron'
 import { captureConsole, captureNodeNetwork, debugFetch, debugLog } from './debugLog'
+import { takeInstallerChoices } from './installerChoices'
 import { DebugService } from './debugService'
 import { Discover } from './discover'
 import { FreeGames } from './freeGames'
@@ -799,6 +800,10 @@ app.whenReady().then(() => {
 
   void pruneThumbs()
   library = new Library()
+  if (takeInstallerChoices(join(app.getPath('userData'), 'installation.json'))?.padStartup) {
+    library.updateSettings({ padStartup: true })
+    applyLoginItem(library.settings)
+  }
   cards = new CardsService(library)
   saves = new SaveService({
     library,
