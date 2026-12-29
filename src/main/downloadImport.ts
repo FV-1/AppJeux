@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { DownloadTask } from '@shared/types'
+import { launchHint } from './catalogueInfos'
 
 export function safeDownloadName(value: string): string {
   let name = value.replace(/[\u0000-\u001f<>:"/\\|?*]/g, '_').replace(/[. ]+$/, '').slice(0, 150).trim()
@@ -183,7 +184,7 @@ export async function extractDownloadedArchives(paths: string[], folder: string)
 }
 
 export interface DownloadImporter {
-  importDownloaded(folder: string, title: string, excludedFiles?: string[]): Promise<{ gameId?: string; message: string }>
+  importDownloaded(folder: string, title: string, excludedFiles?: string[], launch?: string): Promise<{ gameId?: string; message: string }>
   relocateDownloaded?(folder: string, previousContent: string): Promise<void>
 }
 
@@ -242,7 +243,7 @@ export async function importCompletedDownload(task: DownloadTask, siblings: Down
   // après extraction/installation sont éligibles à l'ajout automatique.
   const result = task.sourceId.startsWith('nx:') && options.importSwitch
     ? await options.importSwitch(content, task)
-    : await library.importDownloaded(content, task.title, files.map(file => file.path))
+    : await library.importDownloaded(content, task.title, files.map(file => file.path), launchHint(task.sourceId))
   if (!result.gameId && !archives.length && files.some(t => /\.(exe|msi)$/i.test(t.path))) result.message = 'Exécutable téléchargé : installe le jeu puis ajoute son dossier d’installation, ou utilise Ajouter un jeu manuellement pour un jeu autonome.'
   for (const file of files) {
     file.importStatus = result.gameId ? 'added' : 'manual'; file.importMessage = result.message; file.gameId = result.gameId

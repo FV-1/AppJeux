@@ -18,7 +18,8 @@ import { smartFilter } from '../lib/search'
 const STEAM_CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
 const PAGE = 60
 type Platform = 'pc' | 'switch'
-type Sort = 'az' | 'za' | 'major'
+type Sort = 'az' | 'za' | 'major' | 'recent'
+const RECENT_MS = 90 * 24 * 3600_000
 type View = { q: string; filter: string; sort: Sort; sel: Selection; shown: number; scroll: number }
 const initial = (): View => ({ q: '', filter: 'Tous', sort: 'az', sel: {}, shown: PAGE, scroll: 0 })
 const remembered: Record<Platform, View> = { pc: initial(), switch: initial() }
@@ -61,7 +62,7 @@ function Catalogue({ d, platform, onPlatform }: { d: DiscoverState; platform: Pl
   const list = useMemo(() => {
     const list = smartFilter(items, q, i => [i.name, i.title]).filter(i => passes(i, facets, sel) && matchesDiscoverFilter(i, filter, wishlist))
     const az = (a: DiscoverItem, b: DiscoverItem) => (a.name ?? a.title).localeCompare(b.name ?? b.title, 'fr')
-    return list.sort((a, b) => sort === 'major' ? Number(isMajorDiscover(b)) - Number(isMajorDiscover(a)) || az(a, b) : sort === 'za' ? az(b, a) : az(a, b))
+    return list.sort((a, b) => sort === 'major' ? Number(isMajorDiscover(b)) - Number(isMajorDiscover(a)) || az(a, b) : sort === 'recent' ? (b.addedAt ?? 0) - (a.addedAt ?? 0) || az(a, b) : sort === 'za' ? az(b, a) : az(a, b))
   }, [items, q, facets, sel, filter, wishlist, sort])
   const sentinel = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -97,8 +98,10 @@ function Catalogue({ d, platform, onPlatform }: { d: DiscoverState; platform: Pl
       kept.forEach(i => shownAbove.add(i))
       return kept
     }
+    const since = Date.now() - RECENT_MS
     return [
       { key: 'wish', title: 'Ta liste de souhaits', items: fresh(items.filter(i => !!i.appId && wishlist.has(i.appId))) },
+      { key: 'recent', title: 'Ajoutés récemment', items: fresh(items.filter(i => (i.addedAt ?? 0) > since).sort((a, b) => b.addedAt! - a.addedAt!)) },
       { key: 'genres', title: 'Pour toi', items: fresh(available.filter(i => score(i) > 0).sort((a, b) => score(b) - score(a))) },
       { key: 'compat', title: 'Compatibles avec ton PC', items: hw ? fresh(available.filter(i => i.requirements && recommended(i, hw, disk)).sort((a, b) => score(b) - score(a))) : [] }
     ].filter(row => row.items.length)
@@ -115,11 +118,11 @@ function Catalogue({ d, platform, onPlatform }: { d: DiscoverState; platform: Pl
         {([['pc', 'PC'], ['switch', 'Nintendo Switch']] as const).map(([key, label]) => <button key={key} role="radio" aria-checked={platform === key} className={'seg-tab' + (platform === key ? ' on' : '')} onClick={() => onPlatform(key)}>{label}</button>)}
       </div>
       <FiltersButton items={items} facets={facets} sel={sel} onChange={sel => patch({ sel })} />
-      <Select prefix="Trier par" ariaLabel="Trier les jeux" width={290} value={sort} onChange={sort => patch({ sort })} options={[{ value: 'az', label: 'Nom (A → Z)' }, { value: 'za', label: 'Nom (Z → A)' }, { value: 'major', label: 'Grandes licences en premier' }]} />
+      <Select prefix="Trier par" ariaLabel="Trier les jeux" width={290} value={sort} onChange={sort => patch({ sort })} options={[{ value: 'az', label: 'Nom (A → Z)' }, { value: 'za', label: 'Nom (Z → A)' }, { value: 'major', label: 'Grandes licences en premier' }, ...(platform === 'pc' ? [{ value: 'recent' as const, label: 'Ajoutés récemment' }] : [])]} />
       <div className="lib-toolbar-end"><button className="btn lottery-btn" aria-label="Au hasard" title="Au hasard" onClick={() => setLottery(true)}><Icon name="dice" size={17} /><span className="hide-narrow">Au hasard</span></button></div>
     </div>
     <div className="row wrap" role="group" aria-label={platform === 'switch' ? 'Filtres Switch' : 'Filtres PC'} style={{ gap: 8 }}>
-      {filters.map(value => <button key={value} className={'chip' + (filter === value ? ' on' : '')} aria-pressed={filter === value} title={value === 'Exclusivités Switch' ? 'Jeux identifiés uniquement sur Nintendo Switch par IGDB' : value === 'Grandes licences' ? platform === 'switch' ? 'Mario, Zelda, Pokémon, LEGO et autres grandes séries' : 'GTA, Assassin’s Creed, Call of Duty, LEGO et autres grandes séries' : value === 'AAA' ? 'Sélection de grandes productions PC : GTA, Cyberpunk 2077, Elden Ring…' : undefined} onClick={() => patch({ filter: value })}>{value}<span className="chip-count"> {counts.get(value)}</span></button>)}
+      {filters.map(value => <button key={value} className={'chip' + (filter === value ? ' on' : '')} aria-pressed={filter === value} title={value === 'Exclusivités Switch' ? 'Jeux identifiés uniquement sur Nintendo Switch par IGDB' : value === 'Grandes licences' ? platform === 'switch' ? 'Mario, Zelda, Pokémon, LEGO et autres grandes séries' : 'GTA, Assassin’s Creed, Call of Duty, LEGO et autres grandes séries' : value === 'AAA' ? 'Sélection de grandes productions PC : GTA, Cyberpunk 2077, Elden Ring…' : value === 'VR' ? 'Jeux jouables avec un casque VR (certains uniquement en VR)' : undefined} onClick={() => patch({ filter: value })}>{value}<span className="chip-count"> {counts.get(value)}</span></button>)}
     </div>
     <ActiveFilters facets={facets} sel={sel} onChange={sel => patch({ sel })} shown={`${list.length} jeu${list.length > 1 ? 'x' : ''}`} />
     {home && rows.map(row => <section key={row.key} className="strip-sec"><h2 className="sec">{row.title}</h2><ScrollRow label="jeux">{row.items.map(draw)}</ScrollRow></section>)}
@@ -159,7 +162,7 @@ function DiscoverTile({ item: i, owned, wished }: { item: DiscoverItem; owned: b
     {i.appId && !owned && <button className={'fav' + (wished ? ' on' : '')} aria-label={wished ? 'Retirer de la liste de souhaits' : 'Ajouter à la liste de souhaits'} aria-pressed={wished} onClick={() => run(toggleWish(i.appId!, state.settings.wishlist ?? []), wished ? undefined : 'Ajouté à ta liste de souhaits')}><Icon name="heart" size={16} /></button>}
     <button className="discover-open" disabled={!i.appId && !i.notFound} onClick={() => go({ page: 'discoverGame', appId: i.appId, title: i.title })}>
       <span className="cover-wrap"><Cover src={i.cover ?? (i.appId && !i.artChecked ? `${STEAM_CDN}/${i.appId}/library_600x900.jpg` : undefined)} fallback={i.header ?? (i.appId ? `${STEAM_CDN}/${i.appId}/header.jpg` : undefined)} title={i.name ?? i.title} /><DeviceIcon system={i.system ?? 'pc'} className="badge-platform" /></span>
-      <span style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}><span className="tile-name">{i.name ?? i.title}</span><span className="row wrap" style={{ gap: 6 }}><DiscoverStatus item={i} />{owned && <span className="pill">Dans ta bibliothèque</span>}</span></span>
+      <span style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}><span className="tile-name">{i.name ?? i.title}</span><span className="row wrap" style={{ gap: 6 }}><DiscoverStatus item={i} />{i.vr && <span className="pill">{i.vrOnly ? 'VR uniquement' : 'VR'}</span>}{owned && <span className="pill">Dans ta bibliothèque</span>}</span></span>
     </button>
   </article>
 }

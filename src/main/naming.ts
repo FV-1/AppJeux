@@ -122,6 +122,15 @@ export function rankExes(files: ExeFile[], gameName: string): { rel: string; sco
     .sort((a, b) => b.score - a.score)
 }
 
+export function launchTargetIn(files: ExeFile[], launch: string | undefined): string | undefined {
+  const target = launch?.trim().replace(/\\/g, '/').replace(/^\.?\/+/, '').toLowerCase()
+  if (!target || !target.endsWith('.exe')) return undefined
+  return files
+    .map(f => f.rel)
+    .filter(rel => { const r = rel.replace(/\\/g, '/').toLowerCase(); return r === target || r.endsWith('/' + target) })
+    .sort((a, b) => a.length - b.length)[0]
+}
+
 const decode = (s: string) =>
   s
     .replace(/<br\s*\/?>/gi, ' ')

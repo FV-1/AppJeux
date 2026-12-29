@@ -1,6 +1,7 @@
 // Appels IPC de Découvrir, de Steam et des liens externes.
 import { shell } from 'electron'
 import { testKeys } from '../sources'
+import { catalogueInfo } from '../catalogueInfos'
 import type { Handlers, MainContext } from './context'
 import { hasSteamApi } from '@shared/relay'
 
@@ -41,6 +42,7 @@ export const discoverHandlers = (ctx: MainContext) =>
       return d
     },
     discoverOther: (title: string) => ctx.discover.fetchOther(title),
+    catalogueInfo: (title: string) => catalogueInfo(title) ?? null,
     openSteam: (appId: number, action: 'store' | 'install' | 'reviews') => {
       if (!Number.isInteger(appId)) throw new Error('Jeu inconnu')
       const url = {

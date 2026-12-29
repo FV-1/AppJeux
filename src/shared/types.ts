@@ -761,6 +761,22 @@ export interface DiscoverItem {
   requirements?: Requirements
   /** Genres et config requise déjà cherchés. */
   detailsChecked?: boolean
+  vr?: boolean
+  vrOnly?: boolean
+  addedAt?: number
+  version?: string
+}
+
+export type RichRun = [text: string, format: string, link: string]
+export interface RichBlock { k: string; n: number; a: string; r: RichRun[] }
+export interface CatalogueInfo {
+  title: string
+  addedAt?: number
+  version?: string
+  vr?: boolean
+  vrOnly?: boolean
+  launch?: string
+  instructions?: RichBlock[]
 }
 
 export interface DiscoverState {
@@ -891,6 +907,7 @@ export interface Api {
   discoverDetails(appId: number): Promise<DiscoverDetails>
   /** Page d'un jeu de Découvrir absent de la boutique Steam (IGDB + SteamGridDB). */
   discoverOther(title: string): Promise<DiscoverDetails>
+  catalogueInfo(title: string): Promise<CatalogueInfo | null>
   openSteam(appId: number, action: 'store' | 'install' | 'reviews'): Promise<void>
   importPlatforms(): Promise<number>
   /** Bandes-annonces d'un Jeu de la Bibliothèque (Steam, sinon IGDB). */

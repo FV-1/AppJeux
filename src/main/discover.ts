@@ -8,6 +8,7 @@ import type { DiscoverDetails, DiscoverItem, DiscoverState, Settings } from '@sh
 import titles from '../../data/decouvrir-titres.json'
 import { sameGame, similarity, steamRequirements, titleVariants } from './naming'
 import { sanitizeHtml } from './sanitize'
+import { catalogueInfo } from './catalogueInfos'
 import { playModes } from '@shared/genres'
 import { titleKey, type FreeGame } from '@shared/freeGames'
 import { debugFetch } from './debugLog'
@@ -75,7 +76,11 @@ export class Discover {
         // cache illisible : on repart de zéro
       }
     }
-    this.items = (titles as string[]).map((title) => cached.get(title) ?? { title })
+    this.items = (titles as string[]).map((title) => {
+      const item = cached.get(title) ?? { title }
+      const info = catalogueInfo(title)
+      return { ...item, vr: info?.vr, vrOnly: info?.vrOnly, addedAt: info?.addedAt, version: info?.version }
+    })
   }
 
   onChange(fn: (s: DiscoverState) => void): void {

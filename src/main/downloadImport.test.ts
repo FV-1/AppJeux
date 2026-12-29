@@ -148,7 +148,7 @@ describe('Extraction et Scan après téléchargement', () => {
     const library = { importDownloaded: vi.fn(async () => ({ gameId: undefined, message: 'Pas de jeu' })) }
     await importCompletedDownload(exe, [exe], [{ id: 'one', title: exe.title }], library)
     expect(exe.importStatus).toBe('manual')
-    expect(library.importDownloaded).toHaveBeenCalledWith(root, 'Demo Game', [exe.path])
+    expect(library.importDownloaded).toHaveBeenCalledWith(root, 'Demo Game', [exe.path], undefined)
   })
   it('ne marque pas un téléchargement ajouté si l’archive est invalide', async () => {
     const path = join(root, 'broken.zip'); writeFileSync(path, 'not an archive')

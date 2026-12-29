@@ -34,6 +34,13 @@ describe('Ajout automatique à la Bibliothèque', () => {
     expect(result.gameId).toBeUndefined(); expect(library.games).toHaveLength(0)
     expect(result.message).toContain('installateur')
   })
+  it('prend l’exécutable indiqué par le catalogue, même nommé Setup.exe', async () => {
+    mkdirSync(join(folder, 'The Escapists'))
+    writeFileSync(join(folder, 'The Escapists', 'Setup.exe'), 'game')
+    writeFileSync(join(folder, 'The Escapists', 'TheEscapists.exe'), 'other')
+    const library = new Library(), result = await library.importDownloaded(folder, 'The Escapists', [], 'Setup.exe')
+    expect(result.gameId).toBeTruthy(); expect(library.games[0].exe).toBe(join('The Escapists', 'Setup.exe'))
+  })
   it('remet les chemins à plat en conservant la fiche, les actions et l’historique', async () => {
     const library = new Library()
     mkdirSync(join(folder, 'bin'))

@@ -2,7 +2,18 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Settings } from '@shared/types'
 vi.mock('./debugLog', () => ({ debugFetch: vi.fn() }))
 import { debugFetch } from './debugLog'
-import { igdbLookup, igdbById } from './sources'
+import { igdbLookup, igdbById, IgdbKeysRefused } from './sources'
+
+describe('IGDB keys', () => {
+  it('reports keys refused by Twitch separately from network errors', async () => {
+    const fetch = vi.mocked(debugFetch)
+    fetch.mockReset()
+    fetch.mockResolvedValueOnce(new Response('{"status":403,"message":"invalid client secret"}', { status: 403, statusText: 'Forbidden' }))
+    await expect(igdbById({ igdbClientId: 'refused-id', igdbClientSecret: 'wrong' } as Settings, 1)).rejects.toBeInstanceOf(IgdbKeysRefused)
+    fetch.mockResolvedValueOnce(new Response('', { status: 503, statusText: 'Service Unavailable' }))
+    await expect(igdbById({ igdbClientId: 'down-id', igdbClientSecret: 'test' } as Settings, 1)).rejects.not.toBeInstanceOf(IgdbKeysRefused)
+  })
+})
 
 describe('IGDB platform matching', () => {
   it('loads the exact selected ID and verifies Switch availability without searching by title', async () => {

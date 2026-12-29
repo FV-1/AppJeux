@@ -1,7 +1,8 @@
 import { formatReleaseDate } from '@shared/dates'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import type { DiscoverDetails } from '@shared/types'
+import type { CatalogueInfo, DiscoverDetails } from '@shared/types'
+import { CatalogueInstructions } from '../components/CatalogueInstructions'
 import { FREE_SOURCE_NAMES, isEnded, isUpcoming, offerTime, type FreeGame } from '@shared/freeGames'
 import { useNow } from '../lib/freeGames'
 import { useApp } from '../lib/app'
@@ -18,11 +19,12 @@ import { GameDownloadProgress } from '../components/GameDownloadProgress'
 import { DeviceIcon } from '../components/DeviceIcon'
 import { hasIgdb as igdbAvailable } from '@shared/relay'
 
-type Tab = 'pres' | 'med' | 'cfg'
+type Tab = 'pres' | 'med' | 'cfg' | 'inst'
 const TABS: [Tab, string][] = [
   ['pres', 'Présentation'],
   ['med', 'Médias'],
-  ['cfg', 'Config requise']
+  ['cfg', 'Config requise'],
+  ['inst', 'Installation']
 ]
 
 /**
@@ -37,16 +39,19 @@ export function DiscoverGame({ appId, title, owned = false, offer }: { appId?: n
   const [d, setD] = useState<DiscoverDetails | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('pres')
+  const [info, setInfo] = useState<CatalogueInfo | null>(null)
 
   useEffect(() => {
     setD(null)
     setError(null)
     setTab('pres')
+    setInfo(null)
     let alive = true
     const p = offer ? window.api.freeGameDetails(offer.id) : appId ? window.api.discoverDetails(appId) : window.api.discoverOther(title)
     p.then(value => alive && setD(value), (e) => alive && setError(errorMessage(e)))
+    if (!owned && !offer) void window.api.catalogueInfo(title).then(value => alive && setInfo(value), () => undefined)
     return () => { alive = false }
-  }, [appId, title, offer])
+  }, [appId, title, offer, owned])
 
   if (error)
     return (
@@ -78,11 +83,11 @@ export function DiscoverGame({ appId, title, owned = false, offer }: { appId?: n
 
   return (
     <div>
-      {owned ? <SteamHero d={d} /> : <Hero d={d} title={title} offer={offer} />}
+      {owned ? <SteamHero d={d} /> : <Hero d={d} title={title} offer={offer} info={info} />}
       <div className="fiche-body">
         {!owned && !offer && <GameDownloadProgress title={title} />}
         <div className="tabs" role="tablist" aria-label="Sections de la fiche">
-          {TABS.filter(([k]) => (d.source !== 'offer' || k === 'pres') && (!d.system || k !== 'cfg')).map(([k, label]) => (
+          {TABS.filter(([k]) => (d.source !== 'offer' || k === 'pres') && (!d.system || k !== 'cfg') && (k !== 'inst' || !!info?.instructions?.length)).map(([k, label]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>
               {label}
             </button>
@@ -91,6 +96,16 @@ export function DiscoverGame({ appId, title, owned = false, offer }: { appId?: n
         <div className="fade-in" key={tab}>
           {tab === 'pres' && <Presentation d={d} offer={offer} />}
           {tab === 'med' && <MediaSection trailers={d.trailers} shots={d.screenshots} />}
+          {tab === 'inst' && info?.instructions && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <CatalogueInstructions blocks={info.instructions} />
+              {info.launch && (
+                <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                  Après l'extraction, AppJeux lance le jeu avec « {info.launch} ».
+                </p>
+              )}
+            </div>
+          )}
           {tab === 'cfg' &&
             (d.requirements ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -112,7 +127,7 @@ export function DiscoverGame({ appId, title, owned = false, offer }: { appId?: n
   )
 }
 
-function Hero({ d, title, offer }: { d: DiscoverDetails; title: string; offer?: FreeGame }) {
+function Hero({ d, title, offer, info }: { d: DiscoverDetails; title: string; offer?: FreeGame; info: CatalogueInfo | null }) {
   const { state, go, run } = useApp()
   const [heroSrc, setHeroSrc] = useState<string | undefined>(d.hero ?? d.header)
   const [logoFailed, setLogoFailed] = useState(false)
@@ -229,6 +244,19 @@ function Hero({ d, title, offer }: { d: DiscoverDetails; title: string; offer?: 
             </div>
           )}
           {!offer && <DownloadSize title={title} fallbackBytes={d.downloadBytes} />}
+          {info?.version && (
+            <div className="stat">
+              <dt className="label-up">Version</dt>
+              <dd style={{ margin: 0 }}>
+                <b>{info.version}</b>
+              </dd>
+            </div>
+          )}
+          {info?.vr && (
+            <span className="pill" style={{ alignSelf: 'center', fontSize: 13 }}>
+              {info.vrOnly ? 'VR uniquement' : 'Compatible VR'}
+            </span>
+          )}
           {d.metacritic && (
             <div className="stat">
               <dt className="label-up">Metacritic</dt>

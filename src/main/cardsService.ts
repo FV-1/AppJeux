@@ -7,7 +7,8 @@ import { debugLog } from './debugLog'
 import { normalizeWiki, previewWiki, wikiFamilies } from './fandom'
 import { CARD_ART_PREFIX, cacheCardImage, pruneCardImages, removeCardImage, removeCardImages } from './images'
 import type { Library } from './library'
-import { igdbCardArt, type CardArt } from './sources'
+import { hasIgdb } from '@shared/relay'
+import { igdbCardArt, IgdbKeysRefused, type CardArt } from './sources'
 
 /** Délai avant de réessayer un jeu dont la Série n'a pas pu être créée (IGDB injoignable, aucune image). */
 const RETRY_MS = 10 * 60_000
@@ -38,8 +39,7 @@ export class CardsService {
   async ensureSeries(games: Game[] = this.library.games): Promise<void> {
     while (this.building) await this.building
     const now = Date.now()
-    const stale = (g: Game) => (this.data.series[g.id]?.v ?? 1) < SERIES_VERSION
-    const missing = games.filter((g) => g.fiche && (!this.data.series[g.id] || stale(g)) && now - (this.failedAt.get(g.id) ?? 0) > RETRY_MS)
+    const missing = games.filter((g) => g.fiche && this.needsBuild(g) && now - (this.failedAt.get(g.id) ?? 0) > RETRY_MS)
     if (!missing.length) return
     this.building = this.build(missing).finally(() => {
       this.building = null
@@ -51,14 +51,41 @@ export class CardsService {
   /** Avancement de la création en cours (affiché dans l'album). */
   private progress: { done: number; total: number } | null = null
 
-  /** Visuels IGDB des jeux ; null si IGDB est injoignable (les jeux sont alors réessayés plus tard). */
+  /** Clés IGDB refusées par Twitch : les Séries sont créées sans IGDB jusqu'à ce que les clés changent. */
+  private refusedKeys: string | null = null
+
+  private get igdbKeys() {
+    const s = this.library.settings
+    return `${s.igdbClientId}:${s.igdbClientSecret}`
+  }
+
+  private get igdbUsable() {
+    return hasIgdb(this.library.settings) && this.igdbKeys !== this.refusedKeys
+  }
+
+  /** Série absente, d'une version précédente, ou créée sans IGDB alors qu'IGDB est maintenant utilisable. */
+  private needsBuild(g: Game): boolean {
+    const s = this.data.series[g.id]
+    return !s || (s.v ?? 1) < SERIES_VERSION || (!!s.noIgdb && this.igdbUsable)
+  }
+
+  /**
+   * Visuels IGDB des jeux ; null sans IGDB (clés absentes ou refusées : Séries créées sans lui), 'error' si
+   * IGDB est injoignable (les jeux sont alors réessayés plus tard).
+   */
   private async igdbArt(games: Game[]): Promise<Map<string, CardArt> | null | 'error'> {
+    if (!this.igdbUsable) return null
     try {
       return await igdbCardArt(
         this.library.settings,
         games.map((g) => ({ key: g.id, title: gameTitle(g), steamAppId: g.fiche?.steamAppId, igdbId: g.fiche?.igdbId }))
       )
     } catch (error) {
+      if (error instanceof IgdbKeysRefused) {
+        this.refusedKeys = this.igdbKeys
+        debugLog.event('warn', 'Cartes', 'Clés IGDB refusées : Séries de cartes créées sans IGDB', error)
+        return null
+      }
       for (const g of games) this.failedAt.set(g.id, Date.now())
       debugLog.event('warn', 'Cartes', 'Séries de cartes non créées (IGDB)', error)
       return 'error'
@@ -72,8 +99,7 @@ export class CardsService {
     if (art === 'error') return
     // Jeu par jeu (le wiki demande plusieurs requêtes) : l'album se remplit au fur et à mesure.
     for (const g of games) {
-      const old = this.data.series[g.id]
-      if (!old || (old.v ?? 1) < SERIES_VERSION) await this.buildGame(g, art?.get(g.id))
+      if (this.needsBuild(g)) await this.buildGame(g, art?.get(g.id), undefined, art === null)
       this.progress = { done: this.progress.done + 1, total: games.length }
     }
   }
@@ -82,7 +108,7 @@ export class CardsService {
    * Crée ou complète la Série d'un jeu. Le wiki est celui choisi à la main, sinon celui de la Série existante
    * (ses cartes ne changent pas de langue), sinon celui retrouvé d'après le titre. `keep` : voir mergeSeries.
    */
-  private async buildGame(g: Game, art: CardArt | undefined, keep?: (card: CardDef) => boolean): Promise<void> {
+  private async buildGame(g: Game, art: CardArt | undefined, keep?: (card: CardDef) => boolean, noIgdb = false): Promise<void> {
     const c = this.data
     const old = c.series[g.id]
     const override = c.wikiOverrides?.[g.id]
@@ -103,7 +129,10 @@ export class CardsService {
       fresh.v = old?.v
       this.failedAt.set(g.id, now)
     }
-    c.series[g.id] = old ? mergeSeries(old, fresh, keep) : fresh
+    const series = old ? mergeSeries(old, fresh, keep) : fresh
+    if (noIgdb) series.noIgdb = true
+    else delete series.noIgdb
+    c.series[g.id] = series
     this.library.changed()
   }
 
@@ -129,7 +158,7 @@ export class CardsService {
       const art = await this.igdbArt([g])
       if (art === 'error') throw new Error('IGDB injoignable : réessaie dans un instant')
       this.failedAt.delete(gameId)
-      await this.buildGame(g, art?.get(g.id), (card) => !!c.owned[card.id])
+      await this.buildGame(g, art?.get(g.id), (card) => !!c.owned[card.id], art === null)
       void this.pruneImages()
     })
   }
@@ -189,6 +218,12 @@ export class CardsService {
     return done
   }
 
+  private emptyPoolMessage(): string {
+    if (!this.library.games.some((g) => g.fiche)) return "Aucune carte pour l'instant : les jeux de la Bibliothèque n'ont pas encore de Fiche"
+    if (this.failedAt.size) return "Aucune carte pour l'instant : IGDB est injoignable, les Séries seront créées dans quelques minutes"
+    return "Aucune carte pour l'instant : aucune image trouvée pour les jeux de la Bibliothèque"
+  }
+
   album(): CardsAlbum {
     // Séries manquantes créées en arrière-plan : l'album se complète à la relecture suivante.
     void this.ensureSeries().catch(() => undefined)
@@ -241,7 +276,7 @@ export class CardsService {
         await this.ensureSeries()
         pool = this.libraryPool()
       }
-      if (!pool.length) throw new Error("Aucune carte pour l'instant : les jeux de la Bibliothèque n'ont pas encore de Fiche")
+      if (!pool.length) throw new Error(this.emptyPoolMessage())
       takePack(c, pack.id)
       const ownedBefore = new Set(Object.keys(c.owned))
       // Pitié : après PITY_AFTER Boosters sans carte nouvelle, le suivant en garantit une. Un Booster de jeu
@@ -268,7 +303,7 @@ export class CardsService {
         await this.ensureSeries()
         pool = this.libraryPool()
       }
-      if (!pool.length) throw new Error("Aucune carte pour l'instant : les jeux de la Bibliothèque n'ont pas encore de Fiche")
+      if (!pool.length) throw new Error(this.emptyPoolMessage())
       const now = Date.now()
       const target = o.keep ? c : { ...c, owned: structuredClone(c.owned) }
       const cards = openPack(target, pool, Math.random, now, { rarity: o.rarity, holo: o.holo })

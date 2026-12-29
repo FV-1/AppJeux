@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanName, parseSteamRequirements, rankExes, similarity } from './naming'
+import { cleanName, launchTargetIn, parseSteamRequirements, rankExes, similarity } from './naming'
 
 describe('cleanName', () => {
   it.each([
@@ -64,5 +64,18 @@ describe('parseSteamRequirements', () => {
       { label: "Système d'exploitation", value: 'Windows 10' },
       { label: 'Mémoire vive', value: '12 GB de mémoire' }
     ])
+  })
+})
+
+describe('launchTargetIn', () => {
+  const files = [{ rel: String.raw`Jeu\bin\win_x64\amtrucks.exe`, size: 1 }, { rel: String.raw`Jeu\Setup.exe`, size: 1 }, { rel: String.raw`Jeu\redist\Setup.exe`, size: 1 }]
+  it('retrouve le chemin indiqué, sous un dossier ou non, sans tenir compte de la casse', () => {
+    expect(launchTargetIn(files, String.raw`bin\win_x64\AMTRUCKS.exe`)).toBe(String.raw`Jeu\bin\win_x64\amtrucks.exe`)
+    expect(launchTargetIn(files, 'Setup.exe')).toBe(String.raw`Jeu\Setup.exe`)
+  })
+  it('ne renvoie rien sans exécutable correspondant', () => {
+    expect(launchTargetIn(files, 'Game.exe')).toBeUndefined()
+    expect(launchTargetIn(files, '')).toBeUndefined()
+    expect(launchTargetIn(files, 'Minecraft Patch.rar')).toBeUndefined()
   })
 })

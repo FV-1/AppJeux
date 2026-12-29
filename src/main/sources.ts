@@ -195,9 +195,21 @@ async function igdbAuth(s: Settings): Promise<string> {
   const key = s.igdbClientId + ':' + s.igdbClientSecret
   if (igdbToken && igdbToken.key === key && igdbToken.expires > Date.now() + 60_000) return igdbToken.token
   const url = `https://id.twitch.tv/oauth2/token?client_id=${encodeURIComponent(s.igdbClientId)}&client_secret=${encodeURIComponent(s.igdbClientSecret)}&grant_type=client_credentials`
-  const r = await getJson<{ access_token: string; expires_in: number }>(url, { method: 'POST' })
+  const r = await getJson<{ access_token: string; expires_in: number }>(url, { method: 'POST' }).catch((error: unknown) => {
+    // 400 : Client ID inconnu ; 401 / 403 : secret faux ou régénéré.
+    if (/^40[013] /.test(String((error as Error)?.message))) throw new IgdbKeysRefused()
+    throw error
+  })
   igdbToken = { key, token: r.access_token, expires: Date.now() + r.expires_in * 1000 }
   return r.access_token
+}
+
+/** Twitch refuse les clés IGDB enregistrées : rien ne sert de réessayer avant qu'elles changent. */
+export class IgdbKeysRefused extends Error {
+  constructor() {
+    super('Clés IGDB refusées par Twitch : vérifie-les dans Paramètres › Clés API')
+    this.name = 'IgdbKeysRefused'
+  }
 }
 
 interface IgdbGame {

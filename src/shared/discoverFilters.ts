@@ -113,7 +113,7 @@ export const isAaaPc = cached((item: DiscoverItem): boolean => {
 })
 export const isMajorDiscover = (item: DiscoverItem) => item.system === 'switch' ? isMajorSwitch(item) : isMajorPc(item)
 export const SWITCH_FILTERS = ['Tous', 'Grandes licences', 'Exclusivités Switch', 'Nintendo', 'LEGO', 'Mario', 'Zelda', 'Pokémon'] as const
-export const PC_FILTERS = ['Tous', 'Grandes licences', 'AAA', 'Liste de souhaits', 'À venir', 'Pas sur Steam'] as const
+export const PC_FILTERS = ['Tous', 'Grandes licences', 'AAA', 'VR', 'Liste de souhaits', 'À venir', 'Pas sur Steam'] as const
 export function matchesDiscoverFilter(item: DiscoverItem, filter: string, wishlist: Set<number>): boolean {
   switch (filter) {
     case 'Tous': return true
@@ -122,6 +122,7 @@ export function matchesDiscoverFilter(item: DiscoverItem, filter: string, wishli
     case 'Exclusivités Switch': return item.switchExclusive === true
     case 'Nintendo': return isNintendoSeries(item)
     case 'Liste de souhaits': return !!item.appId && wishlist.has(item.appId)
+    case 'VR': return !!item.vr
     case 'À venir': return !!item.comingSoon
     case 'Pas sur Steam': return !!(item.notFound || item.delisted)
     default: return (item.system === 'switch' ? switchSeries(item) : pcSeries(item)).includes(filter)

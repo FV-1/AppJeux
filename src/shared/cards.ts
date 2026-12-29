@@ -103,6 +103,8 @@ export interface CardSeries {
   wiki?: string
   /** Série réduite : jeu inconnu d'IGDB (jaquette et visuels de la Fiche seulement). */
   reduced?: boolean
+  /** Série créée sans IGDB (clés absentes ou refusées) : complétée dès qu'IGDB répond. */
+  noIgdb?: boolean
   cards: CardDef[]
 }
 

@@ -9,7 +9,7 @@ import { colorScore, hexToOklab } from '@shared/color'
 import { fetchBuffer, forgetAnalysis, loadAnalysis, samplesOf, saveAnalysis } from './coverTheme'
 import { isWideImage } from './imageSize'
 import { cacheFicheImages, localPathOf, pruneGameImages, removeGameImages, savePoster, setLocalImage, setRemoteImage, shrinkCached } from './images'
-import { cleanName, rankExes } from './naming'
+import { cleanName, launchTargetIn, rankExes } from './naming'
 import { buildFiche, findMatch, IGDB_PLATFORMS, gameCategories, igdbTimeToBeat, sgdbAssets, steamAboutHtml, steamController } from './sources'
 import { needsFrench, wikipediaFr, withFrench } from './frenchText'
 import { API_KEY_FIELDS, maskSecrets, unmaskPatch } from '@shared/secrets'
@@ -267,11 +267,11 @@ export class Library {
   }
 
   /** Scan ciblé après extraction : ajout direct du jeu, puis enrichissement de sa Fiche. */
-  async importDownloaded(folder: string, title: string, excludedFiles: string[] = []): Promise<{ gameId?: string; message: string }> {
+  async importDownloaded(folder: string, title: string, excludedFiles: string[] = [], launch?: string): Promise<{ gameId?: string; message: string }> {
     const known = this.games.find(g => isPc(g) && samePath(g.folder, folder))
     if (known) return { gameId: known.id, message: 'Ce jeu est déjà dans ta bibliothèque.' }
     const files = (await findExes(folder, 8)).filter(file => !excludedFiles.some(excluded => samePath(excluded, join(folder, file.rel))))
-    const exe = rankExes(files, title).find(candidate => candidate.score >= 0)?.rel
+    const exe = launchTargetIn(files, launch) ?? rankExes(files, title).find(candidate => candidate.score >= 0)?.rel
     if (!exe) return { message: files.length ? 'L’archive contient un installateur. Installe le jeu, puis ajoute son dossier d’installation.' : 'Aucun exécutable de jeu trouvé. Vérifie le contenu extrait puis ajoute le dossier d’installation.' }
     // Un autre Scan a pu finir pendant la lecture des fichiers.
     const existing = this.games.find(g => isPc(g) && samePath(g.folder, folder))

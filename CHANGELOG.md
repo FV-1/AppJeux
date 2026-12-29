@@ -4,6 +4,15 @@
 
 ## Non publié
 
+## 0.9.45 — 29/12/2026
+
+Découvrir : onglet Installation avec les instructions du catalogue, filtre et badges VR, rangée et tri Ajoutés récemment. Les jeux téléchargés se lancent avec l'exécutable indiqué par le catalogue. Cartes créées même avec des clés IGDB refusées.
+
+- Découvrir : nouvel onglet « Installation » sur la fiche des jeux PC, avec les instructions du catalogue (exécutable à lancer, manips pour le français, le plein écran, le multijoueur…). La version du jeu et la mention « Compatible VR » ou « VR uniquement » s'affichent aussi.
+- Découvrir : filtre « VR », badge VR sur les jaquettes, rangée et tri « Ajoutés récemment ».
+- Téléchargements : après l'extraction, le jeu est ajouté avec l'exécutable indiqué par le catalogue (Setup.exe, Launcher.exe, bin\win_x64\…) au lieu d'un exécutable deviné. Les jeux qui se lancent par Setup.exe n'étaient pas ajoutés du tout.
+- Cartes : avec des clés IGDB personnelles refusées par Twitch, l'album restait vide et les Boosters ne s'ouvraient pas (« les jeux n'ont pas encore de Fiche »). Les séries sont maintenant créées à partir des jaquettes et captures des fiches, puis complétées avec les personnages IGDB dès que les clés sont corrigées. Le message d'un Booster impossible à ouvrir dit la vraie raison.
+
 ## 0.9.44 — 26/12/2026
 
 Nouvelle page Jeux gratuits : les jeux payants offerts en ce moment sur Epic, Steam, GOG, Itch.io et d'autres, avec leur fiche et le temps restant.
