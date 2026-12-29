@@ -851,7 +851,10 @@ app.whenReady().then(() => {
     })
   })
   emulation = new EmulationManager({ library, log: (level, message, detail) => debugLog.event(level, 'Émulation', message, detail) })
-  compat = new ControllerCompat(systemDeps(join(app.getPath('userData'), 'manette-session.json'), (level, message, detail) => debugLog.event(level, 'Manette', message, detail)))
+  compat = new ControllerCompat({
+    ...systemDeps(join(app.getPath('userData'), 'manette-session.json'), (level, message, detail) => debugLog.event(level, 'Manette', message, detail)),
+    chosenPath: () => library.settings.ds4windowsPath
+  })
   // DS4Windows laissé ouvert par AppJeux avant un plantage ou une coupure : refermé.
   void compat.recover()
   const dataDir = app.getPath('userData')

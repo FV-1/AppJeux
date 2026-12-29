@@ -1,6 +1,7 @@
 // Appels IPC du système : réglages, fenêtre, manette, son, alimentation, mises à jour, overlay.
-import { app, net } from 'electron'
+import { app, dialog, net } from 'electron'
 import { execFile } from 'node:child_process'
+import { basename } from 'node:path'
 import type { Settings } from '@shared/types'
 import { unmaskPatch } from '@shared/secrets'
 import { debugLog } from '../debugLog'
@@ -13,7 +14,8 @@ export const systemHandlers = (ctx: MainContext) =>
   ({
     updateSettings: (raw: Partial<Settings>) => {
       // Chemins des émulateurs et dossiers de jeux émulés : seulement par les appels emu… (vérifiés).
-      const { emulation: _emulation, ...rest } = raw ?? {}
+      // Emplacement de DS4Windows (programme lancé par AppJeux) : seulement par controllerChooseDs4windows.
+      const { emulation: _emulation, ds4windowsPath: _ds4, ...rest } = raw ?? {}
       const patch = unmaskPatch(rest)
       debugLog.protect(patch.igdbClientSecret || '', patch.steamGridDbKey || '', patch.igdbClientId || '', patch.steamApiKey || '')
       const steamChanged = (patch.steamApiKey !== undefined && patch.steamApiKey !== ctx.library.settings.steamApiKey) || (patch.steamId !== undefined && patch.steamId !== ctx.library.settings.steamId)
@@ -49,6 +51,23 @@ export const systemHandlers = (ctx: MainContext) =>
     padBattery: () => xinputBattery(),
     volume: (cmd: 'get' | 'set' | 'mute', value?: number) => systemVolume(cmd, value),
     controllerStatus: (force?: boolean) => ctx.compat.status(force === true),
+    /** Choix de DS4Windows.exe (classique ou Nexus) dans un dossier inhabituel ; `reset` revient à la recherche automatique. */
+    controllerChooseDs4windows: async (reset?: boolean) => {
+      if (reset === true) ctx.library.updateSettings({ ds4windowsPath: undefined })
+      else {
+        const r = await dialog.showOpenDialog(ctx.win!, {
+          title: 'Emplacement de DS4Windows',
+          defaultPath: ctx.library.settings.ds4windowsPath,
+          properties: ['openFile'],
+          filters: [{ name: 'DS4Windows', extensions: ['exe'] }]
+        })
+        if (r.canceled || !r.filePaths[0]) return ctx.compat.status()
+        if (basename(r.filePaths[0]).toLowerCase() !== 'ds4windows.exe') throw new Error('Choisis le fichier DS4Windows.exe')
+        ctx.library.updateSettings({ ds4windowsPath: r.filePaths[0] })
+      }
+      // Le produit (« DS4Windows » ou « DS4Windows Nexus ») est vérifié par la détection, relancée tout de suite.
+      return ctx.compat.status(true)
+    },
     power: async (kind: 'sleep' | 'restart' | 'shutdown') => {
       if (kind === 'sleep') {
         await ctx.library.flush()

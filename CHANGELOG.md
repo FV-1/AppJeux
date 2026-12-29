@@ -4,6 +4,13 @@
 
 ## Non publié
 
+## 0.9.48 — 29/12/2026
+
+DS4Windows Nexus reconnu (manette virtuelle via VIIPER et USB/IP, emplacement au choix dans Paramètres › Manette) et fiche de jeu allégée : Config requise, Sauvegardes et Réglages passent en icônes qui ouvrent un panneau latéral.
+
+- Manette : DS4Windows Nexus est reconnu (nom de produit « DS4Windows Nexus », version affichée « Nexus 1.0.2 »). Sa manette Xbox virtuelle passe par VIIPER et USB/IP au lieu de ViGEmBus : AppJeux vérifie la présence du contrôleur USB/IP et reconnaît comme virtuelle une manette branchée dessus. Paramètres › Manette › « Traduction en manette Xbox » montre le DS4Windows trouvé et permet de choisir son emplacement s'il est rangé ailleurs (Nexus se décompresse là où on le met). Si une version ne connaît plus `-command Shutdown`, AppJeux ferme sa fenêtre avant de forcer l'arrêt.
+- Fiche d'un jeu : seuls Présentation et Médias restent en onglets. Config requise, Sauvegardes, Réglages et le dossier d'installation deviennent des icônes à droite ; les trois premiers s'ouvrent dans un panneau latéral (Échap, la croix ou un clic à côté le ferment) sans quitter la Présentation.
+
 ## 0.9.47 — 29/12/2026
 
 Jaquettes Découvrir réparées (DLC remplacés par leur jeu, visuels manquants recherchés à nouveau), vignettes plus nettes, fin d'un processeur occupé par la recherche des sauvegardes, Accueil et fiche allégés.

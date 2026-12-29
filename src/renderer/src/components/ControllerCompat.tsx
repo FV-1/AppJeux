@@ -45,6 +45,9 @@ export function useControllerPlan(game: Game): { data: Loaded | null; error: str
   return { data, error, loading, reload }
 }
 
+/** Libellé de l'outil trouvé : « DS4Windows 3.0.18 » ou « DS4Windows Nexus 1.0.2 ». */
+export const ds4Name = (ds4: CompatStatus['tools']['ds4windows']) => `DS4Windows${ds4.nexus ? ' Nexus' : ''}${ds4.version ? ' ' + ds4.version : ''}`
+
 export function deviceText(status: CompatStatus): string {
   const d = status.devices[0]
   if (!d) return 'Aucune DualSense branchée'
@@ -94,8 +97,8 @@ export function ControllerCompatCard({ game: g }: { game: Game }) {
             </dd>
             <dt>Traduction XInput</dt>
             <dd>
-              {!ds4?.path ? 'DS4Windows introuvable' : `DS4Windows ${ds4.version ?? ''} · ${ds4.running ? (ds4.managed ? 'ouvert par AppJeux' : 'déjà ouvert') : 'fermé'}`}
-              {!tools?.vigem && ' · ViGEmBus inactif'}
+              {!ds4?.path ? 'DS4Windows introuvable' : `${ds4Name(ds4)} · ${ds4.running ? (ds4.managed ? 'ouvert par AppJeux' : 'déjà ouvert') : 'fermé'}`}
+              {ds4?.nexus ? !tools?.usbip && ' · USB/IP absent' : !tools?.vigem && ' · ViGEmBus inactif'}
             </dd>
             <dt>Manette virtuelle</dt>
             <dd>{tools?.virtualXbox ? `${tools.virtualXbox} manette${tools.virtualXbox > 1 ? 's' : ''} Xbox virtuelle${tools.virtualXbox > 1 ? 's' : ''}` : 'Aucune'}</dd>
@@ -131,8 +134,9 @@ export function ControllerCompatCard({ game: g }: { game: Game }) {
       </div>
       {details && tools && (
         <ul className="compat-details">
-          <li>DS4Windows : {ds4?.path ? `${ds4.path} (version ${ds4.version ?? 'inconnue'}${ds4.commands ? ', commandes -command prises en charge' : ', commandes -command non trouvées'})` : 'introuvable dans Program Files, AppData et les programmes ouverts'}</li>
-          <li>ViGEmBus : {tools.vigem ? 'actif' : 'absent ou arrêté'}</li>
+          <li>{ds4?.nexus ? 'DS4Windows Nexus' : 'DS4Windows'} : {ds4?.path ? `${ds4.path} (version ${ds4.version ?? 'inconnue'}${ds4.commands ? ', commandes -command prises en charge' : ', fermé par sa fenêtre en fin de partie'})` : 'introuvable dans Program Files, AppData, les programmes ouverts et l’emplacement choisi (Paramètres › Manette)'}</li>
+          <li>ViGEmBus : {tools.vigem ? 'actif' : 'absent ou arrêté'}{ds4?.nexus ? ' (non utilisé par Nexus)' : ''}</li>
+          <li>USB/IP (VIIPER) : {tools.usbip ? 'présent' : 'absent'}{ds4?.path && !ds4.nexus ? ' (non utilisé par le DS4Windows classique)' : ''}</li>
           <li>
             HidHide :{' '}
             {!tools.hidhide.installed

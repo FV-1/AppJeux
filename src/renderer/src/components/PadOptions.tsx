@@ -10,7 +10,7 @@ import { PAD_THEMES, themePatch } from '../lib/ps5Home'
 import { ago } from '../lib/format'
 import type { PadSetting, SettingCategory, SettingChoices, SettingsPos } from '../lib/padSettings'
 import type { AudioControls } from '../lib/padQuickMenu'
-import { deviceText } from './ControllerCompat'
+import { deviceText, ds4Name } from './ControllerCompat'
 import { Icon } from './Icon'
 
 const GLYPH_NAMES: ['auto' | 'xbox' | 'ps', string][] = [
@@ -75,7 +75,7 @@ export function padSettings({ s, update, running, audio, setting, toast, openTes
     toast('Diagnostic de la manette…')
     void window.api.controllerStatus(true).then((st) => {
       const ds4 = st.tools.ds4windows
-      toast(`${deviceText(st)} · ${ds4.path ? `DS4Windows ${ds4.version ?? ''} ${ds4.running ? 'ouvert' : 'fermé'}` : 'DS4Windows introuvable'} · ViGEmBus ${st.tools.vigem ? 'actif' : 'inactif'}`)
+      toast(`${deviceText(st)} · ${ds4.path ? `${ds4Name(ds4)} ${ds4.running ? 'ouvert' : 'fermé'}` : 'DS4Windows introuvable'} · ${ds4.nexus ? `USB/IP ${st.tools.usbip ? 'présent' : 'absent'}` : `ViGEmBus ${st.tools.vigem ? 'actif' : 'inactif'}`}`)
       const hh = st.tools.hidhide
       if (st.tools.remappers.length) toast(`Autre remappeur ouvert : ${st.tools.remappers.join(', ')}`, true)
       if (hh.installed && (hh.cloaking === false || hh.dualSenseHidden === false))

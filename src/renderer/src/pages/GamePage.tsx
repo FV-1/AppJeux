@@ -13,7 +13,8 @@ import { useApp } from '../lib/app'
 import { useAmbiance } from '../lib/ambiance'
 import { ago, displayName, hue, playtime, size, sourceName } from '../lib/format'
 import { Logo, MatchPicker, PlayButton } from '../components/common'
-import { Icon } from '../components/Icon'
+import { Icon, type IconName } from '../components/Icon'
+import { Drawer } from '../components/Drawer'
 import { ControllerCompatCard } from '../components/ControllerCompat'
 import { NotesCard, TimeToBeatCard } from '../components/FicheExtras'
 import { uninstallGame, uninstallPrompt } from '../lib/uninstall'
@@ -49,13 +50,17 @@ const VISUALS: [VisualKind, string][] = [
   ['logo', 'Logo']
 ]
 
-type Tab = 'pres' | 'med' | 'cfg' | 'sav' | 'set'
+type Tab = 'pres' | 'med'
 const TABS: [Tab, string][] = [
   ['pres', 'Présentation'],
-  ['med', 'Médias'],
-  ['cfg', 'Config requise'],
-  ['sav', 'Sauvegardes'],
-  ['set', 'Réglages']
+  ['med', 'Médias']
+]
+/** Sections d'outils : une icône à droite des onglets, ouverte dans un panneau par-dessus la fiche. */
+type Panel = 'cfg' | 'sav' | 'set'
+const PANELS: [Panel, string, IconName][] = [
+  ['cfg', 'Config requise', 'monitor'],
+  ['sav', 'Sauvegardes', 'save'],
+  ['set', 'Réglages', 'settings']
 ]
 
 export function GamePage({ id }: { id: string }) {
@@ -63,6 +68,7 @@ export function GamePage({ id }: { id: string }) {
   const g = game(id)
   useAmbiance(g && !g.missing ? g.id : undefined)
   const [tab, setTab] = useState<Tab>('pres')
+  const [panel, setPanel] = useState<Panel | null>(null)
   const [trailers, setTrailers] = useState<Trailer[] | null>(null)
   useEffect(() => {
     setTrailers(null)
@@ -76,14 +82,17 @@ export function GamePage({ id }: { id: string }) {
       alive = false
     }
   }, [id])
-  useEffect(() => setTab('pres'), [id])
+  useEffect(() => {
+    setTab('pres')
+    setPanel(null)
+  }, [id])
   // Raccourci F : ajouter ou retirer des favoris (hors champ de saisie).
   const favorite = g?.favorite
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== 'f' || e.ctrlKey || e.altKey || e.metaKey) return
       const t = e.target as HTMLElement
-      if (t.closest('input, textarea, select, [contenteditable="true"]') || document.querySelector('.overlay, .bp')) return
+      if (t.closest('input, textarea, select, [contenteditable="true"]') || document.querySelector('.overlay, .bp, .drawer-back')) return
       void run(window.api.updateGame(id, { favorite: !favorite }), favorite ? 'Retiré des favoris' : 'Ajouté aux favoris')
     }
     window.addEventListener('keydown', onKey)
@@ -109,26 +118,37 @@ export function GamePage({ id }: { id: string }) {
         <GameDownloadProgress title={g.emulation ? `${displayName(g)} · Nintendo Switch` : displayName(g)} aliases={g.fiche?.title ? [g.emulation ? `${g.fiche.title} · Nintendo Switch` : g.fiche.title] : []} gameId={g.id} />
         <div className="fiche-nav">
           <div className="tabs" role="tablist" aria-label="Sections de la fiche">
-            {TABS.filter(([k]) => !(k === 'cfg' && g.emulation)).map(([k, label]) => (
+            {TABS.map(([k, label]) => (
               <button key={k} role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>
                 {label}
                 {k === 'med' && mediaCount > 0 && <small>{mediaCount}</small>}
               </button>
             ))}
           </div>
-          {!g.missing && (
-            <button className="btn btn-sm fiche-folder" onClick={() => run(window.api.openFolder(g.folder))}>
-              <Icon name="folder" size={15} /> {g.emulation ? 'Dossier du jeu' : "Dossier d'installation"}
-            </button>
-          )}
+          <div className="fiche-tools">
+            {PANELS.filter(([k]) => !(k === 'cfg' && g.emulation)).map(([k, label, icon]) => (
+              <button key={k} className={'btn btn-icon fiche-tool' + (panel === k ? ' on' : '')} aria-label={label} title={label} aria-haspopup="dialog" aria-expanded={panel === k} onClick={() => setPanel(k)}>
+                <Icon name={icon} size={18} />
+              </button>
+            ))}
+            {!g.missing && (
+              <button className="btn btn-icon fiche-tool" aria-label={g.emulation ? 'Ouvrir le dossier du jeu' : "Ouvrir le dossier d'installation"} title={g.emulation ? 'Dossier du jeu' : "Dossier d'installation"} onClick={() => run(window.api.openFolder(g.folder))}>
+                <Icon name="folder" size={18} />
+              </button>
+            )}
+          </div>
         </div>
         <div className="fade-in" key={tab}>
           {tab === 'pres' && <Presentation game={g} />}
           {tab === 'med' && <Medias game={g} trailers={trailers} />}
-          {tab === 'cfg' && <Config game={g} />}
-          {tab === 'sav' && <GameSavesTab game={g} />}
-          {tab === 'set' && <Reglages game={g} />}
         </div>
+        {panel && (
+          <Drawer title={PANELS.find(([k]) => k === panel)![1]} wide={panel === 'cfg'} onClose={() => setPanel(null)}>
+            {panel === 'cfg' && <Config game={g} />}
+            {panel === 'sav' && <GameSavesTab game={g} />}
+            {panel === 'set' && <Reglages game={g} />}
+          </Drawer>
+        )}
       </div>
     </div>
   )

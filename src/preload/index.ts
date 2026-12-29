@@ -117,6 +117,7 @@ const api: Api = {
   savesOpenFolder: call('savesOpenFolder'),
   gameController: call('gameController'),
   controllerStatus: call('controllerStatus'),
+  controllerChooseDs4windows: call('controllerChooseDs4windows'),
   audioOutputs: call('audioOutputs'),
   setAudioOutput: call('setAudioOutput'),
   controllerPlan: call('controllerPlan'),

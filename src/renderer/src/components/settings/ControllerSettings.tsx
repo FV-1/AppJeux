@@ -1,6 +1,6 @@
 // Paramètres : Controller (extrait de pages/Settings.tsx).
-import { useState } from 'react'
-import { type PadTheme, type Settings as S } from '@shared/types'
+import { useEffect, useState } from 'react'
+import { type CompatStatus, type PadTheme, type Settings as S } from '@shared/types'
 import { PAD_THEMES, themePatch } from '../../lib/ps5Home'
 import { useApp } from '../../lib/app'
 import { Select } from '../Select'
@@ -8,6 +8,7 @@ import { haptic, rumble, RUMBLE_LEVELS } from '../../lib/gamepad'
 import { sfx, SOUND_THEMES } from '../../lib/sfx'
 import { testTriggers } from '../../lib/dualsense'
 import { PAD_SCALES } from '@shared/zoom'
+import { ds4Name } from '../ControllerCompat'
 
 export function Controller() {
   const { state, run, toast } = useApp()
@@ -162,6 +163,51 @@ export function Controller() {
         </span>
         <input type="checkbox" className="toggle" checked={s.padStartup} onChange={(e) => run(window.api.updateSettings({ padStartup: e.target.checked }))} />
       </label>
+      <Ds4Windows chosen={s.ds4windowsPath} />
+    </>
+  )
+}
+
+/** DS4Windows utilisé pour traduire la DualSense en manette Xbox : celui trouvé, ou celui choisi à la main. */
+function Ds4Windows({ chosen }: { chosen?: string }) {
+  const { run } = useApp()
+  const [status, setStatus] = useState<CompatStatus | null>(null)
+  useEffect(() => {
+    let alive = true
+    void window.api.controllerStatus().then((st) => alive && setStatus(st), () => undefined)
+    return () => {
+      alive = false
+    }
+  }, [chosen])
+  const ds4 = status?.tools.ds4windows
+  // Pilote de la manette virtuelle : ViGEmBus pour le classique, USB/IP (VIIPER) pour Nexus.
+  const backend = !status || !ds4?.path ? null : ds4.nexus ? (status.tools.usbip ? 'USB/IP prêt' : 'USB/IP absent : termine la configuration VIIPER de Nexus') : status.tools.vigem ? 'ViGEmBus actif' : 'ViGEmBus inactif'
+  const choose = async (reset: boolean) => {
+    const st = await run(window.api.controllerChooseDs4windows(reset))
+    if (st) setStatus(st)
+  }
+  return (
+    <>
+      <h3 className="sub-sec">Traduction en manette Xbox</h3>
+      <div className="check-row" style={{ cursor: 'default' }}>
+        <span>
+          {!status ? 'Recherche de DS4Windows…' : ds4?.path ? ds4Name(ds4) : 'DS4Windows introuvable'}
+          <small className="mono" style={{ overflowWrap: 'anywhere' }}>
+            {ds4?.path ?? (chosen ? `Choisi : ${chosen} (fichier absent ou qui n'est pas DS4Windows)` : 'Cherché dans Program Files, AppData et les programmes ouverts')}
+          </small>
+          {backend && <small>{backend}</small>}
+        </span>
+        <span className="row" style={{ gap: 8, flex: 'none' }}>
+          {chosen && (
+            <button className="btn btn-sm" onClick={() => void choose(true)}>
+              Recherche automatique
+            </button>
+          )}
+          <button className="btn btn-sm" onClick={() => void choose(false)}>
+            Choisir…
+          </button>
+        </span>
+      </div>
     </>
   )
 }

@@ -41,17 +41,21 @@ export interface ControllerDevice {
 /** Outils de compatibilité installés et leur état, lus sans rien modifier. */
 export interface CompatTools {
   ds4windows: {
-    /** DS4Windows.exe vérifié (nom de produit « DS4Windows »), ou null s'il est introuvable. */
+    /** DS4Windows.exe vérifié (nom de produit « DS4Windows » ou « DS4Windows Nexus »), ou null s'il est introuvable. */
     path: string | null
     version: string | null
+    /** DS4Windows Nexus : sa manette virtuelle passe par VIIPER et USB/IP, plus par ViGEmBus. */
+    nexus: boolean
     running: boolean
     /** Ouvert par AppJeux pour la partie en cours. */
     managed: boolean
     /** La version installée accepte `-command Start|Stop|Shutdown`. */
     commands: boolean
   }
-  /** Pilote ViGEmBus actif : nécessaire pour créer une manette Xbox virtuelle. */
+  /** Pilote ViGEmBus actif : nécessaire au DS4Windows classique pour créer une manette Xbox virtuelle. */
   vigem: boolean
+  /** Contrôleur USB/IP présent (installé par DS4Windows Nexus pour VIIPER) : nécessaire à sa manette virtuelle. */
+  usbip: boolean
   hidhide: {
     installed: boolean
     running: boolean
@@ -522,6 +526,8 @@ export interface Settings {
   countSteamPlaytime: boolean
   /** Liste de souhaits de Découvrir (numéros d'app Steam). */
   wishlist: number[]
+  /** DS4Windows (classique ou Nexus) choisi à la main, quand il n'est pas dans un dossier habituel. */
+  ds4windowsPath?: string
   /** Mode manette : sons de navigation et vibrations. */
   padSounds: boolean
   /** Timbre des sons de navigation. */
@@ -959,6 +965,7 @@ export interface Api {
   gameController(id: string): Promise<ControllerSupport | null>
   /** Manettes et outils de compatibilité détectés (`force` : relecture immédiate). */
   controllerStatus(force?: boolean): Promise<CompatStatus>
+  controllerChooseDs4windows(reset?: boolean): Promise<CompatStatus>
   /** Compatibilité manette prévue au lancement d'un jeu, avec l'état détecté. */
   controllerPlan(gameId: string, force?: boolean): Promise<{ plan: CompatPlan; status: CompatStatus }>
   /** Zoom de toute l'interface (1 = 100 %), appliqué sans passer par le processus principal. */

@@ -4,7 +4,7 @@
 // Aucun pilote n'est installé et aucun réglage global n'est modifié : HidHide est seulement lu
 // (--cloak-state, --dev-list, --app-list). DS4Windows n'est ouvert que s'il était fermé, et seule
 // l'instance ouverte par AppJeux est refermée à la fin de la partie.
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { closeSync, existsSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { CONTROLLER_MODE_LABELS, type CompatPlan, type CompatStatus, type CompatTools, type ControllerDevice, type ControllerMode, type Game } from '@shared/types'
@@ -14,11 +14,14 @@ import { powershell } from './windows'
 
 /** Ce que renvoie le script de détection. */
 export interface RawDetection {
-  pads?: { id: string; parent?: string | null }[]
-  xbox?: { id: string; parent?: string | null }[]
+  /** `up` : parents suivants (grand-parent…), pour reconnaître une manette branchée sur le contrôleur USB/IP. */
+  pads?: { id: string; parent?: string | null; up?: string[] | string | null }[]
+  xbox?: { id: string; parent?: string | null; up?: string[] | string | null }[]
   procs?: { name: string; pid: number; path?: string | null }[]
   services?: { name: string; status: string }[]
-  exes?: { path: string; product?: string | null; version?: string | null }[]
+  exes?: { path: string; product?: string | null; version?: string | null; productVersion?: string | null }[]
+  /** Contrôleurs USB/IP présents (« USBip 3.X Emulated Host Controller », ROOT\USB\…). */
+  usbip?: string[] | string | null
   hidhide?: { cloak?: string[]; devs?: string[]; apps?: string[] } | null
 }
 
@@ -26,10 +29,14 @@ const asArray = <T>(v: T | T[] | null | undefined): T[] => (v == null ? [] : Arr
 const psQuote = (s: string) => `'${s.replace(/'/g, "''")}'`
 const HIDHIDE_CLI = join(process.env['ProgramFiles'] ?? 'C:\\Program Files', 'Nefarius Software Solutions', 'HidHide', 'x64', 'HidHideCLI.exe')
 
-/** Emplacements habituels de DS4Windows (version portable ou installée). */
-export function ds4windowsCandidates(env: NodeJS.ProcessEnv = process.env): string[] {
+/** Dossiers où l'on range DS4Windows : le classique, et DS4Windows Nexus tel qu'il sort de son archive. */
+const DS4_FOLDERS = ['DS4Windows', 'DS4Windows Nexus', 'DS4WindowsNexus', 'DS4Windows Nexus x64', join('DS4Windows-Nexus-x64', 'DS4Windows Nexus x64')]
+
+/** Emplacements de DS4Windows : celui choisi dans les Paramètres d'abord, puis les dossiers habituels (portable ou installé). */
+export function ds4windowsCandidates(env: NodeJS.ProcessEnv = process.env, chosen?: string): string[] {
   const roots = [env['ProgramFiles'], env['ProgramFiles(x86)'], env['LOCALAPPDATA'], env['APPDATA']].filter(Boolean) as string[]
-  return roots.map((r) => join(r, 'DS4Windows', 'DS4Windows.exe'))
+  const usual = roots.flatMap((r) => DS4_FOLDERS.map((f) => join(r, f, 'DS4Windows.exe')))
+  return chosen?.trim() ? [chosen.trim(), ...usual] : usual
 }
 
 /** Script de détection : un seul PowerShell, sortie JSON. Les chemins viennent d'AppJeux, jamais de l'interface. */
@@ -38,31 +45,43 @@ function detectionScript(candidates: string[]): string {
     "$ErrorActionPreference = 'SilentlyContinue'",
     '$present = @(Get-PnpDevice -PresentOnly)',
     '$parent = { param($id) (Get-PnpDeviceProperty -InstanceId $id -KeyName DEVPKEY_Device_Parent).Data }',
+    // Parents suivants (3 niveaux) : une manette USB/IP est rattachée à un hub, lui-même sous le contrôleur USB/IP.
+    '$up = { param($id) $out = @(); $cur = $id; for ($i = 0; $i -lt 3 -and $cur; $i++) { $cur = (& $parent $cur); if ($cur) { $out += $cur } }; $out }',
     // Une entrée HID de jeu par DualSense (USB : HID\VID_054C&PID_0CE6&MI_03 ; Bluetooth : HID\{00001124-…}_VID&0002054C_PID&0CE6).
-    String.raw`$pads = @($present | Where-Object { $_.Class -eq 'HIDClass' -and $_.InstanceId -match '^HID\\' -and $_.InstanceId -match '054C' -and $_.InstanceId -match 'PID[_&](0CE6|0DF2)' } | ForEach-Object { @{ id = $_.InstanceId; parent = (& $parent $_.InstanceId) } })`,
+    String.raw`$pads = @($present | Where-Object { $_.Class -eq 'HIDClass' -and $_.InstanceId -match '^HID\\' -and $_.InstanceId -match '054C' -and $_.InstanceId -match 'PID[_&](0CE6|0DF2)' } | ForEach-Object { $p = (& $parent $_.InstanceId); @{ id = $_.InstanceId; parent = $p; up = @(& $up $p) } })`,
     // Manettes Xbox 360 (PID 028E), réelles ou virtuelles (ViGEm) : distinguées ensuite par leur parent.
-    String.raw`$xbox = @($present | Where-Object { $_.InstanceId -match '^USB\\VID_045E&PID_028E\\' } | ForEach-Object { @{ id = $_.InstanceId; parent = (& $parent $_.InstanceId) } })`,
+    String.raw`$xbox = @($present | Where-Object { $_.InstanceId -match '^USB\\VID_045E&PID_028E\\' } | ForEach-Object { $p = (& $parent $_.InstanceId); @{ id = $_.InstanceId; parent = $p; up = @(& $up $p) } })`,
+    String.raw`$usbip = @($present | Where-Object { $_.Class -eq 'USB' -and $_.FriendlyName -match 'USB ?/? ?IP' } | ForEach-Object { $_.InstanceId })`,
     String.raw`$procs = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(DS4Windows|DSX|DualSenseX|reWASD.*|x360ce.*|InputMapper|JoyToKey|antimicrox|steam)\.exe$' } | ForEach-Object { @{ name = $_.Name; pid = $_.ProcessId; path = $_.ExecutablePath } })`,
     '$services = @(Get-Service -Name ViGEmBus, HidHide | ForEach-Object { @{ name = $_.Name; status = "$($_.Status)" } })',
     `$cands = @(${candidates.map(psQuote).join(', ')}) + @($procs | Where-Object { $_.name -eq 'DS4Windows.exe' -and $_.path } | ForEach-Object { $_.path })`,
-    '$exes = @($cands | Select-Object -Unique | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { $v = (Get-Item -LiteralPath $_).VersionInfo; @{ path = $_; product = $v.ProductName; version = $v.FileVersion } })',
-    '@{ pads = $pads; xbox = $xbox; procs = $procs; services = $services; exes = $exes } | ConvertTo-Json -Compress -Depth 4'
+    '$exes = @($cands | Select-Object -Unique | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { $v = (Get-Item -LiteralPath $_).VersionInfo; @{ path = $_; product = $v.ProductName; version = $v.FileVersion; productVersion = $v.ProductVersion } })',
+    '@{ pads = $pads; xbox = $xbox; procs = $procs; services = $services; exes = $exes; usbip = $usbip } | ConvertTo-Json -Compress -Depth 4'
   ].join('\n')
 }
 
 /**
  * Une manette virtuelle est rattachée à un bus logiciel (ViGEmBus : périphérique ROOT\…) et non à un port USB
- * ou Bluetooth (USB\…, BTHENUM\…, BTHLEDEVICE\…).
+ * ou Bluetooth (USB\…, BTHENUM\…, BTHLEDEVICE\…). Celle de DS4Windows Nexus (VIIPER) passe par USB/IP : elle
+ * a l'air d'une vraie manette USB, mais son hub est branché sur le contrôleur USB/IP.
  */
-const isVirtual = (parent?: string | null) => !!parent && /^(ROOT|SWD)\\/i.test(parent)
+function isVirtual(dev: { parent?: string | null; up?: string[] | string | null }, usbip: string[] = []): boolean {
+  if (dev.parent && /^(ROOT|SWD)\\/i.test(dev.parent)) return true
+  const chain = [dev.parent, ...asArray(dev.up)].filter(Boolean).map((x) => x!.toLowerCase())
+  return usbip.some((host) => chain.includes(host.toLowerCase()))
+}
+
+/** Produit d'un DS4Windows.exe accepté : le DS4Windows classique ou DS4Windows Nexus. */
+const isDs4Product = (product?: string | null) => /^DS4Windows( Nexus)?$/.test((product ?? '').trim())
 
 /** Valeur entre guillemets d'une ligne HidHideCLI (`--dev-hide "HID\…"`, `--app-reg "C:\…"`). */
 const quoted = (line: string) => line.match(/"([^"]+)"/)?.[1] ?? ''
 
 /** Transforme la détection brute en état lisible par l'interface. `capable` : DS4Windows accepte `-command`. */
 export function parseDetection(raw: RawDetection, opts: { managedPid?: number | null; capable?: (path: string) => boolean } = {}): Omit<CompatStatus, 'at'> {
+  const usbip = asArray(raw.usbip)
   const devices: ControllerDevice[] = asArray(raw.pads)
-    .filter((p) => !isVirtual(p.parent))
+    .filter((p) => !isVirtual(p, usbip))
     .map((p): ControllerDevice => ({
       model: /PID[_&]0DF2/i.test(p.id) ? 'DualSense Edge' : 'DualSense',
       connection: /00001124|BTH/i.test(p.id) || /BTH/i.test(p.parent ?? '') ? 'bluetooth' : /MI_0\d|^USB\\/i.test(p.id) || /^USB\\/i.test(p.parent ?? '') ? 'usb' : 'unknown',
@@ -73,21 +92,26 @@ export function parseDetection(raw: RawDetection, opts: { managedPid?: number | 
   const procs = asArray(raw.procs)
   const service = (name: string) => asArray(raw.services).find((s) => s.name.toLowerCase() === name.toLowerCase())
   const running = procs.find((p) => p.name.toLowerCase() === 'ds4windows.exe')
-  // Seul un exécutable dont le produit est bien « DS4Windows » est retenu (celui ouvert en priorité).
-  const verified = asArray(raw.exes).filter((e) => basename(e.path).toLowerCase() === 'ds4windows.exe' && (e.product ?? '').trim() === 'DS4Windows')
+  // Seul un exécutable dont le produit est bien « DS4Windows » (ou « DS4Windows Nexus ») est retenu : celui ouvert
+  // en priorité, puis celui choisi dans les Paramètres (premier candidat), puis les dossiers habituels.
+  const verified = asArray(raw.exes).filter((e) => basename(e.path).toLowerCase() === 'ds4windows.exe' && isDs4Product(e.product))
   const exe = verified.find((e) => running?.path && e.path.toLowerCase() === running.path.toLowerCase()) ?? verified[0]
+  const nexus = /Nexus/.test(exe?.product ?? '')
   const hh = raw.hidhide
   const hidden = asArray(hh?.devs).map(quoted).map((x) => x.toLowerCase())
   const apps = asArray(hh?.apps).map(quoted).map((x) => x.toLowerCase())
   const tools: CompatTools = {
     ds4windows: {
       path: exe?.path ?? null,
-      version: exe?.version?.trim() || null,
+      // Nexus numérote ses versions à part (« Nexus 1.0.2 ») : sa version de fichier (1.0.2.0) dirait moins.
+      version: (nexus ? exe?.productVersion?.replace(/^Nexus\s*/i, '') : exe?.version)?.trim() || exe?.version?.trim() || null,
+      nexus,
       running: !!running,
       managed: !!running && opts.managedPid === running.pid,
       commands: !!exe && (opts.capable?.(exe.path) ?? false)
     },
     vigem: service('ViGEmBus')?.status === 'Running',
+    usbip: usbip.length > 0,
     hidhide: {
       installed: !!service('HidHide') || !!hh,
       running: service('HidHide')?.status === 'Running',
@@ -95,7 +119,7 @@ export function parseDetection(raw: RawDetection, opts: { managedPid?: number | 
       dualSenseHidden: hh ? devices.length > 0 && devices.every((d) => hidden.includes(d.instanceId.toLowerCase())) : undefined,
       ds4windowsAllowed: hh && exe ? apps.includes(exe.path.toLowerCase()) : undefined
     },
-    virtualXbox: asArray(raw.xbox).filter((x) => isVirtual(x.parent)).length,
+    virtualXbox: asArray(raw.xbox).filter((x) => isVirtual(x, usbip)).length,
     remappers: [...new Set(procs.filter((p) => !/^(ds4windows|steam)\.exe$/i.test(p.name)).map((p) => p.name.replace(/\.exe$/i, '')))],
     steamRunning: procs.some((p) => p.name.toLowerCase() === 'steam.exe')
   }
@@ -114,7 +138,8 @@ export function resolvePlan(game: PlanGame, status: Pick<CompatStatus, 'devices'
   const { tools } = status
   const ds4 = tools.ds4windows
   const viaSteam = game.platform === 'steam' && !!game.launchUri
-  const backendReady = !!ds4.path && tools.vigem
+  // Pilote de la manette virtuelle : ViGEmBus pour le DS4Windows classique, USB/IP (VIIPER) pour Nexus.
+  const backendReady = !!ds4.path && (ds4.nexus ? tools.usbip : tools.vigem)
   const reasons: string[] = []
   const warnings: string[] = []
   let ambiguous = false
@@ -155,7 +180,13 @@ export function resolvePlan(game: PlanGame, status: Pick<CompatStatus, 'devices'
 
   if (mode === 'xinput') {
     if (!ds4.running && !backendReady) {
-      warnings.push(!ds4.path ? 'DS4Windows est introuvable : mode natif utilisé.' : 'Le pilote ViGEmBus n’est pas actif : DS4Windows ne peut pas créer de manette Xbox. Mode natif utilisé.')
+      warnings.push(
+        !ds4.path
+          ? 'DS4Windows est introuvable : mode natif utilisé. Indique son emplacement dans Paramètres › Manette.'
+          : ds4.nexus
+            ? 'USB/IP n’est pas prêt : DS4Windows Nexus ne peut pas créer de manette Xbox (termine sa configuration VIIPER, un redémarrage du PC peut être demandé). Mode natif utilisé.'
+            : 'Le pilote ViGEmBus n’est pas actif : DS4Windows ne peut pas créer de manette Xbox. Mode natif utilisé.'
+      )
       return finish('native', 'none', 'unavailable')
     }
     let conflict = false
@@ -217,6 +248,8 @@ export interface CompatDeps {
   detect(candidates: string[]): Promise<RawDetection>
   /** La version de DS4Windows accepte `-command` (lecture de ses fichiers). */
   capable(path: string): boolean
+  /** Demande à un programme de se fermer normalement (sa fenêtre reçoit WM_CLOSE), sans le tuer. */
+  close(pid: number): Promise<void>
   /** Ouvre un programme détaché ; renvoie son PID. */
   start(path: string, args: string[]): Promise<number>
   /** Exécute un programme et attend sa fin (sans shell). */
@@ -227,6 +260,8 @@ export interface CompatDeps {
   sleep(ms: number): Promise<void>
   /** Fichier qui retient le DS4Windows ouvert par AppJeux (nettoyage après un plantage). */
   stateFile: string
+  /** DS4Windows choisi dans les Paramètres, cherché avant les dossiers habituels. */
+  chosenPath?: () => string | undefined
   log(level: 'info' | 'warn' | 'error', message: string, detail?: unknown): void
 }
 
@@ -243,7 +278,7 @@ export class ControllerCompat {
   status(force = false): Promise<CompatStatus> {
     if (!force && this.cache && Date.now() - this.cache.at < STATUS_TTL) return Promise.resolve(this.cache)
     this.pending ??= this.deps
-      .detect(ds4windowsCandidates())
+      .detect(ds4windowsCandidates(process.env, this.deps.chosenPath?.()))
       .then((raw) => ({ at: Date.now(), ...parseDetection(raw, { managedPid: this.managedPid, capable: (p) => this.deps.capable(p) }) }))
       .catch((e: unknown): CompatStatus => {
         this.deps.log('error', 'Détection de la manette impossible', e)
@@ -330,7 +365,9 @@ export class ControllerCompat {
     }
     try {
       if (!(await ours())) return
+      // DS4Windows 3.x se ferme sur `-command Shutdown` ; Nexus n'a plus cette commande : on ferme sa fenêtre.
       if (this.deps.capable(target.path)) await this.deps.run(target.path, ['-command', 'Shutdown'], 10_000).catch(() => undefined)
+      else await this.deps.close(target.pid).catch(() => undefined)
       for (let i = 0; i < 8 && (await ours()); i++) await this.deps.sleep(1000)
       if (await ours()) {
         this.deps.log('warn', 'DS4Windows ne s’est pas fermé : arrêt forcé', target)
@@ -364,8 +401,9 @@ export class ControllerCompat {
 
 function emptyTools(): CompatTools {
   return {
-    ds4windows: { path: null, version: null, running: false, managed: false, commands: false },
+    ds4windows: { path: null, version: null, nexus: false, running: false, managed: false, commands: false },
     vigem: false,
+    usbip: false,
     hidhide: { installed: false, running: false },
     virtualXbox: 0,
     remappers: [],
@@ -477,6 +515,11 @@ export function systemDeps(stateFile: string, log: CompatDeps['log']): CompatDep
       if (!out.trim()) return null
       const r = JSON.parse(out) as { path: string | null; created: number }
       return { path: r.path, createdAt: r.created }
+    },
+    close: async (pid) => {
+      if (!Number.isInteger(pid) || pid <= 0) return
+      // taskkill sans /F : la fenêtre reçoit WM_CLOSE et le programme se ferme comme si l'on cliquait sur la croix.
+      await new Promise<void>((resolve) => execFile('taskkill.exe', ['/PID', String(pid)], { windowsHide: true, timeout: 10_000 }, () => resolve()))
     },
     kill: (pid) => {
       try {
