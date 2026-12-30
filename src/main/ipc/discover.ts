@@ -2,6 +2,7 @@
 import { shell } from 'electron'
 import { testKeys } from '../sources'
 import { catalogueInfo } from '../catalogueInfos'
+import { metacriticScore } from '../metacritic'
 import type { Handlers, MainContext } from './context'
 import { hasSteamApi } from '@shared/relay'
 
@@ -42,6 +43,7 @@ export const discoverHandlers = (ctx: MainContext) =>
       return d
     },
     discoverOther: (title: string) => ctx.discover.fetchOther(title),
+    discoverMetacritic: (name: string) => metacriticScore(String(name)),
     catalogueInfo: (title: string) => catalogueInfo(title) ?? null,
     openSteam: (appId: number, action: 'store' | 'install' | 'reviews') => {
       if (!Number.isInteger(appId)) throw new Error('Jeu inconnu')

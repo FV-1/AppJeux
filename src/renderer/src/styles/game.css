@@ -388,3 +388,15 @@
 .sgdb-grid.k-logo .sgdb-thumb video { object-fit: contain; }
 .sgdb-anim button { padding: 0 14px; width: auto; font-weight: 600; font-size: 13px; }
 .sgdb-anim-badge { position: absolute; top: 8px; left: 8px; padding: 3px 8px; border-radius: var(--r-s); background: rgb(from var(--bg) r g b / .8); color: var(--white); font-size: 12px; font-weight: 600; letter-spacing: .3px; }
+
+/* ---------- Fiche d'un jeu de Découvrir (jeu pas encore dans la bibliothèque) ---------- */
+/* Le panneau de la bannière reprend celui du temps de jeu ; le poids vient du composant des téléchargements. */
+.hero-progress .stat b { font-size: 14px; font-weight: 600; }
+.hero-last .pill { align-self: center; }
+/* Verdict de ce PC en pastille de couleur (vert, orange, rouge) : un clic ouvre la Config requise. */
+.verdict-pill { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 0; font-size: 13px; background: rgb(from var(--bg) r g b / .72); color: var(--soft); }
+button.verdict-pill:not(:disabled) { cursor: pointer; }
+button.verdict-pill:not(:disabled):hover { filter: brightness(1.2); }
+.hero-last { align-items: center; gap: 8px; }
+/* Bannière de Découvrir : la pastille du verdict finit la colonne de gauche, les onglets suivent de près. */
+.fiche-hero.cine.discover-hero .in { padding-bottom: 16px; }

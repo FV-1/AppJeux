@@ -87,6 +87,7 @@ const api: Api = {
   },
   discoverDetails: call('discoverDetails'),
   discoverOther: call('discoverOther'),
+  discoverMetacritic: call('discoverMetacritic'),
   catalogueInfo: call('catalogueInfo'),
   openSteam: call('openSteam'),
   refreshSteamLibrary: call('refreshSteamLibrary'),

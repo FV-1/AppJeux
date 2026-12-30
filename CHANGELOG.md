@@ -4,6 +4,13 @@
 
 ## Non publié
 
+## 0.9.50 — 30/12/2026
+
+Fiche des jeux de Découvrir sur le modèle de la Bibliothèque : bannière cinéma, note Metacritic (lue sur Metacritic quand Steam ne la donne pas), pastille de couleur pour la compatibilité de ton PC, Config requise et Installation en panneaux.
+
+- Découvrir : la fiche d'un jeu reprend celle de la Bibliothèque, adaptée à un jeu qu'on n'a pas encore. Bannière « cinéma » avec studio, sortie et genres sous le logo ; Télécharger, puis le menu des autres actions et la liste de souhaits en icônes ; sous les boutons, une pastille de couleur dit si ce PC fait tourner le jeu (vert : à l'aise, orange : jouable, rouge : insuffisant) et ouvre la Config requise. À droite, la note (Metacritic, sinon IGDB) avec sa barre, les évaluations Steam, la plateforme, la version et le poids. Onglets Présentation et Médias ; Config requise et Installation s'ouvrent dans un panneau latéral. Les liens du jeu (Steam, avis, site officiel, IGDB, Metacritic) sont dans la Présentation et ne sont plus répétés dans le menu. Même bannière pour un jeu Steam possédé mais pas installé.
+- Découvrir : le score Metacritic s'affiche aussi pour les jeux dont la fiche Steam ne le donne pas : il est lu sur la page Metacritic du jeu à l'ouverture de sa fiche, avec la note IGDB en dessous quand les deux existent, et un lien Metacritic dans la Présentation.
+
 ## 0.9.49 — 30/12/2026
 
 Succès sur la fiche de jeu (Steam et émulateur Goldberg / GSE), bulles de détail au survol des Statistiques, et boosters de Cartes conservés tant qu'on ne déchire pas le paquet.

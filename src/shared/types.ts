@@ -948,6 +948,8 @@ export interface Api {
   discoverDetails(appId: number): Promise<DiscoverDetails>
   /** Page d'un jeu de Découvrir absent de la boutique Steam (IGDB + SteamGridDB). */
   discoverOther(title: string): Promise<DiscoverDetails>
+  /** Metascore lu sur Metacritic quand la fiche Steam n'en donne pas ; null sans note. */
+  discoverMetacritic(name: string): Promise<{ score: number; url: string } | null>
   catalogueInfo(title: string): Promise<CatalogueInfo | null>
   openSteam(appId: number, action: 'store' | 'install' | 'reviews'): Promise<void>
   importPlatforms(): Promise<number>
