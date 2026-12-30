@@ -30,20 +30,28 @@ export function parseMetascore(html: string): number | null {
   return score >= 0 && score <= 100 ? score : null
 }
 
-/** Metascore du jeu, ou null : page absente, jeu pas encore noté, site injoignable. */
-export async function metacriticScore(name: string): Promise<Metascore | null> {
+/**
+ * Metascore du jeu : la note, null si la page n'existe pas ou que le jeu n'est pas encore noté, undefined si le site
+ * n'a pas répondu (à retenter plus tard).
+ */
+export async function lookupMetascore(name: string): Promise<Metascore | null | undefined> {
   const slug = metacriticSlug(name)
   if (!slug) return null
   if (cache.has(slug)) return cache.get(slug)!
   const url = `https://www.metacritic.com/game/${slug}/`
   try {
     const res = await debugFetch(url, { headers: UA, signal: AbortSignal.timeout(8000) }, 'Découvrir / Metacritic')
+    if (!res.ok && res.status !== 404) return undefined
     const score = res.ok ? parseMetascore(await res.text()) : null
     const result = score == null ? null : { score, url }
-    // Un 404 ou une page sans note est une vraie réponse ; une erreur du site sera retentée à la prochaine ouverture.
-    if (res.ok || res.status === 404) cache.set(slug, result)
+    cache.set(slug, result)
     return result
   } catch {
-    return null
+    return undefined
   }
+}
+
+/** Metascore du jeu, ou null : page absente, jeu pas encore noté, site injoignable. */
+export async function metacriticScore(name: string): Promise<Metascore | null> {
+  return (await lookupMetascore(name)) ?? null
 }

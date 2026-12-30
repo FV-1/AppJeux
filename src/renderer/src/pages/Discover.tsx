@@ -18,7 +18,7 @@ import { smartFilter } from '../lib/search'
 const STEAM_CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
 const PAGE = 60
 type Platform = 'pc' | 'switch'
-type Sort = 'az' | 'za' | 'major' | 'recent'
+type Sort = 'az' | 'za' | 'major' | 'recent' | 'meta'
 const RECENT_MS = 90 * 24 * 3600_000
 type View = { q: string; filter: string; sort: Sort; sel: Selection; shown: number; scroll: number }
 const initial = (): View => ({ q: '', filter: 'Tous', sort: 'az', sel: {}, shown: PAGE, scroll: 0 })
@@ -62,7 +62,8 @@ function Catalogue({ d, platform, onPlatform }: { d: DiscoverState; platform: Pl
   const list = useMemo(() => {
     const list = smartFilter(items, q, i => [i.name, i.title]).filter(i => passes(i, facets, sel) && matchesDiscoverFilter(i, filter, wishlist))
     const az = (a: DiscoverItem, b: DiscoverItem) => (a.name ?? a.title).localeCompare(b.name ?? b.title, 'fr')
-    return list.sort((a, b) => sort === 'major' ? Number(isMajorDiscover(b)) - Number(isMajorDiscover(a)) || az(a, b) : sort === 'recent' ? (b.addedAt ?? 0) - (a.addedAt ?? 0) || az(a, b) : sort === 'za' ? az(b, a) : az(a, b))
+    // Score Metacritic : les mieux notés d'abord, les jeux sans note (ou pas encore relevés) à la fin.
+    return list.sort((a, b) => sort === 'major' ? Number(isMajorDiscover(b)) - Number(isMajorDiscover(a)) || az(a, b) : sort === 'recent' ? (b.addedAt ?? 0) - (a.addedAt ?? 0) || az(a, b) : sort === 'meta' ? (b.metascore ?? -1) - (a.metascore ?? -1) || az(a, b) : sort === 'za' ? az(b, a) : az(a, b))
   }, [items, q, facets, sel, filter, wishlist, sort])
   const sentinel = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -107,10 +108,11 @@ function Catalogue({ d, platform, onPlatform }: { d: DiscoverState; platform: Pl
     ].filter(row => row.items.length)
   }, [platform, items, app.games, wishlist, owned, hw])
   const counts = useMemo(() => new Map(filters.map((value) => [value, items.filter((i) => matchesDiscoverFilter(i, value, wishlist)).length])), [filters, items, wishlist])
-  const draw = (i: DiscoverItem) => <DiscoverTile key={i.title} item={i} owned={!!i.appId && owned.has(i.appId)} wished={!!i.appId && wishlist.has(i.appId)} />
+  const draw = (i: DiscoverItem) => <DiscoverTile key={i.title} item={i} owned={!!i.appId && owned.has(i.appId)} wished={!!i.appId && wishlist.has(i.appId)} score={sort === 'meta'} />
   const resolving = platform === 'pc' && d.busy && d.resolved < d.total
   return <>
     {resolving && <p className="muted">Identification des jeux PC sur Steam… {d.resolved} / {d.total}</p>}
+    {sort === 'meta' && !resolving && d.scored < d.scorable && <p className="muted">Relevé des scores Metacritic… {d.scored} / {d.scorable} jeux. Les jeux pas encore relevés sont à la fin.</p>}
     {/* Une seule barre d'outils, comme dans la Bibliothèque : recherche, plateforme, filtres, tri, puis « Au hasard ». */}
     <div className="lib-toolbar">
       <label className="row search-field lib-search"><Icon name="search" size={17} /><input aria-label="Rechercher un jeu" placeholder={platform === 'switch' ? 'Rechercher un jeu Switch' : 'Rechercher un jeu PC'} value={q} onChange={e => patch({ q: e.target.value })} />{q && <button className="search-clear" aria-label="Effacer la recherche" onClick={() => patch({ q: '' })}><Icon name="x" size={14} /></button>}</label>
@@ -118,7 +120,7 @@ function Catalogue({ d, platform, onPlatform }: { d: DiscoverState; platform: Pl
         {([['pc', 'PC'], ['switch', 'Nintendo Switch']] as const).map(([key, label]) => <button key={key} role="radio" aria-checked={platform === key} className={'seg-tab' + (platform === key ? ' on' : '')} onClick={() => onPlatform(key)}>{label}</button>)}
       </div>
       <FiltersButton items={items} facets={facets} sel={sel} onChange={sel => patch({ sel })} />
-      <Select prefix="Trier par" ariaLabel="Trier les jeux" width={290} value={sort} onChange={sort => patch({ sort })} options={[{ value: 'az', label: 'Nom (A → Z)' }, { value: 'za', label: 'Nom (Z → A)' }, { value: 'major', label: 'Grandes licences en premier' }, ...(platform === 'pc' ? [{ value: 'recent' as const, label: 'Ajoutés récemment' }] : [])]} />
+      <Select prefix="Trier par" ariaLabel="Trier les jeux" width={290} value={sort} onChange={sort => patch({ sort })} options={[{ value: 'az', label: 'Nom (A → Z)' }, { value: 'za', label: 'Nom (Z → A)' }, { value: 'major', label: 'Grandes licences en premier' }, ...(platform === 'pc' ? [{ value: 'recent' as const, label: 'Ajoutés récemment' }, { value: 'meta' as const, label: 'Score Metacritic' }] : [])]} />
       <div className="lib-toolbar-end"><button className="btn lottery-btn" aria-label="Au hasard" title="Au hasard" onClick={() => setLottery(true)}><Icon name="dice" size={17} /><span className="hide-narrow">Au hasard</span></button></div>
     </div>
     <div className="row wrap" role="group" aria-label={platform === 'switch' ? 'Filtres Switch' : 'Filtres PC'} style={{ gap: 8 }}>
@@ -156,12 +158,15 @@ export function DiscoverStatus({ item: i }: { item: DiscoverItem }) {
   return null
 }
 
-function DiscoverTile({ item: i, owned, wished }: { item: DiscoverItem; owned: boolean; wished: boolean }) {
+const metaClass = (n: number) => (n >= 75 ? 'ok' : n >= 50 ? 'warn' : 'bad')
+
+/** `score` : Metascore en pastille sur la jaquette (tri par score). */
+function DiscoverTile({ item: i, owned, wished, score = false }: { item: DiscoverItem; owned: boolean; wished: boolean; score?: boolean }) {
   const { state, go, run } = useApp()
   return <article className="tile tile-open discover-download-tile">
     {i.appId && !owned && <button className={'fav' + (wished ? ' on' : '')} aria-label={wished ? 'Retirer de la liste de souhaits' : 'Ajouter à la liste de souhaits'} aria-pressed={wished} onClick={() => run(toggleWish(i.appId!, state.settings.wishlist ?? []), wished ? undefined : 'Ajouté à ta liste de souhaits')}><Icon name="heart" size={16} /></button>}
     <button className="discover-open" disabled={!i.appId && !i.notFound} onClick={() => go({ page: 'discoverGame', appId: i.appId, title: i.title })}>
-      <span className="cover-wrap"><Cover src={i.cover ?? (i.appId && !i.artChecked ? `${STEAM_CDN}/${i.appId}/library_600x900.jpg` : undefined)} fallback={i.header ?? (i.appId ? `${STEAM_CDN}/${i.appId}/header.jpg` : undefined)} title={i.name ?? i.title} /><DeviceIcon system={i.system ?? 'pc'} className="badge-platform" /></span>
+      <span className="cover-wrap"><Cover src={i.cover ?? (i.appId && !i.artChecked ? `${STEAM_CDN}/${i.appId}/library_600x900.jpg` : undefined)} fallback={i.header ?? (i.appId ? `${STEAM_CDN}/${i.appId}/header.jpg` : undefined)} title={i.name ?? i.title} /><DeviceIcon system={i.system ?? 'pc'} className="badge-platform" />{score && i.metascore != null && <span className={'badge-meta ' + metaClass(i.metascore)} title={`Metacritic : ${i.metascore} / 100`}>{i.metascore}</span>}</span>
       <span style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}><span className="tile-name">{i.name ?? i.title}</span><span className="row wrap" style={{ gap: 6 }}><DiscoverStatus item={i} />{i.vr && <span className="pill">{i.vrOnly ? 'VR uniquement' : 'VR'}</span>}{owned && <span className="pill">Dans ta bibliothèque</span>}</span></span>
     </button>
   </article>

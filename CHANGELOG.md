@@ -4,6 +4,12 @@
 
 ## Non publié
 
+## 0.9.51 — 30/12/2026
+
+Tri « Score Metacritic » dans Découvrir, avec le score en pastille de couleur sur les jaquettes (relevé une fois en arrière-plan).
+
+- Découvrir : nouveau tri « Score Metacritic » (jeux PC), des mieux notés aux moins bien notés, les jeux sans note à la fin ; le score s'affiche en pastille de couleur sur les jaquettes. Les scores sont relevés une fois en arrière-plan sur Metacritic (environ une page par seconde, gardés ensuite), et celui de la fiche Steam prend le dessus quand elle en a un.
+
 ## 0.9.50 — 30/12/2026
 
 Fiche des jeux de Découvrir sur le modèle de la Bibliothèque : bannière cinéma, note Metacritic (lue sur Metacritic quand Steam ne la donne pas), pastille de couleur pour la compatibilité de ton PC, Config requise et Installation en panneaux.

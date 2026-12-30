@@ -178,3 +178,8 @@ button.lib-th:hover { color: var(--text); }
 .stars:hover .star { color: var(--warn); }
 .stars .star:hover ~ .star { color: var(--off); }
 .rating-text { color: var(--warn); letter-spacing: 1px; font-size: 13px; }
+/* Metascore sur la jaquette (Découvrir, tri par score) : carré de couleur comme sur Metacritic. */
+.badge-meta { position: absolute; left: 8px; bottom: 8px; z-index: 2; min-width: 34px; height: 30px; padding: 0 6px; box-sizing: border-box; border-radius: var(--r-s); display: grid; place-items: center; font-family: var(--display); font-size: 14px; font-weight: 700; box-shadow: var(--shadow-badge); }
+.badge-meta.ok { background: var(--ok); color: var(--night); }
+.badge-meta.warn { background: var(--warn); color: var(--night); }
+.badge-meta.bad { background: var(--bad); color: var(--night); }

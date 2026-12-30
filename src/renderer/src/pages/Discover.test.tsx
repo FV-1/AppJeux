@@ -10,7 +10,7 @@ describe('Discover platform filters', () => {
   it('separates platform filters and remembers each platform view without prices', async () => {
     vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} })
     Element.prototype.scrollIntoView = vi.fn()
-    const d: DiscoverState = { busy: false, total: 5, resolved: 5, detailed: 5, withSteam: 5, items: [
+    const d: DiscoverState = { busy: false, total: 5, resolved: 5, detailed: 5, withSteam: 5, scored: 0, scorable: 0, items: [
       { title: 'PC Adventure', appId: 10, comingSoon: true },
       { title: 'Grand Theft Auto V', appId: 20, genres: ['Action'] },
       { title: 'Hollow Knight Silksong', appId: 30, genres: ['Adventure'] },
@@ -59,5 +59,26 @@ describe('Discover platform filters', () => {
     expect(container.textContent).not.toMatch(/prix|promo|€|gratuits/i)
     fireEvent.click(screen.getByRole('radio', { name: 'Nintendo Switch' }))
     expect(screen.getByRole('button', { name: /^Exclusivités Switch/ }).getAttribute('aria-pressed')).toBe('true')
+  })
+  it('sorts PC games by Metacritic score, unrated games last, with the score on the cover', async () => {
+    vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} })
+    const d: DiscoverState = { busy: false, total: 4, resolved: 4, detailed: 4, withSteam: 4, scored: 3, scorable: 4, items: [
+      { title: 'Alpha', appId: 1, metascore: 71, metascoreChecked: true },
+      { title: 'Beta', appId: 2, metascoreChecked: true },
+      { title: 'Gamma', appId: 3, metascore: 93, metascoreChecked: true },
+      { title: 'Delta', appId: 4 }
+    ] }
+    fakeApi({ discoverState: async () => d })
+    const { container } = renderWithApp(<Discover />, appState())
+    // La vue du test précédent (plateforme, recherche, filtre) est gardée d'une visite à l'autre : on la remet à zéro.
+    fireEvent.click(await screen.findByRole('radio', { name: 'PC' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Rechercher un jeu' }), { target: { value: '' } })
+    fireEvent.click(within(screen.getByRole('group', { name: 'Filtres PC' })).getByRole('button', { name: /^Tous/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Trier les jeux' }))
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'Score Metacritic' }))
+    expect([...container.querySelectorAll('.grid .tile-name')].map(e => e.textContent)).toEqual(['Gamma', 'Alpha', 'Beta', 'Delta'])
+    expect([...container.querySelectorAll('.grid .badge-meta')].map(e => e.textContent)).toEqual(['93', '71'])
+    expect(container.querySelector('.grid .badge-meta')?.className).toContain('ok')
+    expect(screen.getByText(/Relevé des scores Metacritic… 3 \/ 4 jeux/)).toBeTruthy()
   })
 })

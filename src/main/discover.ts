@@ -14,11 +14,14 @@ import { titleKey, type FreeGame } from '@shared/freeGames'
 import { debugFetch } from './debugLog'
 import { htmlToText, igdbLookup, isGeneratedSteamCover, sgdbArt, steamArt, steamTrailersFrom, type SteamArt, type SteamMovie } from './sources'
 import { hasIgdb, hasSgdb } from '@shared/relay'
+import { lookupMetascore } from './metacritic'
 
 const UA = { 'User-Agent': 'AppJeux/0.1 (launcher personnel)' }
 const STORE = 'https://store.steampowered.com/api'
 /** Steam limite à environ 200 requêtes par 5 minutes : on reste en dessous. */
 const SPACING_MS = 1600
+/** Pages Metacritic lues en arrière-plan : une à la fois, sans presser le site. */
+const METACRITIC_SPACING_MS = 1200
 
 const cacheFile = () => join(app.getPath('userData'), 'decouvrir.json')
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -99,7 +102,9 @@ export class Discover {
       detailed: this.items.filter((i) => i.detailsChecked).length,
       withSteam: this.items.filter((i) => i.appId).length,
       total: this.items.length,
-      busy: this.busy
+      busy: this.busy,
+      scored: this.items.filter((i) => i.metascoreChecked).length,
+      scorable: this.items.filter((i) => i.appId || i.notFound).length
     }
   }
 
@@ -144,7 +149,7 @@ export class Discover {
       this.busy = false
       this.emit()
     }
-    void this.fillDetails()
+    void this.fillDetails().then(() => this.fillMetascores())
   }
 
   /**
@@ -242,6 +247,41 @@ export class Discover {
       await sleep(SPACING_MS)
     }
     if (todo.length) await this.save()
+  }
+
+  /**
+   * Metascore de chaque jeu PC identifié, lu sur sa page Metacritic (une seule fois, en arrière-plan, une page par
+   * seconde environ) : il sert au tri « Score Metacritic ». Un site injoignable laisse le jeu à reprendre plus tard.
+   */
+  private scoring = false
+  private async fillMetascores(): Promise<void> {
+    if (this.scoring) return
+    this.scoring = true
+    try {
+      const todo = this.items.filter((i) => !i.metascoreChecked && (i.appId || i.notFound))
+      let sinceSave = 0
+      let failures = 0
+      for (const item of todo) {
+        const found = await lookupMetascore(item.name ?? item.title)
+        if (found === undefined) {
+          // Plusieurs échecs d'affilée : site en panne ou qui refuse, on s'arrête jusqu'à la prochaine visite.
+          if (++failures >= 5) break
+        } else {
+          failures = 0
+          if (found && item.metascore == null) item.metascore = found.score
+          item.metascoreChecked = true
+          this.emit()
+          if (++sinceSave >= 20) {
+            sinceSave = 0
+            await this.save()
+          }
+        }
+        await sleep(METACRITIC_SPACING_MS)
+      }
+      if (todo.length) await this.save()
+    } finally {
+      this.scoring = false
+    }
   }
 
   private hasOtherSources(): boolean {
@@ -351,6 +391,13 @@ export class Discover {
       comingSoon
     }
     this.details.set(appId, details)
+    // La note de la fiche Steam fait foi pour le tri : c'est celle affichée sur la fiche.
+    const item = details.metacritic && this.items.find((i) => i.appId === appId)
+    if (item && item.metascore !== details.metacritic!.score) {
+      item.metascore = details.metacritic!.score
+      item.metascoreChecked = true
+      this.emit() // enregistré avec la prochaine sauvegarde du catalogue
+    }
     return details
   }
 

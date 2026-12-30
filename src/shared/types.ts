@@ -806,6 +806,10 @@ export interface DiscoverItem {
   vrOnly?: boolean
   addedAt?: number
   version?: string
+  /** Metascore (0 à 100) : celui de la fiche Steam, sinon lu sur Metacritic ; absent si le jeu n'est pas noté. */
+  metascore?: number
+  /** Metacritic déjà consulté pour ce jeu (noté ou non). */
+  metascoreChecked?: boolean
 }
 
 export type RichRun = [text: string, format: string, link: string]
@@ -828,6 +832,9 @@ export interface DiscoverState {
   withSteam: number
   total: number
   busy: boolean
+  /** Jeux PC dont Metacritic a déjà été consulté (pour le tri par score), sur `scorable` (jeux identifiés). */
+  scored: number
+  scorable: number
 }
 
 export interface DiscoverDetails {
