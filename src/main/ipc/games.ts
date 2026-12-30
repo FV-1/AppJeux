@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { BatchOp, CollectionRules, GamePatch, MatchResult, Trailer, VisualKind } from '@shared/types'
+import { gameAchievements } from '../achievements'
 import { reinstallUri, uninstallUri } from '../platformUris'
 import { IGDB_PLATFORMS, igdbTrailers, searchMatches, steamTrailers } from '../sources'
 import { backupDir } from '../store'
@@ -17,6 +18,7 @@ export const gamesHandlers = (ctx: MainContext) =>
     getState: () => ctx.fullState(),
     importPlatforms: () => ctx.library.importPlatforms(),
     gameDescription: (id: string) => ctx.library.description(id),
+    gameAchievements: (id: string, force?: boolean) => gameAchievements(ctx.library.game(id), ctx.library.settings, force === true),
     gameTrailers: async (id: string) => {
       const g = ctx.library.game(id)
       // Même Fiche revue dans les 6 h : pas de nouvel appel à Steam ou IGDB.

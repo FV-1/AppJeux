@@ -66,3 +66,22 @@ describe('Statistiques : chiffres', () => {
     expect(st.firstEver).toBe(true)
   })
 })
+
+describe('Statistiques : jeux au survol', () => {
+  it('range le temps de chaque jeu par jour, mois, jour de la semaine et heure', () => {
+    const a = game('a', [[at(2026, 2, 2, 20), at(2026, 2, 2, 21, 30)]])
+    const b = game('b', [
+      [at(2026, 2, 2, 21), at(2026, 2, 2, 21, 20)],
+      [at(2026, 2, 9, 10), at(2026, 2, 9, 11)]
+    ])
+    const st = periodStats([a, b], at(2026, 0, 1), at(2027, 0, 1))
+    const day = st.games.day.get(at(2026, 2, 2))!
+    expect(day.get(a)).toBe(5400)
+    expect(day.get(b)).toBe(1200)
+    expect(st.games.month.get(2026 * 12 + 2)!.get(b)).toBe(4800)
+    expect(st.games.weekday[0].get(b)).toBe(4800)
+    expect(st.games.hour[21].get(a)).toBe(1800)
+    expect(st.games.hour[21].get(b)).toBe(1200)
+    expect(st.games.hour[10].has(a)).toBe(false)
+  })
+})

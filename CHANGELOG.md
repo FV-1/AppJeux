@@ -4,6 +4,15 @@
 
 ## Non publié
 
+## 0.9.49 — 30/12/2026
+
+Succès sur la fiche de jeu (Steam et émulateur Goldberg / GSE), bulles de détail au survol des Statistiques, et boosters de Cartes conservés tant qu'on ne déchire pas le paquet.
+
+- Succès : sur la fiche, une icône Succès (pour les jeux Steam, et les jeux installés hors Steam avec un émulateur Steam Goldberg / GSE) suit leurs succès, automatiquement pour les jeux Steam (interrupteur pour le couper), sur demande pour les autres. Le panneau montre l'avancement (17 / 60…), puis la liste avec icônes et dates, débloqués d'abord ; le compte s'affiche à côté de l'icône. Liste lue sur Steam Community (profil public, sans clé), débloqués lus sur le profil Steam ou dans la sauvegarde locale de l'émulateur. Si Steam limite les requêtes, un second essai est fait et la dernière lecture reste affichée.
+- Statistiques : au survol d'une case du calendrier, d'une heure, d'un jour de la semaine, d'un mois ou d'une plateforme / d'un genre, une bulle montre les jeux joués et leur temps.
+- Cartes : un booster n'est plus retiré du compte quand on ferme son paquet sans l'ouvrir (clic à côté, Échap) ; les cartes ne sont tirées qu'en déchirant le paquet.
+- Cartes, mode test : bandeau refait (texte et « Quitter » sur une ligne, champs titrés, interrupteur au lieu de la case à cocher) et bouton « + 1 booster » qui ajoute un vrai booster du jeu choisi aux boosters à ouvrir.
+
 ## 0.9.48 — 29/12/2026
 
 DS4Windows Nexus reconnu (manette virtuelle via VIIPER et USB/IP, emplacement au choix dans Paramètres › Manette) et fiche de jeu allégée : Config requise, Sauvegardes et Réglages passent en icônes qui ouvrent un panneau latéral.

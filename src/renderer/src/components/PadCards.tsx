@@ -58,7 +58,7 @@ export function PadCards({
   const kinds = series ? CARD_KINDS.filter((k) => series.cards.some((c) => c.kind === k)) : []
   const visible = series ? series.cards.filter((c) => !kind || c.kind === kind) : []
   const list = album?.series ?? []
-  const remaining = flow.test ? 1 : (album?.packs ?? []).filter((p) => p.id !== flow.result?.pack.id).length
+  const remaining = flow.test ? 1 : (album?.packs ?? []).filter((p) => p.id !== (flow.result?.pack.id ?? flow.pack?.id)).length
 
   useEffect(() => onModal(flow.open || !!zoom), [flow.open, zoom, onModal])
   // Onglet quitté (fiche ouverte, mode manette fermé) : BigPicture ne doit pas rester bloqué sur une fenêtre disparue.
@@ -234,7 +234,7 @@ export function PadCards({
       {zoom && series && (
         <CardZoom card={zoom.card} title={series.title} total={series.cards.length} owned={zoomOwned} summary={game(series.gameId)?.fiche?.summary} dust={album?.dust ?? 0} flipped={zoom.flipped} onClose={() => setZoom(null)} pad />
       )}
-      {flow.open && <BoosterOpening result={flow.result} label={flow.label} error={flow.error} remaining={remaining} onNext={flow.next} onClose={flow.close} command={boosterCmd} onStage={setStage} />}
+      {flow.open && <BoosterOpening result={flow.result} label={flow.label} pack={flow.pack} round={flow.round} onDraw={flow.draw} error={flow.error} remaining={remaining} onNext={flow.next} onClose={flow.close} command={boosterCmd} onStage={setStage} />}
     </section>
   )
 }

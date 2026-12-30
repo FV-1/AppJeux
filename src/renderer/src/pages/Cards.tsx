@@ -24,7 +24,7 @@ export function CardsPage({ gameId }: { gameId?: string }) {
       </div>
     )
 
-  const remaining = (album?.packs ?? []).filter((p) => p.id !== flow.result?.pack.id).length
+  const remaining = (album?.packs ?? []).filter((p) => p.id !== (flow.result?.pack.id ?? flow.pack?.id)).length
 
   // Booster du jour et doublons : pris en charge en ouvrant la page, sans bouton. Pas pendant l'ouverture d'un
   // Booster, où les doublons viennent d'être tirés.
@@ -83,7 +83,7 @@ export function CardsPage({ gameId }: { gameId?: string }) {
         </>
       )}
 
-      {flow.open && <BoosterOpening result={flow.result} label={flow.label} error={flow.error} remaining={flow.test ? 0 : remaining} nextLabel={flow.test ? 'Ouvrir un autre booster de test' : undefined} onNext={flow.next} onClose={flow.close} />}
+      {flow.open && <BoosterOpening result={flow.result} label={flow.label} pack={flow.pack} round={flow.round} onDraw={flow.draw} error={flow.error} remaining={flow.test ? 0 : remaining} nextLabel={flow.test ? 'Ouvrir un autre booster de test' : undefined} onNext={flow.next} onClose={flow.close} />}
     </div>
   )
 }

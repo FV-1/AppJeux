@@ -347,6 +347,11 @@ export class CardsService {
       if (action === 'give') {
         giveDebugPacks(this.data, Number(arg) || 10, Date.now())
         this.library.changed()
+      } else if (action === 'add') {
+        const gameId = arg ? String(arg) : undefined
+        if (gameId && !this.data.series[gameId]) throw new Error('Série introuvable')
+        giveDebugPacks(this.data, 1, Date.now(), gameId)
+        this.library.changed()
       } else if (action === 'reset') {
         this.failedAt.clear()
         this.library.resetCards()

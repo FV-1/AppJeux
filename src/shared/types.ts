@@ -361,6 +361,38 @@ export interface Game {
   saveFolders?: string[]
   /** Emplacements trouvés tout seuls que l'utilisateur a retirés de la Sauvegarde des parties. */
   saveIgnored?: string[]
+  /** Suivi des succès choisi sur la fiche ; absent : automatique pour un jeu Steam, coupé sinon. */
+  achievementsTracked?: boolean
+}
+
+/** Un succès d'un jeu ; `icon` : en couleur (débloqué), `iconLocked` : grisé. */
+export interface Achievement {
+  /** Nom interne (apiname Steam). */
+  id: string
+  name: string
+  description?: string
+  icon?: string
+  iconLocked?: string
+  unlocked: boolean
+  unlockedAt?: number
+}
+
+/** Profil Steam (jeu Steam) ou sauvegarde d'un émulateur Steam (jeu installé hors Steam). */
+export type AchievementSource = 'steam' | 'emulator'
+
+export interface GameAchievements {
+  list: Achievement[]
+  /** 0 : liste du jeu injoignable, seuls les débloqués sont connus. */
+  total: number
+  unlocked: number
+  at: number
+}
+
+/** `source` null : le jeu ne peut pas suivre ses succès. Sans suivi activé, pas de `data`. */
+export interface AchievementsResult {
+  source: AchievementSource | null
+  data?: GameAchievements
+  error?: string
 }
 
 /** Une partie de VALORANT terminée ; cartes, agents et modes sous leur nom interne (voir shared/valorant.ts). */
@@ -389,6 +421,9 @@ export const STATUS_NAMES: Record<GameStatus, string> = {
 }
 
 /** Statut d'un jeu : celui choisi, sinon « Terminé » s'il est marqué fini, « En cours » s'il a été lancé, « À jouer » sinon. */
+/** Suivi des succès actif : choix de la fiche, sinon automatique pour les jeux Steam. */
+export const achievementsOn = (g: Pick<Game, 'achievementsTracked'>, source: AchievementSource | null) => !!source && (g.achievementsTracked ?? source === 'steam')
+
 export function statusOf(g: Pick<Game, 'status' | 'finished' | 'playtimeSec'>): GameStatus {
   return g.status ?? (g.finished ? 'finished' : g.playtimeSec > 0 ? 'playing' : 'todo')
 }
@@ -733,7 +768,7 @@ export interface AppState {
 }
 
 export type GamePatch = Partial<
-  Pick<Game, 'customName' | 'exe' | 'args' | 'cwd' | 'runAsAdmin' | 'watchProcess' | 'actions' | 'favorite' | 'folder' | 'collectionIds' | 'notes' | 'finished' | 'controllerMode' | 'rating' | 'saveFolders' | 'saveIgnored' | 'statusAskedAt'>
+  Pick<Game, 'customName' | 'exe' | 'args' | 'cwd' | 'runAsAdmin' | 'watchProcess' | 'actions' | 'favorite' | 'folder' | 'collectionIds' | 'notes' | 'finished' | 'controllerMode' | 'rating' | 'saveFolders' | 'saveIgnored' | 'statusAskedAt' | 'achievementsTracked'>
 > & { fiche?: Partial<Fiche>; status?: GameStatus | null }
 
 /** Un jeu de l'onglet Découvrir, rapproché de sa page Steam officielle. */
@@ -918,6 +953,8 @@ export interface Api {
   importPlatforms(): Promise<number>
   /** Bandes-annonces d'un Jeu de la Bibliothèque (Steam, sinon IGDB). */
   gameTrailers(id: string): Promise<Trailer[]>
+  /** Succès d'un jeu (relus si `force`). */
+  gameAchievements(id: string, force?: boolean): Promise<AchievementsResult>
   /** Présentation mise en forme d'un Jeu (récupérée sur Steam une fois, puis gardée). */
   gameDescription(id: string): Promise<{ html?: string; text?: string }>
   /** Choisit pour chaque jeu la jaquette la plus proche de la couleur ; null rétablit les jaquettes d'origine. */

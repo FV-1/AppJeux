@@ -1,5 +1,5 @@
 // Cartes à collectionner : album lu auprès du processus principal, et calculs d'affichage.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { rarityOf, type CardDef, type CardKind, type CardsAlbum, type DrawnCard, type GameCards, type OwnedCard, type Pack, type Rarity, type SeriesSummary, type TestPackOptions } from '@shared/cards'
 import { useApp } from './app'
 import { errorMessage } from './format'
@@ -94,6 +94,12 @@ export interface BoosterFlow {
   label: string
   result: { pack: Pack; cards: DrawnCard[] } | null
   error?: string
+  /** Booster en attente montré fermé : rien n'est tiré (ni retiré du compte) avant `draw`. */
+  pack?: Pack
+  /** Change à chaque nouveau paquet présenté. */
+  round: number
+  /** Tire les cartes du paquet présenté, quand on le déchire. */
+  draw(): void
   /** Ouvre un Booster en attente (le premier si `pack` est absent). */
   start(pack?: Pack, label?: string): void
   /** Booster de test (illimité) ; « suivant » en rouvre un avec les mêmes réglages. */
@@ -111,39 +117,59 @@ export function useBoosterFlow(album: CardsAlbum | null, reload: () => void): Bo
   const [result, setResult] = useState<BoosterFlow['result']>(null)
   const [error, setError] = useState<string>()
   const [test, setTest] = useState<{ options: TestPackOptions; label: string } | null>(null)
-  const begin = (name: string, call: Promise<{ pack: Pack; cards: DrawnCard[] }>) => {
+  const [pack, setPack] = useState<Pack>()
+  const [round, setRound] = useState(0)
+  // Le tirage attend que le paquet soit déchiré : le fermer avant ne coûte pas de Booster.
+  const pending = useRef<(() => Promise<{ pack: Pack; cards: DrawnCard[] }>) | null>(null)
+  const begin = (name: string, call: () => Promise<{ pack: Pack; cards: DrawnCard[] }>, p?: Pack) => {
+    pending.current = call
     setOpen(true)
     setResult(null)
     setError(undefined)
     setLabel(name)
-    call.then(
+    setPack(p)
+    setRound((r) => r + 1)
+  }
+  const draw = () => {
+    const call = pending.current
+    if (!call) return
+    pending.current = null
+    setError(undefined)
+    call().then(
       (r) => {
         setResult(r)
         reload()
       },
-      (e: unknown) => setError(errorMessage(e))
+      (e: unknown) => {
+        pending.current = call
+        setError(errorMessage(e))
+      }
     )
   }
   const start = (pack?: Pack, name?: string) => {
     const p = pack ?? album?.packs[0]
     setTest(null)
-    begin(name ?? (p?.gameId ? (album?.series.find((s) => s.gameId === p.gameId)?.title ?? 'Booster du jeu') : 'Booster général'), window.api.cardsOpen(p?.id))
+    begin(name ?? (p?.gameId ? (album?.series.find((s) => s.gameId === p.gameId)?.title ?? 'Booster du jeu') : 'Booster général'), () => window.api.cardsOpen(p?.id), p)
   }
   const startTest = (options: TestPackOptions, name: string) => {
     setTest({ options, label: name })
-    begin(name, window.api.cardsTestOpen(options))
+    begin(name, () => window.api.cardsTestOpen(options))
   }
   return {
     open,
     label,
     result,
     error,
+    pack,
+    round,
+    draw,
     start,
     startTest,
     test: !!test,
     // Le Booster suivant est le premier de l'album relu (celui qui vient d'être ouvert n'y est plus).
     next: () => (test ? startTest(test.options, test.label) : start(album?.packs.find((p) => p.id !== result?.pack.id))),
     close: () => {
+      pending.current = null
       setOpen(false)
       setResult(null)
       reload()

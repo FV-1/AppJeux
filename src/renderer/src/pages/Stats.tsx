@@ -1,6 +1,6 @@
 // Statistiques en mode bureau : chiffres de l'année (ou des 12 derniers mois), calendrier depuis la première partie,
 // moments de jeu (heures, jours de la semaine), répartition par plateforme ou par genre, mois, bilan et jeux les plus joués.
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useMemo, useState, type CSSProperties, type MouseEvent } from 'react'
 import { statusOf, type Game } from '@shared/types'
 import { normalizeGenres } from '@shared/genres'
 import { useApp } from '../lib/app'
@@ -92,6 +92,15 @@ interface PeriodStats {
   perSource: Map<string, number>
   perGenre: Map<string, number>
   perGame: { game: Game; sec: number; sessions: number }[]
+  /** Jeux joués et leur temps, pour chaque case et barre (montrés au survol). */
+  games: {
+    day: Map<number, Map<Game, number>>
+    month: Map<number, Map<Game, number>>
+    weekday: Map<Game, number>[]
+    hour: Map<Game, number>[]
+    source: Map<string, Map<Game, number>>
+    genre: Map<string, Map<Game, number>>
+  }
   longest?: { game: Game; sec: number; start: number }
   streak: { days: number; from?: number; to?: number }
   bestDay?: { t: number; sec: number }
@@ -117,6 +126,12 @@ export function periodStats(games: Game[], from: number, to: number): PeriodStat
   const perGenre = new Map<string, number>()
   const perGame: PeriodStats['perGame'] = []
   const add = <K,>(map: Map<K, number>, key: K, sec: number) => map.set(key, (map.get(key) ?? 0) + sec)
+  const byGame: PeriodStats['games'] = { day: new Map(), month: new Map(), weekday: perWeekday.map(() => new Map()), hour: perHour.map(() => new Map()), source: new Map(), genre: new Map() }
+  const addGame = <K,>(map: Map<K, Map<Game, number>>, key: K, g: Game, sec: number) => {
+    let byGame = map.get(key)
+    if (!byGame) map.set(key, (byGame = new Map()))
+    add(byGame, g, sec)
+  }
   let total = 0
   let sessions = 0
   let longest: PeriodStats['longest']
@@ -135,7 +150,10 @@ export function periodStats(games: Game[], from: number, to: number): PeriodStat
       const day = dayOf(s.start)
       add(perDay, day, d)
       add(perMonth, monthKey(s.start), d)
+      addGame(byGame.day, day, g, d)
+      addGame(byGame.month, monthKey(s.start), g, d)
       perWeekday[(new Date(s.start).getDay() + 6) % 7] += d
+      add(byGame.weekday[(new Date(s.start).getDay() + 6) % 7], g, d)
       if (firstDay === undefined || day < firstDay) firstDay = day
       if (!longest || d > longest.sec) longest = { game: g, sec: d, start: s.start }
       // Heures de la journée couvertes (48 au plus : au-delà, la Session a sûrement été oubliée ouverte).
@@ -144,6 +162,7 @@ export function periodStats(games: Game[], from: number, to: number): PeriodStat
         next.setMinutes(60, 0, 0)
         const end = Math.min(s.end, next.getTime())
         perHour[new Date(t).getHours()] += (end - t) / 1000
+        add(byGame.hour[new Date(t).getHours()], g, (end - t) / 1000)
         t = end
       }
     }
@@ -153,7 +172,11 @@ export function periodStats(games: Game[], from: number, to: number): PeriodStat
     sessions += n
     perGame.push({ game: g, sec, sessions: n })
     add(perSource, sourceName(g), sec)
-    for (const genre of normalizeGenres(g.fiche?.genres)) add(perGenre, genre, sec)
+    addGame(byGame.source, sourceName(g), g, sec)
+    for (const genre of normalizeGenres(g.fiche?.genres)) {
+      add(perGenre, genre, sec)
+      addGame(byGame.genre, genre, g, sec)
+    }
   }
   perGame.sort((a, b) => b.sec - a.sec)
   // Plus longue série de jours consécutifs avec au moins une Session.
@@ -174,7 +197,7 @@ export function periodStats(games: Game[], from: number, to: number): PeriodStat
   for (const [t, sec] of perDay) add(perWeek, addDays(t, -((new Date(t).getDay() + 6) % 7)), sec)
   const best = (map: Map<number, number>) => [...map.entries()].reduce<{ t: number; sec: number } | undefined>((b, [t, sec]) => (!b || sec > b.sec ? { t, sec } : b), undefined)
   const finished = games.filter((g) => g.finishedAt && g.finishedAt >= from && g.finishedAt < to && (statusOf(g) === 'finished' || statusOf(g) === 'completed'))
-  return { total, sessions, perDay, perMonth, perWeekday, perHour, perSource, perGenre, perGame, longest, streak, bestDay: best(perDay), bestWeek: best(perWeek), firstDay, firstEver, finished, firstPlays }
+  return { total, sessions, perDay, perMonth, perWeekday, perHour, perSource, perGenre, perGame, games: byGame, longest, streak, bestDay: best(perDay), bestWeek: best(perWeek), firstDay, firstEver, finished, firstPlays }
 }
 
 const partOfDay = (h: number) => (h >= 18 || h < 2 ? 'Le soir surtout' : h >= 12 ? 'L’après-midi surtout' : h >= 6 ? 'Le matin surtout' : 'La nuit surtout')
@@ -189,6 +212,14 @@ export function Stats() {
   }, [state.games, thisYear])
   const [choice, setChoice] = useState<PeriodChoice>(thisYear)
   const [split, setSplit] = useState<'source' | 'genre'>('source')
+  const [tip, setTip] = useState<Tip | null>(null)
+  // Survol d'une case ou d'une barre : bulle avec les jeux joués et leur temps, qui suit la souris.
+  const hover = (title: string, total: number, games?: Map<Game, number>) => ({
+    'aria-label': `${title} : ${total ? playtime(Math.round(total)) : 'pas de partie'}`,
+    onMouseEnter: (e: MouseEvent) => setTip({ x: e.clientX, y: e.clientY, title, total, games }),
+    onMouseMove: (e: MouseEvent) => setTip((t) => t && { ...t, x: e.clientX, y: e.clientY }),
+    onMouseLeave: () => setTip(null)
+  })
   const { from, to } = useMemo(() => periodOf(choice), [choice])
   const st = useMemo(() => periodStats(state.games, from, to), [state.games, from, to])
   const months = shownMonths(st.perMonth, from, to)
@@ -290,7 +321,7 @@ export function Stats() {
                     if (!inRange) return null
                     const sec = st.perDay.get(t) ?? 0
                     const label = new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
-                    return <i key={t} className={'st-cell l' + level(sec)} style={{ gridColumn: Math.floor(i / 7) + 2, gridRow: (i % 7) + 2 }} title={`${label} : ${sec ? playtime(sec) : 'pas de partie'}`} />
+                    return <i key={t} className={'st-cell l' + level(sec)} style={{ gridColumn: Math.floor(i / 7) + 2, gridRow: (i % 7) + 2 }} {...hover(capitalize(label), sec, st.games.day.get(t))} />
                   })}
                 </div>
               </div>
@@ -332,7 +363,7 @@ export function Stats() {
               <div>
                 <div className="st-plot">
                   {st.perHour.map((sec, h) => (
-                    <i key={h} className="st-vbar" style={{ height: `${(sec / maxHour) * 100}%` }} title={`${h} h : ${playtime(Math.round(sec))}`} />
+                    <i key={h} className="st-vbar" style={{ height: `${(sec / maxHour) * 100}%` }} {...hover(`De ${h} h à ${(h + 1) % 24} h`, sec, st.games.hour[h])} />
                   ))}
                 </div>
                 <div className="st-axis hours">
@@ -353,7 +384,7 @@ export function Stats() {
                   {st.perWeekday.map((sec, i) => (
                     <div key={i} className="st-col">
                       {i === bestWeekday && <b>{playtime(sec)}</b>}
-                      <i className="st-vbar" style={{ height: `calc((100% - 20px) * ${sec / maxWeekday})` }} title={`${WEEKDAYS[i]} : ${playtime(sec)}`} />
+                      <i className="st-vbar" style={{ height: `calc((100% - 20px) * ${sec / maxWeekday})` }} {...hover(capitalize(WEEKDAYS[i]), sec, st.games.weekday[i])} />
                     </div>
                   ))}
                 </div>
@@ -383,7 +414,7 @@ export function Stats() {
                     <div key={label} className="st-hrow">
                       <span title={label}>{label}</span>
                       <span className="st-hval">
-                        <i className="st-hbar" style={{ width: `calc((100% - 60px) * ${sec / splitMax})` }} title={`${label} : ${playtime(sec)}`} />
+                        <i className="st-hbar" style={{ width: `calc((100% - 60px) * ${sec / splitMax})` }} {...hover(label, sec, (split === 'source' ? st.games.source : st.games.genre).get(label))} />
                         <b>{playtime(sec)}</b>
                       </span>
                     </div>
@@ -409,7 +440,7 @@ export function Stats() {
                     return (
                       <div key={k} className="st-col">
                         {sec > 0 && <b>{playtime(sec)}</b>}
-                        <i className={'st-vbar' + (k === lastMonth ? ' soft' : '')} style={{ height: `calc((100% - 20px) * ${sec / maxMonth})` }} title={`${monthLabel(k, true)} : ${sec ? playtime(sec) : 'pas de partie'}`} />
+                        <i className={'st-vbar' + (k === lastMonth ? ' soft' : '')} style={{ height: `calc((100% - 20px) * ${sec / maxMonth})` }} {...hover(monthLabel(k, true), sec, st.games.month.get(k))} />
                       </div>
                     )
                   })}
@@ -463,6 +494,43 @@ export function Stats() {
       )}
 
       <DiskCity />
+      {tip && <StatsTip tip={tip} />}
+    </div>
+  )
+}
+
+interface Tip {
+  x: number
+  y: number
+  title: string
+  total: number
+  games?: Map<Game, number>
+}
+
+const TIP_GAMES = 6
+
+/** Bulle de survol : le total, puis les jeux du plus au moins joué. Elle reste dans la fenêtre. */
+function StatsTip({ tip }: { tip: Tip }) {
+  const rows = [...(tip.games ?? new Map<Game, number>()).entries()].sort((a, b) => b[1] - a[1])
+  const left = Math.min(tip.x + 14, window.innerWidth - 300)
+  const below = tip.y < window.innerHeight * 0.6
+  return (
+    <div className="st-tip" role="tooltip" style={{ left, top: below ? tip.y + 18 : tip.y - 12, transform: below ? undefined : 'translateY(-100%)' }}>
+      <div className="st-tip-head">
+        <span>{tip.title}</span>
+        <b>{tip.total ? playtime(Math.round(tip.total)) : 'pas de partie'}</b>
+      </div>
+      {rows.length > 0 && (
+        <ul>
+          {rows.slice(0, TIP_GAMES).map(([g, sec]) => (
+            <li key={g.id}>
+              <span>{displayName(g)}</span>
+              <b>{playtime(Math.round(sec))}</b>
+            </li>
+          ))}
+        </ul>
+      )}
+      {rows.length > TIP_GAMES && <small>et {plural(rows.length - TIP_GAMES, 'autre jeu', 'autres jeux')}</small>}
     </div>
   )
 }

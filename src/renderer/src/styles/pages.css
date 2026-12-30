@@ -427,6 +427,17 @@ button.disk:hover { border-color: var(--line2); background: var(--panel2); }
 .st-cell.l3 { background: color-mix(in srgb, var(--accent) 78%, var(--cal-empty)); }
 .st-cell.l4 { background: var(--accent); }
 .st-cell:hover, .st-vbar:hover, .st-hbar:hover { outline: 2px solid var(--text); outline-offset: 1px; }
+
+/* Bulle de survol : jeux joués et leur temps. */
+.st-tip { position: fixed; z-index: 1000; width: max-content; min-width: 200px; max-width: 280px; padding: 10px 12px; border-radius: var(--r-m); border: 1px solid var(--line2); background: var(--panel3); box-shadow: 0 12px 32px #0008; pointer-events: none; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.st-tip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+.st-tip-head span { font-weight: 600; }
+.st-tip-head b { font-weight: 700; color: var(--accent-text, var(--text)); }
+.st-tip ul { list-style: none; margin: 0; padding: 8px 0 0; border-top: 1px solid var(--line2); display: flex; flex-direction: column; gap: 5px; }
+.st-tip li { display: flex; justify-content: space-between; gap: 14px; color: var(--soft); }
+.st-tip li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-tip li b { flex: none; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.st-tip small { color: var(--muted); }
 .st-cal-legend { display: flex; justify-content: flex-end; align-items: center; gap: 4px; font-size: 12px; color: var(--dim); }
 .st-cal-legend .st-cell { width: 12px; border-radius: 3px; }
 .st-aside { flex: 1 1 220px; display: flex; flex-direction: column; justify-content: center; gap: 20px; padding-left: 24px; border-left: 1px solid var(--line); }

@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.9.34-7c5cff?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.9.48-7c5cff?style=flat-square">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white">
   <img alt="Electron" src="https://img.shields.io/badge/Electron-44-47848F?style=flat-square&logo=electron&logoColor=white">
   <img alt="React" src="https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white">
@@ -64,17 +64,19 @@ Steam, Epic, Riot, un `.exe` posé dans `D:\Jeux`, un jeu Switch qui tourne sous
 | | Fonction | En bref |
 | :-: | --- | --- |
 | 📚 | **Bibliothèque unifiée** | Scan des dossiers, jeux Steam et hors plateforme, jeux Switch émulés. Grille, liste ou bannières. |
-| 🖼️ | **Fiches soignées** | Jaquettes, fonds, logos et vidéos (Steam, IGDB, SteamGridDB), textes en français via Wikipédia. |
+| 🖼️ | **Fiches soignées** | Jaquettes, fonds, logos et vidéos (Steam, IGDB, SteamGridDB), textes en français via Wikipédia. Config requise, sauvegardes et réglages dans un panneau latéral. |
+| 🏆 | **Succès** | Avancement et liste des succès des jeux Steam (profil public, sans clé) et des jeux avec émulateur Goldberg / GSE. |
+| 🎯 | **Parties de VALORANT** | Carte, agent, score et résultat de tes parties, bilan par carte et par agent, lus dans les journaux du jeu. |
 | 🎨 | **Ambiance aux couleurs du jeu** | Fond de l'Accueil et des fiches teinté de la couleur de la jaquette, comme sur PS5. |
 | 🔦 | **Mode lampe torche** | Fiche des jeux d'horreur dans le noir : la souris sert de lampe, avec batterie et yeux qui fuient la lumière. |
 | 🏙️ | **Ville du disque dur** | Dans les Statistiques, chaque jeu installé est un immeuble 3D haut comme son poids, éclairé si tu y joues. |
 | 🚀 | **Lancement en douceur** | Animation plein écran qui attend une vraie fenêtre de jeu stable avant de s'effacer. |
 | ⏱️ | **Temps de jeu fiable** | Sessions suivies, veille et inactivité exclues, total Steam repris s'il est plus grand. |
-| 📊 | **Statistiques** | Calendrier, heures et jours de jeu, répartition par plateforme ou genre, records. |
+| 📊 | **Statistiques** | Calendrier, heures et jours de jeu, répartition par plateforme ou genre, records. Au survol, les jeux joués et leur temps. |
 | 🃏 | **Cartes à collectionner** | Des boosters gagnés en jouant, des séries tirées des wikis de tes jeux, avec raretés et progression. |
-| 🗂️ | **Statuts, notes, collections** | À jouer → 100 %, notes sur 5, collections automatiques à partir de filtres. |
-| 🎮 | **Mode manette** | Thème façon PS5, tirage au sort en roue, compatibilité DualSense par jeu. |
-| 🧭 | **Découvrir** | Catalogue PC et Switch avec filtres Grandes licences, AAA, exclusivités, tri et recherche mémorisés. |
+| 🗂️ | **Statuts, notes, collections** | À jouer → En pause → 100 %, notes sur 5, collections automatiques à partir de filtres. Les jeux délaissés depuis un mois sont signalés. |
+| 🎮 | **Mode manette** | Thème façon PS5, tirage au sort en roue, compatibilité DualSense par jeu (DS4Windows, y compris Nexus via VIIPER / USB/IP). |
+| 🧭 | **Découvrir** | Catalogue PC et Switch avec filtres Grandes licences, AAA, exclusivités, VR, rangée Ajoutés récemment, tri et recherche mémorisés. |
 | 🎁 | **Jeux gratuits** | Jeux payants offerts en ce moment (Epic, Steam, GOG, Itch.io…), revérifiés toutes les 15 minutes. |
 | ⬇️ | **Téléchargements** | Pause / reprise, extraction automatique, rangement propre, ajout direct à la bibliothèque. |
 | 🛡️ | **VirusTotal** | Vérification SHA-256 des archives avant extraction, avec ta propre clé. |
@@ -181,7 +183,7 @@ flowchart LR
 
 ### Installer
 
-Télécharge `AppJeux-Setup-….exe` depuis la [dernière release GitHub](https://github.com/FV-1/AppJeux/releases/latest), ou lance le dernier `AppJeux Setup … .exe` de `dist/`. Ensuite, la mise à jour intégrée s'occupe du reste.
+Télécharge **AppJeux-Installation** depuis la [dernière release GitHub](https://github.com/FV-1/AppJeux/releases/latest), ou lance le dernier `AppJeux Setup … .exe` de `dist/`. L'installateur permet de choisir le dossier, d'ajouter un raccourci sur le bureau et de démarrer avec Windows en mode manette ; une installation existante est mise à jour au même endroit. Ensuite, la mise à jour intégrée s'occupe du reste.
 
 > ⚠️ L'installateur n'est pas signé : si SmartScreen s'affiche, clique sur **Informations complémentaires › Exécuter quand même**.
 
@@ -217,8 +219,8 @@ npm run clean      # nettoie out/ et garde les deux derniers installateurs
 ### Publier une mise à jour
 
 ```sh
-npm run release -- "Nouveautés de la version"          # 0.9.34 → 0.9.35
-npm run release -- "Nouveautés de la version" minor    # 0.9.34 → 0.10.0
+npm run release -- "Nouveautés de la version"          # 0.9.48 → 0.9.49
+npm run release -- "Nouveautés de la version" minor    # 0.9.48 → 0.10.0
 ```
 
 ```mermaid

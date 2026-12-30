@@ -92,6 +92,7 @@ const api: Api = {
   refreshSteamLibrary: call('refreshSteamLibrary'),
   importPlatforms: call('importPlatforms'),
   gameTrailers: call('gameTrailers'),
+  gameAchievements: call('gameAchievements'),
   gameDescription: call('gameDescription'),
   setCoverTheme: call('setCoverTheme'),
   setFullScreen: call('setFullScreen'),

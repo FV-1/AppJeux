@@ -150,8 +150,8 @@ export function claimDaily(c: CardsData, now: number): boolean {
   return true
 }
 
-export function giveDebugPacks(c: CardsData, count: number, now: number): void {
-  for (let i = 0; i < Math.max(0, Math.min(100, Math.floor(count))); i++) addPack(c, now, 'debug')
+export function giveDebugPacks(c: CardsData, count: number, now: number, gameId?: string): void {
+  for (let i = 0; i < Math.max(0, Math.min(100, Math.floor(count))); i++) addPack(c, now, 'debug', gameId)
 }
 
 /** Rareté tirée selon les chances, parmi `allowed`. */

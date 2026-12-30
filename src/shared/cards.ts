@@ -240,7 +240,8 @@ export interface WikiPreview {
   families: Partial<Record<CardKind, number>>
 }
 
-export type CardsDebugAction = 'give' | 'reset' | 'regen'
+/** `add` : un seul Booster en attente, du jeu donné (ou général sans jeu). */
+export type CardsDebugAction = 'give' | 'add' | 'reset' | 'regen'
 
 /** Booster de test (mode test illimité) : ne consomme rien ; `keep` ajoute ses cartes à la collection. */
 export interface TestPackOptions {

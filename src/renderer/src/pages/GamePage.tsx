@@ -1,7 +1,7 @@
 import { formatReleaseDate } from '@shared/dates'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { EmulationCard } from '../components/EmulationCard'
-import { PLATFORM_NAMES, type Game, type RequirementRow, type SecondaryAction, type Trailer, type VisualKind } from '@shared/types'
+import { PLATFORM_NAMES, type AchievementsResult, type Game, type RequirementRow, type SecondaryAction, type Trailer, type VisualKind } from '@shared/types'
 import { CollectionMenu } from '../components/CollectionMenu'
 import { Description } from '../components/Description'
 import { PlaytimeChart } from '../components/PlaytimeChart'
@@ -26,6 +26,7 @@ import { confirmAction } from '../components/Dialog'
 import { normalizeGenres } from '@shared/genres'
 import { GameDownloadProgress } from '../components/GameDownloadProgress'
 import { GameSavesTab } from '../components/GameSaves'
+import { GameAchievements } from '../components/GameAchievements'
 import { Torch } from '../components/Torch'
 import { ValorantMatches } from '../components/ValorantMatches'
 
@@ -56,9 +57,10 @@ const TABS: [Tab, string][] = [
   ['med', 'Médias']
 ]
 /** Sections d'outils : une icône à droite des onglets, ouverte dans un panneau par-dessus la fiche. */
-type Panel = 'cfg' | 'sav' | 'set'
+type Panel = 'cfg' | 'ach' | 'sav' | 'set'
 const PANELS: [Panel, string, IconName][] = [
   ['cfg', 'Config requise', 'monitor'],
+  ['ach', 'Succès', 'trophy'],
   ['sav', 'Sauvegardes', 'save'],
   ['set', 'Réglages', 'settings']
 ]
@@ -85,7 +87,25 @@ export function GamePage({ id }: { id: string }) {
   useEffect(() => {
     setTab('pres')
     setPanel(null)
+    setAch(null)
   }, [id])
+  // Succès : l'icône n'apparaît que si le jeu peut les suivre ; relus quand le suivi change ou sur « Actualiser ».
+  const [ach, setAch] = useState<AchievementsResult | null>(null)
+  const [achRound, setAchRound] = useState(0)
+  const forceAch = useRef(false)
+  const tracked = g?.achievementsTracked
+  useEffect(() => {
+    let alive = true
+    const force = forceAch.current
+    forceAch.current = false
+    window.api.gameAchievements(id, force).then(
+      (r) => alive && setAch(r),
+      () => alive && setAch({ source: null })
+    )
+    return () => {
+      alive = false
+    }
+  }, [id, tracked, achRound])
   // Raccourci F : ajouter ou retirer des favoris (hors champ de saisie).
   const favorite = g?.favorite
   useEffect(() => {
@@ -126,11 +146,15 @@ export function GamePage({ id }: { id: string }) {
             ))}
           </div>
           <div className="fiche-tools">
-            {PANELS.filter(([k]) => !(k === 'cfg' && g.emulation)).map(([k, label, icon]) => (
-              <button key={k} className={'btn btn-icon fiche-tool' + (panel === k ? ' on' : '')} aria-label={label} title={label} aria-haspopup="dialog" aria-expanded={panel === k} onClick={() => setPanel(k)}>
-                <Icon name={icon} size={18} />
-              </button>
-            ))}
+            {PANELS.filter(([k]) => !(k === 'cfg' && g.emulation) && !(k === 'ach' && !ach?.source)).map(([k, label, icon]) => {
+              const count = k === 'ach' && ach?.data ? `${ach.data.unlocked}${ach.data.total ? ` / ${ach.data.total}` : ''}` : ''
+              return (
+                <button key={k} className={'btn btn-icon fiche-tool' + (count ? ' has-count' : '') + (panel === k ? ' on' : '')} aria-label={count ? `${label} : ${count}` : label} title={label} aria-haspopup="dialog" aria-expanded={panel === k} onClick={() => setPanel(k)}>
+                  <Icon name={icon} size={18} />
+                  {count && <small>{count}</small>}
+                </button>
+              )
+            })}
             {!g.missing && (
               <button className="btn btn-icon fiche-tool" aria-label={g.emulation ? 'Ouvrir le dossier du jeu' : "Ouvrir le dossier d'installation"} title={g.emulation ? 'Dossier du jeu' : "Dossier d'installation"} onClick={() => run(window.api.openFolder(g.folder))}>
                 <Icon name="folder" size={18} />
@@ -145,6 +169,16 @@ export function GamePage({ id }: { id: string }) {
         {panel && (
           <Drawer title={PANELS.find(([k]) => k === panel)![1]} wide={panel === 'cfg'} onClose={() => setPanel(null)}>
             {panel === 'cfg' && <Config game={g} />}
+            {panel === 'ach' && ach && (
+              <GameAchievements
+                game={g}
+                result={ach}
+                onRefresh={() => {
+                  forceAch.current = true
+                  setAchRound((n) => n + 1)
+                }}
+              />
+            )}
             {panel === 'sav' && <GameSavesTab game={g} />}
             {panel === 'set' && <Reglages game={g} />}
           </Drawer>

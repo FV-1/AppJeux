@@ -22,6 +22,12 @@ export interface BoosterOpeningProps {
   result: { pack: Pack; cards: DrawnCard[] } | null
   /** Nom affiché sur le paquet avant le tirage. */
   label: string
+  /** Booster en attente présenté (sa raison s'affiche avant le tirage). */
+  pack?: Pack
+  /** Change à chaque nouveau paquet : on repart du paquet fermé. */
+  round?: number
+  /** Tirage fait en déchirant le paquet ; sans lui, le paquet attend `result`. */
+  onDraw?(): void
   /** Boosters encore en attente après celui-ci. */
   remaining: number
   /** Libellé du bouton « suivant » (Boosters de test : toujours un suivant, sans compte). */
@@ -49,7 +55,7 @@ const SPARKS = 14
 /** Rang d'une carte pour l'ordre de révélation : rareté, puis holo. */
 const weight = (d: DrawnCard) => RARITIES.indexOf(rarityOf(d.card)) * 2 + (d.holo ? 1 : 0)
 
-export function BoosterOpening({ result, label, remaining, nextLabel, error, onNext, onClose, command, onStage }: BoosterOpeningProps) {
+export function BoosterOpening({ result, label, pack, round, onDraw, remaining, nextLabel, error, onNext, onClose, command, onStage }: BoosterOpeningProps) {
   const canNext = remaining > 0 || !!nextLabel
   const reduced = useReducedMotion()
   const [stage, setStage] = useState<Stage>('pack')
@@ -58,6 +64,9 @@ export function BoosterOpening({ result, label, remaining, nextLabel, error, onN
   const [flipped, setFlipped] = useState(false)
   const [drag, setDrag] = useState(0)
   const [flying, setFlying] = useState<{ i: number; dir: 1 | -1 } | null>(null)
+  const [burstDone, setBurstDone] = useState(false)
+  const ready = !!result || !!onDraw
+  const paquet = round ?? result?.pack.id
   const dragFrom = useRef<{ x: number; moved: boolean } | null>(null)
   const pad = command !== undefined
   const { state } = useApp()
@@ -77,7 +86,16 @@ export function BoosterOpening({ result, label, remaining, nextLabel, error, onN
     setTop(0)
     setFlipped(false)
     setFlying(null)
-  }, [result?.pack.id])
+    setBurstDone(false)
+  }, [paquet])
+
+  // Paquet éclaté et cartes reçues : le tas apparaît. Un échec du tirage remet le paquet fermé.
+  useEffect(() => {
+    if (stage === 'burst' && burstDone && result) setStage('stack')
+  }, [stage, burstDone, result])
+  useEffect(() => {
+    if (stage === 'burst' && error) setStage('pack')
+  }, [stage, error])
 
   useEffect(() => onStage?.(stage === 'summary' ? 'done' : stage === 'stack' ? 'cards' : 'pack'), [stage, onStage])
 
@@ -102,12 +120,14 @@ export function BoosterOpening({ result, label, remaining, nextLabel, error, onN
   }, [stage, top, flipped])
 
   const tear = () => {
-    if (!result || stage !== 'pack') return
+    if (!ready || stage !== 'pack') return
+    if (!result) onDraw?.()
+    setBurstDone(false)
     setStage('burst')
     play('tear')
     shake(250, 0.45)
     setTimeout(() => play('burst'), reduced ? 0 : BURST_MS * 0.55)
-    setTimeout(() => setStage('stack'), reduced ? 0 : BURST_MS)
+    setTimeout(() => setBurstDone(true), reduced ? 0 : BURST_MS)
   }
 
   /** Jette la carte du dessus (retournée) ; la dernière mène au récapitulatif. */
@@ -197,17 +217,17 @@ export function BoosterOpening({ result, label, remaining, nextLabel, error, onN
         {(stage === 'pack' || stage === 'burst') && (
           <button
             type="button"
-            className={'booster-pack' + (stage === 'burst' ? ' burst' : '') + (result ? '' : ' waiting')}
+            className={'booster-pack' + (stage === 'burst' ? ' burst' : '') + (ready ? '' : ' waiting')}
             onClick={tear}
-            disabled={!result || stage === 'burst'}
-            aria-label={result ? 'Ouvrir le Booster' : 'Préparation du Booster'}
+            disabled={!ready || stage === 'burst'}
+            aria-label={ready ? 'Ouvrir le Booster' : 'Préparation du Booster'}
           >
             <span className="booster-pack-top" />
             <span className="booster-pack-body">
               <span className="booster-pack-brand">AppJeux · Cartes</span>
               <b>{title}</b>
-              <small>{result ? PACK_REASONS[result.pack.reason] : error ? 'Booster indisponible' : 'Préparation…'}</small>
-              <span className="booster-pack-hint">{error ?? (result ? (pad ? 'A pour ouvrir' : 'Clique pour ouvrir') : '')}</span>
+              <small>{result ? PACK_REASONS[result.pack.reason] : error ? 'Booster indisponible' : pack ? PACK_REASONS[pack.reason] : ready ? ' ' : 'Préparation…'}</small>
+              <span className="booster-pack-hint">{error ?? (ready ? (pad ? 'A pour ouvrir' : 'Clique pour ouvrir') : '')}</span>
             </span>
             {stage === 'burst' && <span className="booster-flash" aria-hidden="true" />}
           </button>
