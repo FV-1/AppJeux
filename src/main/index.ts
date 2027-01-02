@@ -758,6 +758,8 @@ const ctx: MainContext = {
     padMode = on
     if (!on) void unmuteGame()
     win?.setFullScreen(on)
+    // Ouvert au démarrage de Windows : sans passer au premier plan, AppJeux n'écouterait pas la manette.
+    if (on && !tracker && !win?.isFocused()) showWindow()
   },
   gamePids,
   unmuteGame,

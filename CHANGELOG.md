@@ -4,6 +4,12 @@
 
 ## Non publié
 
+## 0.9.52 — 02/01/2027
+
+La manette ne contrôle plus AppJeux pendant que tu joues : elle n'est écoutée que si AppJeux est au premier plan.
+
+- Manette : AppJeux n'écoute plus la manette quand un jeu (ou une autre fenêtre) est au premier plan, même s'il reste affiché derrière ou sur un deuxième écran. Le bouton PS / Xbox le ramène toujours devant.
+
 ## 0.9.51 — 30/12/2026
 
 Tri « Score Metacritic » dans Découvrir, avec le score en pastille de couleur sur les jaquettes (relevé une fois en arrière-plan).

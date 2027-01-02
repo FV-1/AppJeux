@@ -99,8 +99,8 @@ export function useGamepad(onAction: (a: PadAction) => void, enabled = true, cap
       const now = performance.now()
       const down = pressed()
       const top = captures[captures.length - 1]
-      if (top && top !== id.current) {
-        // Manette prise par une fenêtre : les boutons enfoncés pendant ce temps ne compteront qu'une fois relâchés.
+      if (!document.hasFocus() || (top && top !== id.current)) {
+        // AppJeux affiché derrière un jeu ou sur un autre écran, ou manette prise par une fenêtre : les boutons enfoncés pendant ce temps ne compteront qu'une fois relâchés.
         for (const a of down) if (!held.has(a)) held.set(a, Infinity)
         for (const a of [...held.keys()]) if (!down.has(a)) held.delete(a)
         startAt = null

@@ -169,7 +169,7 @@ export function PadTest({ style, deadzone, onExit }: { style: PadStyle; deadzone
         const buttons = p.buttons.map((b) => (b.pressed ? Math.max(1, b.value) : b.value))
         setPad({ id: p.id, buttons, axes: [...p.axes] })
         // Maintenir B une seconde pour quitter.
-        if (buttons[1] > 0.5) {
+        if (buttons[1] > 0.5 && document.hasFocus()) {
           since ||= performance.now()
           const t = (performance.now() - since) / 1000
           setHold(t)

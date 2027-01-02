@@ -8,12 +8,51 @@ import { glyph, HOLD_MENU_MS, keyToAction, useGamepad, type PadAction } from './
 const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }))
 const START = 9
 beforeEach(() => {
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true)
   vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] })
   Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [{ id: 'manette', buttons, axes: [0, 0, 0, 0] }] })
 })
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
   for (const b of buttons) b.pressed = false
+})
+
+describe('AppJeux visible mais pas au premier plan (jeu en cours)', () => {
+  it('ignore la manette, puis attend le relâchement des boutons au retour', () => {
+    const got: PadAction[] = []
+    renderHook(() => useGamepad((a) => got.push(a)))
+    const focus = vi.mocked(document.hasFocus)
+    focus.mockReturnValue(false)
+    buttons[13].pressed = true
+    buttons[START].pressed = true
+    vi.advanceTimersByTime(HOLD_MENU_MS + 400)
+    expect(got).toEqual([])
+    focus.mockReturnValue(true)
+    vi.advanceTimersByTime(HOLD_MENU_MS + 400)
+    expect(got).toEqual([])
+    buttons[13].pressed = false
+    buttons[START].pressed = false
+    vi.advanceTimersByTime(50)
+    expect(got).toEqual([])
+    buttons[13].pressed = true
+    vi.advanceTimersByTime(50)
+    expect(got).toEqual(['down'])
+  })
+
+  it('☰ enfoncé au moment où le jeu passe devant n’ouvre rien', () => {
+    const got: PadAction[] = []
+    renderHook(() => useGamepad((a) => got.push(a)))
+    buttons[START].pressed = true
+    vi.advanceTimersByTime(100)
+    vi.mocked(document.hasFocus).mockReturnValue(false)
+    vi.advanceTimersByTime(50)
+    buttons[START].pressed = false
+    vi.advanceTimersByTime(50)
+    vi.mocked(document.hasFocus).mockReturnValue(true)
+    vi.advanceTimersByTime(50)
+    expect(got).toEqual([])
+  })
 })
 
 describe('☰ de la manette', () => {
